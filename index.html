@@ -477,7 +477,7 @@ async function syncRoutes(){
 function refresh(){
   if(!map) return;
   // Übersicht: nur Übernachtungen und Routen. Tag/Ort: nur die Orte dieses Tages, nummeriert wie die Tickets.
-  const focusDay=route.name==="tag"?route.n:(route.name==="ort"&&byId(route.id)?byId(route.id).days[0]:0);
+  const focusDay=route.name==="tag"?route.n:(route.name==="ort"&&byId(route.id)?byId(route.id).days[0]:(route.name==="reise"?ovDay:0));
   const fd=focusDay?dayOf(focusDay):null, stops=fd?(fd.stops||[]).filter(byId):[];
   let num=0; const nums={};
   stops.forEach((id,i)=>{ const p=byId(id); if(p.cat!=="bett") nums[id]=++num; });
@@ -493,12 +493,15 @@ function refresh(){
     mk.marker.zIndex=p.id===selId?1000:(p.cat==="park"?50:100);
   });
   Object.entries(lines).forEach(([n,l])=>{
-    const show=!focusDay||+n===focusDay;
+    const mine=!focusDay||+n===focusDay;
+    // Tagesansicht: nur der eigene Tag. Übersicht mit Fokus: eigener Tag kräftig, andere blass.
+    const show=mine||route.name==="reise";
     l.line.setMap(show?map:null); l.casing.setMap(show?map:null);
     if(!show) return;
-    if(l.line.get("icons")){ const ic=l.line.get("icons"); ic[0].icon.strokeColor="#C9592A"; if(ic[0].icon.fillColor) ic[0].icon.fillColor="#C9592A"; l.line.setOptions({icons:ic,zIndex:4}); }
-    else l.line.setOptions({strokeColor:"#C9592A",strokeOpacity:1,zIndex:4});
-    l.casing.setOptions({strokeOpacity:l.walk?0:1,zIndex:3});
+    const col=mine?"#C9592A":"#B8AA94";
+    if(l.line.get("icons")){ const ic=l.line.get("icons"); ic[0].icon.strokeColor=col; if(ic[0].icon.fillColor) ic[0].icon.fillColor=col; l.line.setOptions({icons:ic,zIndex:mine?4:2}); }
+    else l.line.setOptions({strokeColor:col,strokeOpacity:mine?1:.6,strokeWeight:mine?5:3,zIndex:mine?4:2});
+    l.casing.setOptions({strokeOpacity:l.walk||!mine?0:1,zIndex:mine?3:1});
   });
   // Vorschläge nur in der Tagesansicht des passenden Tages
   suggMarkers.forEach(m=>{ m.map=route.name==="tag"&&m.day===route.n?map:null; });
@@ -685,6 +688,10 @@ function render(keepScroll){
   bindView();
   placeMap(fit);
   if(r.name==="ort") loadOrtInfo(byId(r.id));
+  const stk=document.querySelector(".mapslot.sticky");
+  if(stk){ const tks=document.querySelectorAll("#view .tk[data-pid], #view .tk[data-day]"), last=tks[tks.length-1];
+    if(last){ const after=$("view").scrollHeight-(last.offsetTop+last.offsetHeight); const need=$("view").clientHeight-stk.offsetHeight-last.offsetHeight-24-after;
+      if(need>0) $("view").insertAdjacentHTML("beforeend",`<div aria-hidden="true" style="height:${need}px"></div>`); } }
   setupScrollSync();
   if(r.name==="chat"){ renderChat(); renderQuick(); showPw(!!LOTSE_SERVER&&!pw); }
   if(r.name!=="ort"&&r.name!=="chat") selId=null;
@@ -712,7 +719,7 @@ function bindView(){
 // Beim Durchscrollen der Tickets folgt die Karte dem Ticket direkt unter der Karte
 let scrollObs=null, syncFocus=null, syncT=null;
 function setupScrollSync(){
-  $("view").onscroll=null; syncFocus=null; focusEl=null; zoomedOut=false;
+  $("view").onscroll=null; syncFocus=null; focusEl=null; zoomedOut=false; ovDay=0;
   const slot=document.querySelector(".mapslot.sticky"); if(!slot) return;
   const items=[...document.querySelectorAll("#view .tk[data-pid], #view .tk[data-day]")]; if(!items.length) return;
   const onScroll=()=>{
@@ -722,6 +729,7 @@ function setupScrollSync(){
       // erstes Ticket, dessen Mitte unterhalb der Karte liegt
       let cur=null;
       for(const el of items){ const r=el.getBoundingClientRect(); if(r.top+r.height/2>top){ cur=el; break; } }
+      if(!cur&&v.scrollTop>=20) cur=items[items.length-1];
       if(v.scrollTop<20) cur=null;            // ganz oben: wieder Gesamtansicht
       const key=cur?(cur.dataset.pid||"d"+cur.dataset.day):null;
       if(key===syncFocus) return; syncFocus=key;
@@ -732,7 +740,7 @@ function setupScrollSync(){
   $("view").onscroll=onScroll;
   if($("view").scrollTop>=20) setTimeout(onScroll,0);   // nach Neuzeichnen wieder auf den aktuellen Stopp
 }
-let focusEl=null, zoomedOut=false;
+let focusEl=null, zoomedOut=false, ovDay=0;
 function updZoomBtn(){
   const b=$("zoomtog"); if(!b) return;
   if(!focusEl||!map){ b.style.display="none"; return; }
@@ -744,8 +752,8 @@ function updZoomBtn(){
 function focusMapOn(el,keepMode){
   if(!map) return;
   focusEl=el; if(!keepMode) zoomedOut=false; updZoomBtn();
-  if(!el){ selId=null; refresh(); fitTo(route.name==="tag"?dayPts(route.n):allPts()); return; }
-  if(el.dataset.day){ fitTo(dayPts(+el.dataset.day)); return; }
+  if(!el){ selId=null; ovDay=0; refresh(); fitTo(route.name==="tag"?dayPts(route.n):allPts()); return; }
+  if(el.dataset.day){ ovDay=+el.dataset.day; refresh(); fitTo(dayPts(ovDay)); return; }
   const p=byId(el.dataset.pid); if(!p) return;
   selId=p.id; refresh();
   const d=dayOf(route.n), st=(d&&d.stops||[]).filter(byId), i=st.indexOf(p.id);
