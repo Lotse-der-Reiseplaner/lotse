@@ -457,7 +457,8 @@ async function syncRoutes(){
 }
 function refresh(){
   if(!map) return;
-  const focusDay=route.name==="tag"?route.n:(route.name==="ort"&&byId(route.id)?byId(route.id).days[0]:0);
+  const pv=route.name==="chat"&&preview?(chatLog.find(m=>m.s&&m.s.key===preview)||{}).s:null;
+  const focusDay=route.name==="tag"?route.n:(route.name==="ort"&&byId(route.id)?byId(route.id).days[0]:(pv?pv.day:0));
   PLAN.places.forEach(p=>{
     const mk=markers[p.id]; if(!mk) return;
     mk.marker.map=map;
@@ -721,7 +722,7 @@ async function loadOrtInfo(p){
 /* =====================================================================
    8) GESPRÄCH MIT LOTSE
    ===================================================================== */
-let convo=[], chatLog=[], pendingNotes=[], busy=false;
+let convo=[], chatLog=[], pendingNotes=[], busy=false, preview=null, previewFitted=null;
 try{ const c=JSON.parse(lsGet(LS_CHAT)||"null"); if(c){ convo=c.convo||[]; chatLog=c.log||[]; } }catch(e){}
 function saveChat(){ if(chatLog.length>80) chatLog=chatLog.slice(-80); lsSet(LS_CHAT,JSON.stringify({convo,log:chatLog})); }
 
@@ -786,6 +787,7 @@ async function runTool(name,a){
     const list=(a.places||[]).slice(0,3).map(s=>({...s,key:newId(),done:false}));
     suggestions=suggestions.filter(s=>!s.done).concat(list).slice(-6);
     list.forEach(s=>chatLog.push({who:"sugg",s}));
+    if(list[0]) preview=list[0].key;
     renderChat(); showSuggMarkers();
     return {ok:true,angezeigt:list.length,hinweis:"Die Person sieht die Vorschläge mit Knopf und entscheidet selbst."};
   }
@@ -877,7 +879,7 @@ async function send(text,opts={}){
 }
 function acceptSuggestion(key,dayOverride){
   const s=suggestions.find(x=>x.key===key)||(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return;
-  s.done=true; const day=dayOverride||s.day;
+  s.done=true; if(preview===s.key) preview=null; const day=dayOverride||s.day;
   findPlace(s.query||s.name,s.lat,s.lng).then(f=>{
     const p={id:newId(),name:s.name,q:s.query,cat:CAT[s.category]?s.category:"kultur",lat:f.lat,lng:f.lng,days:[day],note:s.reason||"",src:"lotse",addr:f.address,loc:f.how};
     addPlace(p);
@@ -888,7 +890,7 @@ function acceptSuggestion(key,dayOverride){
   });
   renderChat();
 }
-function dismissSuggestion(key){ const s=(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return; s.done=true; s.no=true; pendingNotes.push(`[Info: Den Vorschlag „${s.name}“ will ich nicht.]`); saveChat(); renderChat(); showSuggMarkers(); }
+function dismissSuggestion(key){ const s=(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return; s.done=true; s.no=true; if(preview===key) preview=null; pendingNotes.push(`[Info: Den Vorschlag „${s.name}“ will ich nicht.]`); saveChat(); renderChat(); showSuggMarkers(); }
 
 function renderChat(){
   const L=$("chatlog"); if(!L) return;
@@ -898,16 +900,23 @@ function renderChat(){
     if(m.who==="sugg"){
       const s=m.s, c=CAT[s.category]||CAT.kultur;
       const state=s.done?(s.no?"<div class='s'>abgelehnt</div>":"<div class='s'>✓ übernommen</div>")
-        :`<div class="acts" style="margin-top:10px"><button class="pri" data-acc="${s.key}">Auf Tag ${s.day}</button><button data-show="${s.key}">Zeigen</button><button data-no="${s.key}">Nein danke</button></div>`;
-      return `<div class="sugg${s.done?" done":""}"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1"><div class="t">${esc(s.name)}</div><div class="s">Vorschlag · ${c.name} · Tag ${s.day}<br>${esc(s.reason||"")}</div>${state}</div></div>`;
+        :`${preview===s.key?`<div class="mapslot" style="height:190px;margin-top:10px"></div><div style="font-size:12px;color:var(--muted);margin-top:4px">Gestrichelt: Vorschlag · Linie: Route Tag ${s.day}</div>`:""}<div class="acts" style="margin-top:10px"><button class="pri" data-acc="${s.key}">Auf Tag ${s.day}</button><button data-prev="${s.key}">${preview===s.key?"Karte zu":"Karte"}</button><button data-no="${s.key}">Nein danke</button><button data-show="${s.key}">Tag ${s.day} ›</button></div>`;
+      return `<div class="sugg${s.done?" done":""}"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${esc(s.name)}</div><div class="s">Vorschlag · ${c.name} · Tag ${s.day}<br>${esc(s.reason||"")}</div>${state}</div></div>`;
     }
     if(m.who==="link") return `<div style="align-self:flex-start"><a class="btn" style="height:40px;font-size:15px" href="#/${m.go}">${esc(m.text)} ›</a></div>`;
     return `<div class="bub ${m.who}">${md(m.text)}</div>`;
   }).join("");
   if(busy) h+=`<div class="typing">Lotse denkt nach …</div>`;
+  parkMap();
   L.innerHTML=h;
   L.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.acc));
   L.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>dismissSuggestion(b.dataset.no));
+  L.querySelectorAll("[data-prev]").forEach(b=>b.onclick=()=>{ preview=preview===b.dataset.prev?null:b.dataset.prev; previewFitted=null; renderChat(); });
+  const pv=preview&&(chatLog.find(m=>m.s&&m.s.key===preview)||{}).s;
+  if(pv&&!pv.done&&L.querySelector(".mapslot")){
+    const fit=previewFitted!==preview?[{lat:pv.lat,lng:pv.lng}].concat(dayPts(pv.day)):null;
+    placeMap(fit); previewFitted=preview;
+  }
   L.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{ const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s; if(!s) return; if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); go("tag/"+s.day); setTimeout(()=>map&&fitTo([{lat:s.lat,lng:s.lng}].concat(dayPts(s.day).slice(0,1))),150); });
   const v=$("view"); v.scrollTop=v.scrollHeight;
 }
