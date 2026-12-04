@@ -4,217 +4,157 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Lotse – der Reiseplaner, der mitdenkt</title>
-
-<!-- Web-App: eigenes Symbol am Startbildschirm, ohne Browserleiste -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1a73e8">
+<meta name="theme-color" content="#D8E8DC">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lotse">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
+:root{--ink:#3A3128;--muted:#665847;--sand:#F3E1C7;--sea:#D8E8DC;--ticket:#FFF8EE;--line:#D3BF9E;--acc:#B9511F;--route:#C9592A;--next:#F7C8A0;--wave:#5E9E95;--boat:#E0642E}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;font-family:Roboto,Arial,sans-serif;color:#202124;background:#e8eaed}
-#app{position:relative;height:100vh;height:100dvh;min-height:480px;overflow:hidden}
+html,body{margin:0;height:100%;background:#2A2622;font-family:Archivo,Arial,sans-serif;color:var(--ink)}
+button,input,textarea{font-family:inherit;color:inherit}
+a{color:inherit}
+#app{position:relative;max-width:480px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;
+  background:linear-gradient(180deg,var(--sea) 0,var(--sea) 110px,var(--sand) 300px,var(--sand) 100%)}
+.mono{font-family:'DM Mono',monospace}
+
+/* Kopf */
+#hdr{flex:none;display:flex;align-items:center;gap:6px;padding:calc(10px + env(safe-area-inset-top)) 16px 0}
+#hdr .back{width:44px;height:44px;margin-left:-10px;display:grid;place-items:center;border:0;background:none;cursor:pointer;color:var(--ink)}
+#hdr .logo{display:block;line-height:0;border:0;background:none;padding:0;cursor:pointer}
+#hdr .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.pill{height:38px;padding:0 14px;border-radius:19px;border:1.5px solid var(--ink);background:transparent;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none;color:var(--ink)}
+.pill.on{background:#2F6B45;border-color:#2F6B45;color:#fff}
+
+/* Inhalt */
+#view{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 16px}
+.over{font-family:'DM Mono',monospace;font-size:13px;font-weight:500;color:var(--muted);letter-spacing:.02em}
+h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
+.lead{font-size:15px;color:var(--muted);margin:6px 0 0;line-height:1.4}
+.label{font-family:'DM Mono',monospace;font-size:12px;font-weight:500;letter-spacing:.06em;color:var(--muted);margin:18px 4px 8px}
+.titlebox{padding:8px 4px 0}
+
+/* Reise-Leiste */
+.strip{display:flex;align-items:center;gap:6px;margin:12px 0 0}
+.strip .ov{height:38px;padding:0 10px;border-radius:19px;border:1.5px solid var(--ink);background:var(--ticket);display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700;text-decoration:none;color:var(--ink);flex:none}
+.strip .ov.on{background:var(--ink);color:var(--ticket)}
+.strip .days{display:flex;gap:3px;margin-left:auto}
+.strip .d{width:30px;height:30px;border-radius:15px;border:1.5px solid var(--line);display:grid;place-items:center;font-family:'DM Mono',monospace;font-size:14px;text-decoration:none;color:var(--ink);flex:none}
+.strip .d.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.strip .d.past{background:#E2D6C2;border-color:#E2D6C2;color:#A2927A;text-decoration:line-through}
+
+/* Karte */
+.mapslot{position:relative;margin:12px 0 0;border-radius:16px;overflow:hidden;background:#BFDCD0;border:1px solid #A9CFC2}
 #map{position:absolute;inset:0}
-button{font-family:inherit}
+#maphome{display:none}
+.mapnote{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;font-size:14px;line-height:1.45;color:var(--ink);background:rgba(255,248,238,.85)}
 
-/* ---------- Marker ---------- */
-.pinw{position:relative;width:30px;height:36px;cursor:pointer;transform-origin:50% 100%;transition:transform .15s,opacity .15s}
-.pinw .pin{position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);display:grid;place-items:center}
-.pinw .pin span{transform:rotate(45deg);font-size:14px;line-height:1;color:#fff;font-weight:700}
-.pinw.park{transform:scale(.75)}
-.pinw.sel{transform:scale(1.3)}
-.pinw.faded{opacity:.3}
-.pinw.sugg .pin{background:#fff;border:2px dashed var(--c)}
-.pinw.sugg .pin span{color:var(--c)}
+/* Tickets */
+.tk{display:flex;background:var(--ticket);border-radius:12px;margin-top:10px;position:relative;text-decoration:none;color:var(--ink)}
+.tk .l{width:78px;flex:none;padding:14px 8px 12px 14px;border-right:1.5px dashed var(--line);position:relative}
+.tk .l:before,.tk .l:after{content:"";position:absolute;right:-9px;width:16px;height:16px;border-radius:8px;background:var(--sand)}
+.tk .l:before{top:-8px}.tk .l:after{bottom:-8px}
+.tk .big{font-family:'DM Mono',monospace;font-size:19px;font-weight:500;line-height:1.1;white-space:nowrap}
+.tk .sm{font-family:'DM Mono',monospace;font-size:11px;font-weight:500;color:var(--muted);margin-top:3px;text-transform:uppercase}
+.tk .r{flex:1;min-width:0;padding:12px 14px}
+.tk .t{font-size:18px;font-weight:700;line-height:1.25}
+.tk a.t{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
+.tk .n{font-size:14px;color:var(--muted);margin-top:3px;line-height:1.4}
+.tk .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tk.next{background:#FFF1E4;box-shadow:inset 0 0 0 2px var(--next)}
+.tk.past{opacity:.55}
+.tag{font-size:13px;font-weight:700;padding:3px 8px;border-radius:6px;background:#EADCC4;color:var(--ink);white-space:nowrap}
+.tag.ok{background:#E6EBDB;color:#3F5A2E}.tag.warn{background:#F3D2C6;color:#8A2F1C}.tag.info{background:#DCE8F0;color:#24465E}.tag.cheap{background:var(--next);color:#6E3414}
+.tag.src{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:500}
+.tag.src.lotse{border-color:#E8B48C;color:#8A3A16}
+.leg{display:flex;align-items:center;gap:8px;margin:8px 0 -2px 34px;font-size:13px;color:var(--muted)}
+.leg:before{content:"";width:2px;height:16px;background:repeating-linear-gradient(var(--route) 0 4px,transparent 4px 7px)}
+.catdot{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:14px;color:#fff;font-size:14px;font-weight:700}
 
-/* ---------- Seitenleiste ---------- */
-#panel{position:absolute;top:12px;left:12px;bottom:12px;width:380px;max-width:calc(100% - 24px);background:#fff;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden;z-index:5}
-#grab{display:none}
-.trip-head{padding:14px 16px 8px}
-.brandrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
-.brand{font-size:12px;font-weight:700;letter-spacing:.08em;color:#1a73e8;text-transform:uppercase}
-.brand span{font-weight:400;letter-spacing:0;text-transform:none;color:#5f6368}
-.seg{display:flex;background:#f1f3f4;border-radius:16px;padding:2px;flex:none}
-.seg button{border:0;background:none;padding:5px 11px;border-radius:14px;font:500 12px Roboto,Arial;color:#5f6368;cursor:pointer}
-.seg button.on{background:#fff;color:#1a73e8;box-shadow:0 1px 2px rgba(0,0,0,.2)}
-.trip-head h1{font-size:19px;font-weight:500;margin:2px 0 2px}
-.trip-head p{margin:0;font-size:13px;color:#5f6368}
-.stats{display:flex;gap:8px;padding:2px 16px 10px;flex-wrap:wrap}
-.stat{background:#e8f0fe;color:#174ea6;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:500}
-.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid #e0e0e0;overflow-x:auto;scrollbar-width:none;flex:none}
-.tabs::-webkit-scrollbar{display:none}
-.tab{border:0;background:none;padding:9px 9px 8px;font:500 13px Roboto,Arial;color:#5f6368;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
-.tab.on{color:#1a73e8;border-bottom-color:#1a73e8}
-#msg{display:none;margin:8px 12px 0;padding:8px 10px;border-radius:8px;background:#fef7e0;color:#7a4a00;font-size:12px;line-height:1.4;flex:none}
-.view{flex:1;min-height:0;display:none;flex-direction:column}
-.view.on{display:flex}
+/* Karten/Kästen */
+.card{background:var(--ticket);border-radius:12px;padding:12px 14px;margin-top:10px}
+.row{display:flex;gap:12px;padding:10px 0;border-bottom:1.5px dashed #E2D5BE;font-size:15px;line-height:1.4}
+.row:last-child{border-bottom:0}
+.row .k{width:92px;flex:none;font-family:'DM Mono',monospace;font-size:12px;font-weight:500;color:var(--muted);padding-top:2px}
+.stats{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.hint{font-size:13px;color:var(--muted);line-height:1.45;margin:14px 4px 0}
+.btn{height:48px;padding:0 18px;border-radius:24px;border:1.5px solid var(--ink);background:transparent;font-weight:700;font-size:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.danger{color:#8A2F1C;border-color:#8A2F1C}
+.btn.danger.armed{background:#8A2F1C;color:#fff}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 
-/* Plan-Liste */
-#list{flex:1;overflow-y:auto;padding:4px 0 12px;-webkit-overflow-scrolling:touch}
-.day-sum{margin:10px 16px 6px;font-size:13px;color:#3c4043;line-height:1.45}
-.day-sum b{font-weight:500}
-.day-sum .drv{color:#1a73e8}
-.item{display:flex;gap:12px;padding:8px 16px;cursor:pointer;align-items:flex-start}
-.item:hover{background:#f1f3f4}
-.item.sel{background:#e8f0fe}
-.dot{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:14px;margin-top:1px}
-.item .t{font-size:14px;font-weight:500}
-.item .s{font-size:12px;color:#5f6368;margin-top:2px;line-height:1.35}
-.src{display:inline-block;font-size:10px;color:#80868b;border:1px solid #dadce0;border-radius:4px;padding:0 4px;margin-left:6px;vertical-align:1px;font-weight:400}
-.src.ich{color:#137333;border-color:#a8dab5}
-.src.lotse{color:#1a73e8;border-color:#aecbfa}
-.leg{display:flex;align-items:center;gap:10px;padding:2px 16px 2px 29px;font-size:12px;color:#5f6368}
-.leg:before{content:"";width:2px;height:18px;background:repeating-linear-gradient(#1a73e8 0 4px,transparent 4px 7px)}
-.badge{display:inline-block;font-size:11px;font-weight:500;padding:1px 6px;border-radius:4px;margin-left:6px;vertical-align:1px}
-.free{background:#e6f4ea;color:#137333}
-.cheap{background:#fef7e0;color:#b06000}
-.warn{background:#fce8e6;color:#c5221f}
+/* Foto */
+.photo{position:relative;margin:12px -16px 0;height:220px;background:#D9CBB2;overflow:hidden}
+.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.photo .cr{position:absolute;left:0;right:0;bottom:0;padding:5px 10px;font-size:11px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55));font-family:'DM Mono',monospace}
+.photo .cr a{color:#fff}
+.photo.none{display:grid;place-items:center;color:var(--muted);font-size:14px}
 
-/* Chat */
-#chatlog{flex:1;overflow-y:auto;padding:12px 12px 6px;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:8px}
-.bub{max-width:88%;padding:9px 12px;border-radius:16px;font-size:14px;line-height:1.45;word-wrap:break-word}
-.bub.me{align-self:flex-end;background:#1a73e8;color:#fff;border-bottom-right-radius:4px}
-.bub.lotse{align-self:flex-start;background:#f1f3f4;color:#202124;border-bottom-left-radius:4px}
-.bub.note{align-self:center;background:none;color:#5f6368;font-size:12px;padding:2px 8px;text-align:center}
-.bub.err{align-self:flex-start;background:#fce8e6;color:#a50e0e}
-.typing{align-self:flex-start;color:#80868b;font-size:13px;padding:4px 8px}
-.sugg{align-self:stretch;border:1px solid #dadce0;border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;background:#fff}
-.sugg .t{font-size:14px;font-weight:500}
-.sugg .s{font-size:12px;color:#5f6368;margin-top:2px;line-height:1.35}
-.sugg .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-.sugg .acts button{height:30px;padding:0 12px;border-radius:15px;border:1px solid #dadce0;background:#fff;font:500 12px Roboto,Arial;color:#1a73e8;cursor:pointer}
-.sugg .acts button.pri{background:#1a73e8;border-color:#1a73e8;color:#fff}
-.sugg.done{opacity:.6}
-#quick{display:flex;gap:6px;padding:4px 12px 6px;overflow-x:auto;scrollbar-width:none;flex:none}
+/* Reisen */
+.trip .l .big{font-size:18px}
+
+/* Gespräch */
+#chatlog{display:flex;flex-direction:column;gap:10px;padding-top:10px}
+.bub{max-width:90%;padding:10px 14px;border-radius:16px;font-size:16px;line-height:1.45;word-wrap:break-word}
+.bub.lotse{align-self:flex-start;background:var(--ticket);border:1px solid #E3D3B8;border-bottom-left-radius:4px}
+.bub.lotse:before{content:"LOTSE";display:block;font-family:'DM Mono',monospace;font-size:11px;font-weight:500;color:var(--acc);margin-bottom:3px}
+.bub.me{align-self:flex-end;background:var(--ink);color:var(--ticket);border-bottom-right-radius:4px}
+.bub.note{align-self:center;background:none;color:var(--muted);font-size:13px;text-align:center;padding:2px 8px}
+.bub.err{align-self:flex-start;background:#F3D2C6;color:#6B2414}
+.typing{color:var(--muted);font-size:14px;padding:2px 6px}
+.sugg{background:var(--ticket);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;border:2px solid var(--next)}
+.sugg.done{opacity:.6;border-color:transparent}
+.sugg .t{font-size:17px;font-weight:700}
+.sugg .s{font-size:14px;color:var(--muted);margin-top:2px;line-height:1.4}
+.sugg .acts button{height:38px;padding:0 14px;border-radius:19px;border:1.5px solid var(--ink);background:transparent;font-weight:700;font-size:14px;cursor:pointer}
+.sugg .acts button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#quick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 0 2px}
 #quick::-webkit-scrollbar{display:none}
-#quick button{flex:none;height:28px;padding:0 10px;border-radius:14px;border:1px solid #dadce0;background:#fff;font:400 12px Roboto,Arial;color:#3c4043;cursor:pointer;white-space:nowrap}
-#pwbox{display:none;margin:8px 12px;padding:10px;border-radius:10px;background:#e8f0fe;font-size:13px;line-height:1.4;flex:none}
-#pwbox input{width:100%;margin:6px 0;height:36px;border:1px solid #aecbfa;border-radius:8px;padding:0 10px;font-size:14px}
-#pwbox button{height:32px;padding:0 14px;border-radius:16px;border:0;background:#1a73e8;color:#fff;font:500 13px Roboto,Arial;cursor:pointer}
-#cbar{display:flex;align-items:flex-end;gap:6px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #eee;flex:none}
-#cin{flex:1;min-height:40px;max-height:110px;resize:none;border:1px solid #dadce0;border-radius:20px;padding:10px 14px;font:400 15px Roboto,Arial;outline:none}
-#cin:focus{border-color:#1a73e8}
-.cbtn{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#f1f3f4;color:#3c4043;font-size:18px;cursor:pointer;display:grid;place-items:center}
-.cbtn.pri{background:#1a73e8;color:#fff}
-#mic.on{background:#d93025;color:#fff;animation:pulse 1.2s infinite}
-#talk.on{background:#188038;color:#fff}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(217,48,37,.5)}100%{box-shadow:0 0 0 12px rgba(217,48,37,0)}}
+#quick button{flex:none;height:34px;padding:0 12px;border-radius:17px;border:1.5px solid var(--ink);background:var(--ticket);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+#pwbox{background:#FFF1E4;border:2px solid var(--next);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:15px;line-height:1.45}
+#pwbox input{width:100%;height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;margin:8px 0;background:#fff}
 
-.foot{font-size:11px;color:#80868b;padding:6px 16px 8px;border-top:1px solid #eee;line-height:1.4;flex:none;display:flex;justify-content:space-between;gap:8px}
+/* Untere Leiste */
+#bar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:var(--sand);border-top:1.5px solid var(--line)}
+#cin{flex:1;min-width:0;min-height:50px;max-height:120px;resize:none;border:1.5px solid var(--line);border-radius:25px;background:var(--ticket);padding:13px 16px;font-size:16px;line-height:1.4;outline:none}
+#cin:focus{border-color:var(--acc)}
+.rb{flex:none;width:50px;height:50px;border-radius:25px;border:0;display:grid;place-items:center;cursor:pointer}
+#mic{background:var(--acc);color:#fff}
+#mic.on{background:#8A2F1C;animation:pulse 1.2s infinite}
+#sendb{background:var(--ink);color:var(--ticket);display:none}
+#talk{background:transparent;border:1.5px solid var(--ink);color:var(--ink);display:none}
+#talk.on{background:#2F6B45;border-color:#2F6B45;color:#fff}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(185,81,31,.5)}100%{box-shadow:0 0 0 12px rgba(185,81,31,0)}}
 
-/* Filter-Chips */
-#chips{position:absolute;top:18px;left:404px;right:70px;display:flex;gap:8px;flex-wrap:wrap;z-index:4}
-.chip{display:flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:16px;background:#fff;border:0;box-shadow:0 1px 3px rgba(0,0,0,.3);font:500 13px Roboto,Arial;color:#3c4043;cursor:pointer;white-space:nowrap}
-.chip .c{width:10px;height:10px;border-radius:50%}
-.chip.off{background:#f1f3f4;color:#9aa0a6;box-shadow:0 1px 2px rgba(0,0,0,.15)}
-.chip.off .c{opacity:.35}
+/* Marker */
+.pinw{width:30px;height:30px;border-radius:15px;background:var(--c);border:2.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);display:grid;place-items:center;color:#fff;font:700 13px Archivo,Arial;cursor:pointer;transition:transform .15s,opacity .15s}
+.pinw.park{transform:scale(.8)}
+.pinw.faded{opacity:.35}
+.pinw.sel{transform:scale(1.3)}
+.pinw.sugg{background:#fff;color:var(--c);border:2.5px dashed var(--c)}
 
-/* Kartenknöpfe */
-#ctrl{position:absolute;right:14px;bottom:28px;display:flex;flex-direction:column;background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.3);z-index:4;overflow:hidden}
-#ctrl button{width:40px;height:40px;border:0;background:#fff;font-size:22px;color:#5f6368;cursor:pointer}
-#ctrl button+button{border-top:1px solid #e8e8e8}
-
-/* Infokarte */
-#card{position:absolute;right:14px;top:64px;width:300px;background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.3);z-index:6;display:none;overflow:hidden}
-#card .hd{padding:14px 44px 10px 16px;color:#fff}
-#card .hd .k{font-size:12px;opacity:.9}
-#card .hd .n{font-size:18px;font-weight:500;margin-top:2px}
-#card .bd{padding:12px 16px 14px;font-size:13px;color:#3c4043;line-height:1.5}
-#card .row{display:flex;gap:8px;margin-bottom:6px}
-#card .row span:first-child{color:#80868b;min-width:74px}
-#card .x{position:absolute;right:8px;top:8px;border:0;background:rgba(255,255,255,.25);color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:16px}
-#card .acts{display:flex;gap:6px;margin-top:10px}
-#card .acts button{flex:1;height:34px;border-radius:17px;border:1px solid #dadce0;background:#fff;font:500 12px Roboto,Arial;color:#1a73e8;cursor:pointer;padding:0 6px}
-#card .acts button:first-child{background:#1a73e8;color:#fff;border-color:#1a73e8}
-#card .acts button.danger{color:#c5221f}
-#card .acts button.danger.armed{background:#c5221f;color:#fff;border-color:#c5221f}
-
-#toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:#323232;color:#fff;font-size:13px;padding:10px 16px;border-radius:6px;z-index:9;display:none;max-width:80%;line-height:1.4}
-#setup{position:absolute;inset:0;display:none;place-items:center;z-index:3;padding:20px}
-#setup div{max-width:420px;background:#fff;border-radius:12px;padding:18px 20px;box-shadow:0 2px 8px rgba(0,0,0,.2);font-size:14px;line-height:1.5}
-
-@media (max-width:760px){
-  #panel{top:auto;height:52%;left:6px;right:6px;width:auto;bottom:calc(6px + env(safe-area-inset-bottom));max-width:none;transition:height .2s}
-  #panel.min{height:112px}
-  #panel.max{height:calc(100% - 70px - env(safe-area-inset-top))}
-  #grab{display:block;flex:none;height:16px;cursor:pointer;position:relative}
-  #grab:after{content:"";position:absolute;left:50%;top:6px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#dadce0}
-  .trip-head{padding:0 14px 6px}
-  .trip-head h1{font-size:16px}
-  .trip-head p,.stats{display:none}
-  #chips{left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
-  #chips::-webkit-scrollbar{display:none}
-  #card{left:8px;right:8px;width:auto;top:calc(52px + env(safe-area-inset-top))}
-  #ctrl{bottom:auto;top:calc(56px + env(safe-area-inset-top));right:8px}
-  .foot{display:none}
-}
+#toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--ticket);font-size:14px;padding:10px 16px;border-radius:10px;z-index:9;display:none;max-width:86%;line-height:1.4;text-align:center}
+.foot{font-size:12px;color:var(--muted);margin:18px 4px 4px;line-height:1.45}
+@media (min-width:481px){#app{box-shadow:0 0 0 1px rgba(0,0,0,.2)}}
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="map"></div>
-  <div id="setup"><div></div></div>
-  <div id="chips"></div>
-
-  <div id="panel">
-    <div id="grab" aria-label="Fenster größer oder kleiner"></div>
-    <div class="trip-head">
-      <div class="brandrow">
-        <div class="brand">Lotse <span>· der Reiseplaner, der mitdenkt</span></div>
-        <div class="seg" id="seg">
-          <button data-v="chat">💬 Lotse</button>
-          <button data-v="plan">☰ Plan</button>
-        </div>
-      </div>
-      <h1>Andalusien &amp; Algarve</h1>
-      <p>Mitte Mai 2027 · 7 Tage · Mietauto ab Sevilla</p>
-    </div>
-    <div class="stats">
-      <span class="stat" id="stat-drive">Fahrzeit wird berechnet …</span>
-      <span class="stat">3 Länder</span>
-      <span class="stat">1 Zeitzonenwechsel</span>
-    </div>
-    <div class="tabs" id="tabs"></div>
-    <div id="msg"></div>
-
-    <!-- Ansicht: Gespräch mit Lotse -->
-    <div class="view" id="viewChat">
-      <div id="pwbox">
-        <b>Lotse verbinden</b><br>Gib das Passwort ein, das du im Vermittler festgelegt hast. Es bleibt auf diesem Gerät.
-        <input id="pwin" type="password" placeholder="Lotse-Passwort" autocomplete="current-password">
-        <button id="pwok">Verbinden</button>
-      </div>
-      <div id="chatlog"></div>
-      <div id="quick"></div>
-      <div id="cbar">
-        <button class="cbtn" id="talk" title="Gesprächsmodus fürs Auto: Lotse liest vor und hört danach wieder zu">🚗</button>
-        <textarea id="cin" rows="1" placeholder="Frag Lotse …"></textarea>
-        <button class="cbtn" id="mic" title="Sprechen">🎤</button>
-        <button class="cbtn pri" id="sendb" title="Senden">➤</button>
-      </div>
-    </div>
-
-    <!-- Ansicht: Plan als Liste -->
-    <div class="view" id="viewPlan">
-      <div id="list"></div>
-    </div>
-
-    <div class="foot"><span>Prototyp · Parkangaben vor der Reise prüfen</span><span id="sync"></span></div>
+  <div id="hdr"></div>
+  <div id="view"></div>
+  <div id="bar">
+    <button class="rb" id="talk" title="Gesprächsmodus fürs Auto: Lotse liest vor und hört danach wieder zu" aria-label="Gesprächsmodus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17l1.5-5h9L18 17"/><circle cx="8" cy="18" r="1.5"/><circle cx="16" cy="18" r="1.5"/></svg></button>
+    <textarea id="cin" rows="1" placeholder="Frag Lotse …" aria-label="Nachricht an Lotse"></textarea>
+    <button class="rb" id="sendb" aria-label="Senden"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <button class="rb" id="mic" aria-label="Sprechen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   </div>
-
-  <div id="card"></div>
-  <div id="ctrl">
-    <button id="zin" aria-label="Vergrößern">+</button>
-    <button id="zout" aria-label="Verkleinern">−</button>
-    <button id="zfit" aria-label="Ganze Route" style="font-size:17px">⤢</button>
-  </div>
+  <div id="maphome"><div id="map"></div></div>
   <div id="toast"></div>
 </div>
 
@@ -231,53 +171,52 @@ const LOTSE_SERVER = "";
 
 
 /* =====================================================================
-   2) KATEGORIEN UND TESTDATEN (Startzustand)
+   2) KATEGORIEN, REISE UND STARTDATEN
    ===================================================================== */
 const CAT = {
-  kultur:{name:"Kultur & Stadt",  color:"#a142f4", icon:"🏛"},
-  natur: {name:"Natur & Aussicht",color:"#188038", icon:"⛰"},
-  strand:{name:"Strand",          color:"#00a3c4", icon:"🏖"},
-  essen: {name:"Essen",           color:"#e8710a", icon:"🍴"},
-  bett:  {name:"Übernachtung",    color:"#d93025", icon:"🛏"},
-  park:  {name:"Parken",          color:"#1a73e8", icon:"P"},
-  grenze:{name:"Grenze",          color:"#5f6368", icon:"⇄"}
+  kultur:{name:"Kultur & Stadt",  short:"Kultur", color:"#7E57A8", icon:"K", photo:true},
+  natur: {name:"Natur & Aussicht",short:"Natur",  color:"#3F7D4E", icon:"N", photo:true},
+  strand:{name:"Strand",          short:"Strand", color:"#2B8FA8", icon:"S", photo:true},
+  essen: {name:"Essen",           short:"Essen",  color:"#D9822B", icon:"E"},
+  bett:  {name:"Übernachtung",    short:"Nacht",  color:"#B9511F", icon:"Ü"},
+  park:  {name:"Parken",          short:"Parken", color:"#3C6E9E", icon:"P"},
+  grenze:{name:"Grenze",          short:"Grenze", color:"#665847", icon:"⇄"}
 };
 const SRC = {ich:"von dir", lotse:"Vorschlag von Lotse", testdaten:"Testdaten"};
+const TRIP = {title:"Andalusien & Algarve", start:"2027-05-15", sub:"7 Tage · Mietauto ab Sevilla · 3 Länder"};
 
 const DEFAULT_PLACES = [
   {id:"sev", name:"Sevilla", cat:"bett", lat:37.3890, lng:-5.9840, days:[1,6,7], note:"Übernachtung Tag 1 und Tag 6. Unterkunft noch nicht gebucht."},
-  {id:"kat", name:"Kathedrale & Giralda", cat:"kultur", lat:37.3858, lng:-5.9931, days:[1], note:"Altstadt-Rundgang Tag 1"},
-  {id:"alc", name:"Real Alcázar", cat:"kultur", lat:37.3831, lng:-5.9903, days:[1], note:"Tickets vorab buchen"},
-  {id:"sc",  name:"Barrio Santa Cruz", cat:"kultur", lat:37.3862, lng:-5.9884, days:[1,6], note:"Altes Judenviertel, Gassen und Plätze"},
-  {id:"sag", name:"Fortaleza de Sagres", cat:"kultur", lat:36.9980, lng:-8.9480, days:[2], note:"Festung auf der Landzunge"},
-  {id:"bel", name:"Praia do Beliche", cat:"strand", lat:37.0275, lng:-8.9686, days:[2], note:"Wilder Strand, Stufen hinunter"},
-  {id:"cabo",name:"Cabo de São Vicente", cat:"natur", lat:37.0230, lng:-8.9966, days:[2], note:"Leuchtturm am Südwestende Europas, Klippen, Sonnenuntergang"},
+  {id:"kat", name:"Kathedrale & Giralda", q:"Kathedrale von Sevilla", cat:"kultur", lat:37.3858, lng:-5.9931, days:[1], note:"Altstadt-Rundgang Tag 1"},
+  {id:"alc", name:"Real Alcázar", q:"Real Alcázar de Sevilla", cat:"kultur", lat:37.3831, lng:-5.9903, days:[1], note:"Tickets vorab buchen"},
+  {id:"sc",  name:"Barrio Santa Cruz", q:"Barrio de Santa Cruz (Sevilla)", cat:"kultur", lat:37.3862, lng:-5.9884, days:[1,6], note:"Altes Judenviertel, Gassen und Plätze"},
+  {id:"sag", name:"Fortaleza de Sagres", q:"Festung Sagres", cat:"kultur", lat:36.9980, lng:-8.9480, days:[2], note:"Festung auf der Landzunge"},
+  {id:"bel", name:"Praia do Beliche", q:"Praia do Beliche", cat:"strand", lat:37.0275, lng:-8.9686, days:[2], note:"Wilder Strand, Stufen hinunter"},
+  {id:"cabo",name:"Cabo de São Vicente", q:"Cabo de São Vicente", cat:"natur", lat:37.0230, lng:-8.9966, days:[2], note:"Leuchtturm am Südwestende Europas, Klippen, Sonnenuntergang"},
   {id:"tav", name:"Tavira", cat:"bett", lat:37.1273, lng:-7.6506, days:[2], note:"Übernachtung Tag 2. Altstadt, Römerbrücke, Flussmündung"},
   {id:"gr1", name:"Grenze Portugal → Spanien", cat:"grenze", lat:37.2030, lng:-7.4210, days:[3], note:"Guadiana-Brücke. Uhr eine Stunde vor!"},
-  {id:"cad", name:"Cádiz Altstadt", cat:"kultur", lat:36.5300, lng:-6.2930, days:[3], note:"Kathedrale, Torre Tavira, Promenade. Mittagessen hier."},
+  {id:"cad", name:"Cádiz Altstadt", q:"Cádiz", cat:"kultur", lat:36.5300, lng:-6.2930, days:[3], note:"Kathedrale, Torre Tavira, Promenade. Mittagessen hier."},
   {id:"mer", name:"Mercado Central de Cádiz", cat:"essen", lat:36.5332, lng:-6.2955, days:[3], note:"Markthalle mit Tapas-Ständen", src:"lotse"},
-  {id:"vej", name:"Vejer de la Frontera", cat:"kultur", lat:36.2520, lng:-5.9666, days:[3], note:"Weißes Bergdorf mit Aussicht"},
+  {id:"vej", name:"Vejer de la Frontera", q:"Vejer de la Frontera", cat:"kultur", lat:36.2520, lng:-5.9666, days:[3], note:"Weißes Bergdorf mit Aussicht"},
   {id:"zah", name:"Zahara de los Atunes", cat:"bett", lat:36.1364, lng:-5.8456, days:[3], note:"Übernachtung Tag 3. Fischerort."},
   {id:"zahe",name:"Thunfisch in Zahara", cat:"essen", lat:36.1384, lng:-5.8436, days:[3], note:"Almadraba-Thunfisch probieren (Lokal noch offen)", src:"lotse"},
-  {id:"bae", name:"Baelo Claudia", cat:"kultur", lat:36.0900, lng:-5.7740, days:[4], note:"Römische Ruinen am Strand"},
-  {id:"bol", name:"Playa de Bolonia", cat:"strand", lat:36.0850, lng:-5.7790, days:[4], note:"Riesige Wanderdüne direkt am Strand"},
-  {id:"tar", name:"Tarifa", cat:"natur", lat:36.0143, lng:-5.6044, days:[4], note:"Südlichster Punkt Festlandeuropas, Blick nach Marokko"},
+  {id:"bae", name:"Baelo Claudia", q:"Baelo Claudia", cat:"kultur", lat:36.0900, lng:-5.7740, days:[4], note:"Römische Ruinen am Strand"},
+  {id:"bol", name:"Playa de Bolonia", q:"Bolonia (Tarifa)", cat:"strand", lat:36.0850, lng:-5.7790, days:[4], note:"Riesige Wanderdüne direkt am Strand"},
+  {id:"tar", name:"Tarifa", q:"Tarifa", cat:"natur", lat:36.0143, lng:-5.6044, days:[4], note:"Südlichster Punkt Festlandeuropas, Blick nach Marokko"},
   {id:"lin", name:"La Línea de la Concepción", cat:"bett", lat:36.1610, lng:-5.3480, days:[4,5], note:"Übernachtung Tag 4 und 5, Basis für Gibraltar"},
   {id:"gr2", name:"Grenze Gibraltar (zu Fuß)", cat:"grenze", lat:36.1510, lng:-5.3470, days:[5], note:"Über die Landebahn des Flughafens. Ausweis mitnehmen."},
-  {id:"rock",name:"Upper Rock & Affen", cat:"natur", lat:36.1300, lng:-5.3500, days:[5], note:"Seilbahn bis 2027 zu, Minibusse fahren hinauf. Halber Tag reicht."},
-  {id:"p1", name:"Paseo de las Delicias", cat:"park", lat:37.3696, lng:-5.9877, days:[1,6], note:"Wenige Plätze, nahe Plaza de España", cost:"gratis", cls:"free"},
-  {id:"p2", name:"Parkplatz Fortaleza", cat:"park", lat:37.0015, lng:-8.9455, days:[2], note:"Großer Platz vor der Festung", cost:"gratis", cls:"free"},
-  {id:"p3", name:"Parkplatz Cabo de São Vicente", cat:"park", lat:37.0237, lng:-8.9950, days:[2], note:"Nur tagsüber", cost:"gratis", cls:"free"},
-  {id:"p4", name:"Am Fluss (Tavira)", cat:"park", lat:37.1225, lng:-7.6480, days:[2], note:"Zwischen Eisenbahn- und alter Brücke, kurz zur Altstadt (Lage ca.)", cost:"gratis", cls:"free"},
+  {id:"rock",name:"Upper Rock & Affen", q:"Upper Rock Nature Reserve", cat:"natur", lat:36.1300, lng:-5.3500, days:[5], note:"Seilbahn bis 2027 zu, Minibusse fahren hinauf. Halber Tag reicht."},
+  {id:"p1", name:"Paseo de las Delicias", cat:"park", lat:37.3696, lng:-5.9877, days:[1,6], note:"Wenige Plätze, nahe Plaza de España", cost:"gratis", cls:"ok"},
+  {id:"p2", name:"Parkplatz Fortaleza", cat:"park", lat:37.0015, lng:-8.9455, days:[2], note:"Großer Platz vor der Festung", cost:"gratis", cls:"ok"},
+  {id:"p3", name:"Parkplatz Cabo de São Vicente", cat:"park", lat:37.0237, lng:-8.9950, days:[2], note:"Nur tagsüber", cost:"gratis", cls:"ok"},
+  {id:"p4", name:"Am Fluss (Tavira)", cat:"park", lat:37.1225, lng:-7.6480, days:[2], note:"Zwischen Eisenbahn- und alter Brücke, kurz zur Altstadt (Lage ca.)", cost:"gratis", cls:"ok"},
   {id:"p10",name:"Cádiz: Umweltzone", cat:"park", lat:36.5240, lng:-6.2880, days:[3], note:"Seit 2026 Umweltzone mit Kameras, Mietauto-Plakette prüfen. Gratis in der Altstadt kaum möglich; Garagen der Zona Franca ab ca. 1,40 €/h", cost:"Achtung", cls:"warn"},
-  {id:"p5", name:"Avenida Andalucía (Vejer)", cat:"park", lat:36.2517, lng:-5.9691, days:[3], note:"24 Plätze, wenige Minuten ins Dorf", cost:"gratis", cls:"free"},
-  {id:"p6", name:"Parkplatz Baelo Claudia", cat:"park", lat:36.0899, lng:-5.7712, days:[4], note:"Nur zu Museumszeiten offen", cost:"gratis", cls:"free"},
-  {id:"p7", name:"Beim alten Fort (Tarifa)", cat:"park", lat:36.0111, lng:-5.6077, days:[4], note:"Nahe Hafen und Altstadt (Forumstipp)", cost:"gratis", cls:"free"},
-  {id:"p8", name:"Av. Príncipe de Asturias", cat:"park", lat:36.1553, lng:-5.3406, days:[4,5], note:"5 Min. zur Grenze. Schilder beachten, teils Parkverbot 7–15 Uhr", cost:"gratis", cls:"free"},
+  {id:"p5", name:"Avenida Andalucía (Vejer)", cat:"park", lat:36.2517, lng:-5.9691, days:[3], note:"24 Plätze, wenige Minuten ins Dorf", cost:"gratis", cls:"ok"},
+  {id:"p6", name:"Parkplatz Baelo Claudia", cat:"park", lat:36.0899, lng:-5.7712, days:[4], note:"Nur zu Museumszeiten offen", cost:"gratis", cls:"ok"},
+  {id:"p7", name:"Beim alten Fort (Tarifa)", cat:"park", lat:36.0111, lng:-5.6077, days:[4], note:"Nahe Hafen und Altstadt (Forumstipp)", cost:"gratis", cls:"ok"},
+  {id:"p8", name:"Av. Príncipe de Asturias", cat:"park", lat:36.1553, lng:-5.3406, days:[4,5], note:"5 Min. zur Grenze. Schilder beachten, teils Parkverbot 7–15 Uhr", cost:"gratis", cls:"ok"},
   {id:"p9", name:"Alcaidesa Marina", cat:"park", lat:36.1555, lng:-5.3544, days:[4,5], note:"Tiefgarage", cost:"≈ 10 €/Tag", cls:"cheap"}
 ];
-
-// "stops" = Reihenfolge, nach der die Route berechnet wird
 const DEFAULT_DAYS = [
   {n:1, label:"Tag 1", title:"Ankunft Sevilla", sum:"Ankommen, Altstadt erkunden."},
   {n:2, label:"Tag 2", title:"Sevilla → Sagres → Tavira", mode:"DRIVE", stops:["sev","sag","bel","cabo","tav"], sum:"Algarve-Tag mit Sagres, Beliche und Cabo de São Vicente, abends Tavira."},
@@ -288,142 +227,122 @@ const DEFAULT_DAYS = [
   {n:7, label:"Tag 7", title:"Sevilla & Rückflug", sum:"Letzter Vormittag in Sevilla, dann Rückflug."}
 ];
 
+// Reiseprofil (aus echten Reisen gelernt, Stand 4.12.2026, Version 0.4)
+const PROFILE = {
+  confirmed:[
+    ["Küste vor Landesinnerem","Galicien fast nur an der Küste, Inland ausgelassen."],
+    ["Klassiker gehören dazu, auch wenn sie voll sind","Dark Hedges, Giant's Causeway, Illas Cíes, Glenfinnan, Old Man of Storr."],
+    ["Highlights brauchen Zeit","Quiraing und Co. nicht durchhetzen; lieber weniger Wichtiges streichen."],
+    ["Friedhöfe, Klippen, Leuchttürme, Aussichtspunkte","Greyfriars, Necropolis, Neist Point, Fisterra, Vixía Herbeira."],
+    ["Kurze Wanderungen statt Tagestouren","Arthur's Seat, Fairy Pools, Tollymore, Praia de Traba."]],
+  guessed:[
+    ["Städte: Museen und alte Häuser","Georgian House, Provand's Lordship, Museum of Island Life."],
+    ["Spezialitäten dort, wo sie entstehen","Talisker-Destillerie, Oyster Shed auf Skye. Restaurants sonst nur auf Nachfrage."],
+    ["Zeitgeschichte, wo sie das Thema ist","Nordirland ja (Stormont, Crumlin Road Gaol), Schottland eher nicht."],
+    ["Je Art das eindrucksvollste Beispiel","Castro de Baroña ja, eine zweite Siedlung daneben nein."]],
+  trips:[
+    {d:"26.05.",y:"2024",name:"Galicien",note:"9 Tage · ab Porto · Küste und Rías"},
+    {d:"04.09.",y:"2023",name:"Nordirland",note:"7 Tage · Belfast, Causeway, Derry, Mournes"},
+    {d:"09.08.",y:"2019",name:"Schottland",note:"9 Tage · Edinburgh, Glasgow, Fort William, Skye, Inverness"}]
+};
+const PROFILE_PROMPT = `Reiseprofil der Person (aus echten Reisen gelernt, bitte beachten):
+- Küstenroute vor Landesinnerem; Inland nur auf Nachfrage.
+- Klassiker und Ikonen immer anbieten, auch wenn sie voll sind, und mit kleinen Orten in der Nähe kombinieren.
+- Kernregel Zeit: Highlights (große Naturorte, Altstädte, Museen) bekommen echte Zeit vor Ort, nicht nur einen Fotostopp. Plane Puffer ein. Reicht der Tag nicht, sag von dir aus, welche weniger wichtigen Stopps du streichen würdest, und lass die Person entscheiden.
+- Unterscheide „Muss“ (2–4 pro Tag) und „wenn Zeit bleibt“. Reiseführer-Pflichtpunkte nicht automatisch als Muss.
+- Gewichte nach Eindruck: Ist das ein Erlebnis oder ein Haken auf einer Liste? Je Art das eindrucksvollste Beispiel der Gegend, Wiederholungen nur als „wenn Zeit bleibt“.
+- Aktiv vorschlagen: Friedhöfe, eindrucksvolle archäologische Stätten, Klippen, Leuchttürme, Aussichtspunkte, kleine Hafenorte als Kette, kurze Wanderungen.
+- In Städten: Museen zur Alltagsgeschichte, historische Häuser, Altstadt zum Bummeln. Zeitgeschichte und Politik dort, wo sie das Thema des Ortes sind.
+- Essen: Restaurants nur auf Nachfrage. Spezialitäten am Herstellungsort (Destillerie, Austernbude, Markt am Hafen) dürfen als Erlebnis vorgeschlagen werden.
+- Lokale nur mit mindestens ca. 4,2 Sternen und 100 Bewertungen; Alternativen bleiben in ihrer Kategorie (Lokal → Lokale, Parkplatz → Parkplätze).`;
+
 
 /* =====================================================================
    3) ZUSTAND, SPEICHERN, SYNCHRONISIEREN
    ===================================================================== */
-const LS_PLAN="lotse:plan:v1", LS_PW="lotse:pw", LS_CHAT="lotse:chat:v1", LS_VIEW="lotse:view";
+const LS_PLAN="lotse:plan:v1", LS_PW="lotse:pw", LS_CHAT="lotse:chat:v1";
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const $=id=>document.getElementById(id);
-const mobile=()=>innerWidth<=760;
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hasKey=()=>API_KEY&&API_KEY!=="DEIN_SCHLUESSEL";
 
-let PLAN=null, map=null, curDay=0, selId=null;
-let pw = lsGet(LS_PW)||"";
-const catOn=Object.fromEntries(Object.keys(CAT).map(k=>[k,true]));
+let PLAN=null, map=null, curDay=0, selId=null, syncState="local", syncText="";
+let pw=lsGet(LS_PW)||"";
 const markers={}, lines={}, routeInfo={}, pendingKey={};
 let suggestions=[], suggMarkers=[];
 
 const byId=id=>PLAN.places.find(p=>p.id===id);
 const dayOf=n=>PLAN.days.find(d=>d.n===n);
-const serverOn=()=>!!LOTSE_SERVER && !!pw;
+const serverOn=()=>!!LOTSE_SERVER&&!!pw;
 
 function defaultPlan(){
-  return {v:1, updated:0,
+  return {v:1,updated:0,start:TRIP.start,
     places:DEFAULT_PLACES.map(p=>({src:"testdaten",...p,days:[...p.days]})),
     days:DEFAULT_DAYS.map(d=>({...d,stops:d.stops?[...d.stops]:undefined}))};
 }
-
-async function api(path, opts={}){
+async function api(path,opts={}){
   const r=await fetch(LOTSE_SERVER.replace(/\/+$/,"")+path,{...opts,headers:{"Content-Type":"application/json","X-Lotse-Passwort":pw}});
   const t=await r.text(); let j; try{j=JSON.parse(t)}catch(e){j={error:t}}
-  if(!r.ok){
-    const m=(j&&j.error&&(j.error.message||j.error))||("Fehler "+r.status);
-    const e=new Error(typeof m==="string"?m:JSON.stringify(m)); e.status=r.status; throw e;
-  }
+  if(!r.ok){ const m=(j&&j.error&&(j.error.message||j.error))||("Fehler "+r.status); const e=new Error(typeof m==="string"?m:JSON.stringify(m)); e.status=r.status; throw e; }
   return j;
 }
-
-function setSync(state,text){
-  $("sync").textContent = state==="ok" ? "☁ Handy & Laptop synchron"
-    : state==="err" ? "⚠ Speichern: "+(text||"Fehler")
-    : "Nur auf diesem Gerät gespeichert";
-}
+function setSync(s,t){ syncState=s; syncText=t||""; const el=$("syncline"); if(el) el.textContent=syncLabel(); }
+const syncLabel=()=>syncState==="ok"?"☁ Handy und Laptop synchron":syncState==="err"?"⚠ Speichern: "+syncText:"Nur auf diesem Gerät gespeichert";
 
 async function loadPlan(){
   const local=lsGet(LS_PLAN);
   try{ PLAN=local?JSON.parse(local):defaultPlan(); }catch(e){ PLAN=defaultPlan(); }
+  if(!PLAN.start) PLAN.start=TRIP.start;
+  // Startdaten mit Wikipedia-Suchbegriffen ergänzen
+  PLAN.places.forEach(p=>{ const d=DEFAULT_PLACES.find(x=>x.id===p.id); if(d&&d.q&&!p.q) p.q=d.q; if(p.cls==="free") p.cls="ok"; });
   setSync("local");
   if(!serverOn()) return;
   try{
     const s=await api("/plan");
-    if(s && s.places){
-      if((s.updated||0)>=(PLAN.updated||0)){ PLAN=s; lsSet(LS_PLAN,JSON.stringify(PLAN)); }
-      else savePlan(true);
-    } else savePlan(true);
+    if(s&&s.places){ if((s.updated||0)>=(PLAN.updated||0)){ PLAN=s; if(!PLAN.start) PLAN.start=TRIP.start; lsSet(LS_PLAN,JSON.stringify(PLAN)); } else savePlan(true); }
+    else savePlan(true);
     setSync("ok");
-  }catch(e){
-    setSync("err",e.message);
-    if(e.status===401){ pw=""; lsSet(LS_PW,""); }
-  }
+  }catch(e){ setSync("err",e.message); if(e.status===401){ pw=""; lsSet(LS_PW,""); } }
 }
-
 let saveT=null, saving=false;
 function savePlan(now){
-  PLAN.updated=Date.now();
-  lsSet(LS_PLAN,JSON.stringify(PLAN));
+  PLAN.updated=Date.now(); lsSet(LS_PLAN,JSON.stringify(PLAN));
   if(!serverOn()){ setSync("local"); return; }
   clearTimeout(saveT); saving=true;
-  saveT=setTimeout(async()=>{
-    try{ await api("/plan",{method:"PUT",body:JSON.stringify(PLAN)}); setSync("ok"); }
-    catch(e){ setSync("err",e.message); }
-    saving=false;
-  }, now?0:1200);
+  saveT=setTimeout(async()=>{ try{ await api("/plan",{method:"PUT",body:JSON.stringify(PLAN)}); setSync("ok"); }catch(e){ setSync("err",e.message); } saving=false; },now?0:1200);
 }
-
-// Wenn die App wieder in den Vordergrund kommt: Stand vom anderen Gerät holen
 async function pullPlan(){
   if(!serverOn()||saving) return;
-  try{
-    const s=await api("/plan");
-    if(s && s.places && (s.updated||0)>(PLAN.updated||0)){
-      PLAN=s; lsSet(LS_PLAN,JSON.stringify(PLAN));
-      redraw(); toast("Plan vom anderen Gerät übernommen");
-    }
-  }catch(e){}
+  try{ const s=await api("/plan"); if(s&&s.places&&(s.updated||0)>(PLAN.updated||0)){ PLAN=s; lsSet(LS_PLAN,JSON.stringify(PLAN)); redraw(); toast("Plan vom anderen Gerät übernommen"); } }catch(e){}
 }
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") pullPlan(); });
 
 
 /* =====================================================================
-   4) PLAN ÄNDERN (wird von Knöpfen und von Lotse benutzt)
+   4) PLAN ÄNDERN
    ===================================================================== */
 const newId=()=>"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-
 function insertStop(day,id,afterId){
-  if(!day || !day.stops) return;
+  if(!day||!day.stops) return;
   day.stops=day.stops.filter(s=>s!==id);
-  let i;
-  if(afterId && day.stops.includes(afterId)) i=day.stops.indexOf(afterId)+1;
-  else i=Math.max(1,day.stops.length-1);           // vor der Übernachtung am Ende
+  let i; if(afterId&&day.stops.includes(afterId)) i=day.stops.indexOf(afterId)+1; else i=Math.max(1,day.stops.length-1);
   day.stops.splice(i,0,id);
 }
-function addPlace(p,afterId){
-  PLAN.places.push(p);
-  insertStop(dayOf(p.days[0]),p.id,afterId);
-  changed();
-}
-function removePlace(id){
-  PLAN.places=PLAN.places.filter(p=>p.id!==id);
-  PLAN.days.forEach(d=>{ if(d.stops) d.stops=d.stops.filter(s=>s!==id); });
-  if(selId===id){ selId=null; hideCard(); }
-  changed();
-}
-function movePlace(id,n,afterId){
-  const p=byId(id); if(!p) return;
-  PLAN.days.forEach(d=>{ if(d.stops) d.stops=d.stops.filter(s=>s!==id); });
-  p.days=[n];
-  insertStop(dayOf(n),id,afterId);
-  changed();
-}
+function addPlace(p,afterId){ PLAN.places.push(p); insertStop(dayOf(p.days[0]),p.id,afterId); changed(); }
+function removePlace(id){ PLAN.places=PLAN.places.filter(p=>p.id!==id); PLAN.days.forEach(d=>{ if(d.stops) d.stops=d.stops.filter(s=>s!==id); }); if(selId===id) selId=null; changed(); }
+function movePlace(id,n,afterId){ const p=byId(id); if(!p) return; PLAN.days.forEach(d=>{ if(d.stops) d.stops=d.stops.filter(s=>s!==id); }); p.days=[n]; insertStop(dayOf(n),id,afterId); changed(); }
 function changed(){ savePlan(); redraw(); }
-function redraw(){ syncMarkers(); refresh(); renderList(); syncRoutes(); }
+function redraw(){ syncMarkers(); syncRoutes(); if(route.name!=="chat") render(); else refresh(); }
 
-// Ort über Google suchen; klappt das nicht, bleibt die ungefähre Lage von Lotse
 async function findPlace(query,lat,lng){
-  if(API_KEY && API_KEY!=="DEIN_SCHLUESSEL"){
+  if(hasKey()){
     try{
       const body={textQuery:query,languageCode:"de",maxResultCount:1};
       if(isFinite(lat)&&isFinite(lng)) body.locationBias={circle:{center:{latitude:lat,longitude:lng},radius:30000}};
-      const r=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",
-        headers:{"Content-Type":"application/json","X-Goog-Api-Key":API_KEY,
-          "X-Goog-FieldMask":"places.id,places.displayName,places.formattedAddress,places.location"},
-        body:JSON.stringify(body)});
-      const j=await r.json();
-      const p=j.places&&j.places[0];
+      const r=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":API_KEY,"X-Goog-FieldMask":"places.id,places.displayName,places.formattedAddress,places.location"},body:JSON.stringify(body)});
+      const j=await r.json(); const p=j.places&&j.places[0];
       if(r.ok&&p&&p.location) return {lat:p.location.latitude,lng:p.location.longitude,address:p.formattedAddress||"",how:"google"};
-      if(!r.ok) console.warn("Ortssuche:",j.error&&j.error.message);
     }catch(e){ console.warn("Ortssuche:",e.message); }
   }
   return {lat,lng,address:"",how:"ca"};
@@ -431,37 +350,39 @@ async function findPlace(query,lat,lng){
 
 
 /* =====================================================================
-   5) GOOGLE MAPS
+   5) HILFEN: DATUM, DAUER, TEXT
    ===================================================================== */
-(g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key: API_KEY, v: "weekly", language: "de", region: "ES"});
-
-window.gm_authFailure=()=>msg("<b>Google hat den Schlüssel abgelehnt.</b> Ist er richtig eingetragen und für diese Adresse freigegeben?");
-
-let AdvancedMarker=null;
-
+const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
+function dayDate(n){ const d=new Date((PLAN.start||TRIP.start)+"T12:00:00"); d.setDate(d.getDate()+n-1); return d; }
+const fmtD=d=>`${WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.`;
+function isPast(n){ const d=dayDate(n); const t=new Date(); t.setHours(0,0,0,0); return d<t; }
+function isToday(n){ const d=dayDate(n), t=new Date(); return d.toDateString()===t.toDateString(); }
+function daysUntil(){ const d=dayDate(1), t=new Date(); t.setHours(12,0,0,0); return Math.round((d-t)/864e5); }
 function fmtDur(s){ const h=Math.floor(s/3600), m=Math.round((s%3600)/60); return h?`${h} h${m?" "+m+" min":""}`:`${m} min`; }
 function fmtKm(m){ return m>=10000?Math.round(m/1000)+" km":(m/1000).toFixed(1).replace(".",",")+" km"; }
+function md(t){ return esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>"); }
 let tt; function toast(t){ const e=$("toast"); e.textContent=t; e.style.display="block"; clearTimeout(tt); tt=setTimeout(()=>e.style.display="none",4000); }
-function msg(t){ const e=$("msg"); e.innerHTML=t||""; e.style.display=t?"block":"none"; }
+function orderedPlaces(d){ const order=(d.stops||[]).filter(byId); const rest=PLAN.places.filter(p=>p.days.includes(d.n)&&!order.includes(p.id)); return order.map(byId).concat(rest); }
+function nightOf(d){ const st=(d.stops||[]).filter(byId); const last=st.length?byId(st[st.length-1]):null; if(last&&last.cat==="bett") return last.name; const b=PLAN.places.filter(p=>p.cat==="bett"&&p.days.includes(d.n)).pop(); return d.n===PLAN.days.length?null:(b?b.name:null); }
+const shortName=s=>s.replace(/ de la Concepción| de los Atunes| de la Frontera/,"");
 
-function pad(){
-  if(mobile()) return {top:70,left:20,right:56,bottom:$("panel").offsetHeight+24};
-  return {top:70,left:416,right:70,bottom:40};
-}
+
+/* =====================================================================
+   6) GOOGLE MAPS
+   ===================================================================== */
+(g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key: API_KEY, v: "weekly", language: "de", region: "ES"});
+let mapError="";
+window.gm_authFailure=()=>{ mapError="Google hat den Schlüssel abgelehnt. Ist er richtig eingetragen und für diese Adresse freigegeben?"; placeMap(); };
+let AdvancedMarker=null;
+
 function fitTo(pts){
   if(!map||!pts.length) return;
-  const b=new google.maps.LatLngBounds();
-  pts.forEach(p=>b.extend(p));
-  if(pts.length===1){ const p=pts[0]; b.extend({lat:p.lat+.006,lng:p.lng+.008}); b.extend({lat:p.lat-.006,lng:p.lng-.008}); }
-  map.fitBounds(b,pad());
+  const b=new google.maps.LatLngBounds(); pts.forEach(p=>b.extend(p));
+  if(pts.length===1){ const p=pts[0]; b.extend({lat:p.lat+.004,lng:p.lng+.006}); b.extend({lat:p.lat-.004,lng:p.lng-.006}); }
+  map.fitBounds(b,{top:28,left:28,right:28,bottom:28});
 }
 const allPts=()=>PLAN.places.map(p=>({lat:p.lat,lng:p.lng}));
-function dayPts(n){
-  const l=lines[n]; if(l&&l.pts.length) return l.pts;
-  return PLAN.places.filter(p=>p.days.includes(n)).map(p=>({lat:p.lat,lng:p.lng}));
-}
-
-function pinHtml(cat){ const c=CAT[cat]||CAT.kultur; return `<div class="pin"><span>${c.icon}</span></div>`; }
+function dayPts(n){ const l=lines[n]; if(l&&l.pts.length) return l.pts; return PLAN.places.filter(p=>p.days.includes(n)).map(p=>({lat:p.lat,lng:p.lng})); }
 
 function syncMarkers(){
   if(!map) return;
@@ -469,244 +390,343 @@ function syncMarkers(){
   for(const id in markers){ if(!ids.has(id)){ markers[id].marker.map=null; delete markers[id]; } }
   PLAN.places.forEach(p=>{
     let mk=markers[p.id];
-    if(!mk){
-      const el=document.createElement("div");
-      const marker=new AdvancedMarker({map,position:{lat:p.lat,lng:p.lng},content:el,title:p.name});
-      marker.addListener("click",()=>select(p.id,true));
-      mk=markers[p.id]={marker,el};
-    }
-    mk.el.className="pinw"+(p.cat==="park"?" park":"");
-    mk.el.style.setProperty("--c",(CAT[p.cat]||CAT.kultur).color);
-    mk.el.innerHTML=pinHtml(p.cat);
-    mk.marker.position={lat:p.lat,lng:p.lng};
-    mk.marker.title=p.name;
+    if(!mk){ const el=document.createElement("div"); const marker=new AdvancedMarker({map,position:{lat:p.lat,lng:p.lng},content:el,title:p.name}); marker.addListener("click",()=>go("ort/"+p.id)); mk=markers[p.id]={marker,el}; }
+    const c=CAT[p.cat]||CAT.kultur;
+    mk.el.className="pinw"+(p.cat==="park"?" park":""); mk.el.style.setProperty("--c",c.color); mk.el.textContent=c.icon;
+    mk.marker.position={lat:p.lat,lng:p.lng}; mk.marker.title=p.name;
   });
 }
-
 function showSuggMarkers(){
   suggMarkers.forEach(m=>m.map=null); suggMarkers=[];
   if(!map) return;
-  suggestions.filter(s=>!s.done && isFinite(s.lat) && isFinite(s.lng)).forEach(s=>{
-    const el=document.createElement("div");
-    el.className="pinw sugg"; el.style.setProperty("--c",(CAT[s.category]||CAT.kultur).color);
-    el.innerHTML=pinHtml(s.category); el.title="Vorschlag: "+s.name;
-    const m=new AdvancedMarker({map,position:{lat:s.lat,lng:s.lng},content:el,title:"Vorschlag: "+s.name,zIndex:500});
-    suggMarkers.push(m);
+  suggestions.filter(s=>!s.done&&isFinite(s.lat)&&isFinite(s.lng)).forEach(s=>{
+    const el=document.createElement("div"); const c=CAT[s.category]||CAT.kultur;
+    el.className="pinw sugg"; el.style.setProperty("--c",c.color); el.textContent=c.icon;
+    suggMarkers.push(new AdvancedMarker({map,position:{lat:s.lat,lng:s.lng},content:el,title:"Vorschlag: "+s.name,zIndex:500}));
   });
 }
-
-// ---- Routen ----
-function routeKey(d,stops){
-  return d.mode+"|"+stops.map(id=>{const p=byId(id);return p.lat.toFixed(5)+","+p.lng.toFixed(5)}).join(";");
-}
+function routeKey(d,stops){ return d.mode+"|"+stops.map(id=>{const p=byId(id);return p.lat.toFixed(5)+","+p.lng.toFixed(5)}).join(";"); }
 async function fetchRoute(mode,stops,key){
-  const ck="lotse:route:v2:"+key;
-  const c=lsGet(ck); if(c){ try{return JSON.parse(c)}catch(e){} }
+  const ck="lotse:route:v2:"+key; const c=lsGet(ck); if(c){ try{return JSON.parse(c)}catch(e){} }
   const ll=id=>({location:{latLng:{latitude:byId(id).lat,longitude:byId(id).lng}}});
   const body={origin:ll(stops[0]),destination:ll(stops[stops.length-1]),intermediates:stops.slice(1,-1).map(ll),travelMode:mode,languageCode:"de",units:"METRIC"};
   if(mode==="DRIVE") body.routingPreference="TRAFFIC_UNAWARE";
-  const r=await fetch("https://routes.googleapis.com/directions/v2:computeRoutes",{method:"POST",
-    headers:{"Content-Type":"application/json","X-Goog-Api-Key":API_KEY,
-      "X-Goog-FieldMask":"routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.distanceMeters,routes.legs.duration"},
-    body:JSON.stringify(body)});
+  const r=await fetch("https://routes.googleapis.com/directions/v2:computeRoutes",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":API_KEY,"X-Goog-FieldMask":"routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.distanceMeters,routes.legs.duration"},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok||!j.routes||!j.routes.length) throw new Error((j.error&&j.error.message)||`Keine Route gefunden (Status ${r.status})`);
   const rt=j.routes[0];
-  const out={enc:rt.polyline.encodedPolyline,m:rt.distanceMeters||0,s:parseInt(rt.duration||"0"),
-    legs:(rt.legs||[]).map(l=>({m:l.distanceMeters||0,s:parseInt(l.duration||"0")}))};
-  lsSet(ck,JSON.stringify(out));
-  return out;
+  const out={enc:rt.polyline.encodedPolyline,m:rt.distanceMeters||0,s:parseInt(rt.duration||"0"),legs:(rt.legs||[]).map(l=>({m:l.distanceMeters||0,s:parseInt(l.duration||"0")}))};
+  lsSet(ck,JSON.stringify(out)); return out;
 }
 function clearLine(n){ const l=lines[n]; if(l){ l.casing.setMap(null); l.line.setMap(null); delete lines[n]; } }
 function drawLine(n,pts,walk,straight,key){
   clearLine(n);
   const casing=new google.maps.Polyline({map,path:pts,strokeColor:"#fff",strokeOpacity:walk?0:1,strokeWeight:8,zIndex:1,clickable:false});
-  const o={map,path:pts,strokeColor:"#1a73e8",strokeOpacity:1,strokeWeight:5,zIndex:2,clickable:false};
-  if(walk||straight){
-    o.strokeOpacity=0;
-    o.icons=[{icon:walk?{path:google.maps.SymbolPath.CIRCLE,scale:2.5,fillOpacity:1,fillColor:"#1a73e8",strokeColor:"#1a73e8",strokeOpacity:1}
-                       :{path:"M 0,-1 0,1",strokeOpacity:1,strokeColor:"#1a73e8",scale:3},offset:"0",repeat:walk?"10px":"14px"}];
-  }
+  const o={map,path:pts,strokeColor:"#C9592A",strokeOpacity:1,strokeWeight:5,zIndex:2,clickable:false};
+  if(walk||straight){ o.strokeOpacity=0; o.icons=[{icon:walk?{path:google.maps.SymbolPath.CIRCLE,scale:2.5,fillOpacity:1,fillColor:"#C9592A",strokeColor:"#C9592A",strokeOpacity:1}:{path:"M 0,-1 0,1",strokeOpacity:1,strokeColor:"#C9592A",scale:3},offset:"0",repeat:walk?"10px":"14px"}]; }
   lines[n]={casing,line:new google.maps.Polyline(o),pts,walk:walk||straight,key};
 }
+let routeErr="";
 async function syncRoutes(){
   if(!map) return;
   const want=PLAN.days.filter(d=>d.mode&&d.stops&&d.stops.filter(byId).length>=2);
   Object.keys(lines).forEach(n=>{ if(!want.find(d=>d.n==n)){ clearLine(n); delete routeInfo[n]; } });
-  const errors=[];
+  let fresh=false;
   await Promise.all(want.map(async d=>{
-    const stops=d.stops.filter(byId);
-    const key=routeKey(d,stops);
+    const stops=d.stops.filter(byId), key=routeKey(d,stops);
     if((lines[d.n]&&lines[d.n].key===key)||pendingKey[d.n]===key) return;
     pendingKey[d.n]=key;
     try{
-      const r=await fetchRoute(d.mode,stops,key);
-      if(pendingKey[d.n]!==key) return;
-      routeInfo[d.n]=r;
+      const r=await fetchRoute(d.mode,stops,key); if(pendingKey[d.n]!==key) return;
+      routeInfo[d.n]=r; fresh=true;
       drawLine(d.n,google.maps.geometry.encoding.decodePath(r.enc).map(x=>({lat:x.lat(),lng:x.lng()})),d.mode==="WALK",false,key);
     }catch(e){
       if(pendingKey[d.n]!==key) return;
-      console.error("Route Tag "+d.n+":",e.message); errors.push(`Tag ${d.n}: ${e.message}`);
-      delete routeInfo[d.n];
+      routeErr=e.message; delete routeInfo[d.n];
       drawLine(d.n,stops.map(id=>({lat:byId(id).lat,lng:byId(id).lng})),d.mode==="WALK",true,key);
     }finally{ if(pendingKey[d.n]===key) delete pendingKey[d.n]; }
   }));
-  if(errors.length) msg(`<b>Straßenroute nicht verfügbar</b>, gezeigt wird eine Luftlinie.<br>${esc(errors[0])}`);
-  const drive=Object.entries(routeInfo).filter(([n])=>(dayOf(+n)||{}).mode==="DRIVE");
-  if(drive.length){
-    const s=drive.reduce((a,[,r])=>a+r.s,0), m=drive.reduce((a,[,r])=>a+r.m,0);
-    $("stat-drive").textContent=`🚗 ${fmtDur(s)} · ${fmtKm(m)}`;
-  }
-  refresh(); renderList();
+  refresh();
+  if(fresh&&(route.name==="reise"||route.name==="tag")) render(true);
 }
-
-
-/* =====================================================================
-   6) ANZEIGE: KARTE, FILTER, TAGE, LISTE, INFOKARTE
-   ===================================================================== */
 function refresh(){
   if(!map) return;
+  const focusDay=route.name==="tag"?route.n:(route.name==="ort"&&byId(route.id)?byId(route.id).days[0]:0);
   PLAN.places.forEach(p=>{
     const mk=markers[p.id]; if(!mk) return;
-    mk.marker.map=catOn[p.cat]?map:null;
-    mk.el.classList.toggle("faded",!!curDay&&!p.days.includes(curDay));
+    mk.marker.map=map;
+    mk.el.classList.toggle("faded",!!focusDay&&!p.days.includes(focusDay));
     mk.el.classList.toggle("sel",p.id===selId);
     const base=p.cat==="park"?1:10;
-    mk.marker.zIndex=p.id===selId?1000:(curDay&&p.days.includes(curDay)?100+base:base);
+    mk.marker.zIndex=p.id===selId?1000:(focusDay&&p.days.includes(focusDay)?100+base:base);
   });
   Object.entries(lines).forEach(([n,l])=>{
-    const dim=curDay&&+n!==curDay, col=dim?"#9aa0a6":"#1a73e8", z=dim?1:3;
-    if(l.line.get("icons")){
-      const ic=l.line.get("icons"); ic[0].icon.strokeColor=col; if(ic[0].icon.fillColor) ic[0].icon.fillColor=col;
-      l.line.setOptions({icons:ic,zIndex:z+1});
-    } else l.line.setOptions({strokeColor:col,strokeOpacity:dim?.55:1,zIndex:z+1});
+    const dim=focusDay&&+n!==focusDay, col=dim?"#A99B85":"#C9592A", z=dim?1:3;
+    if(l.line.get("icons")){ const ic=l.line.get("icons"); ic[0].icon.strokeColor=col; if(ic[0].icon.fillColor) ic[0].icon.fillColor=col; l.line.setOptions({icons:ic,zIndex:z+1}); }
+    else l.line.setOptions({strokeColor:col,strokeOpacity:dim?.5:1,zIndex:z+1});
     l.casing.setOptions({strokeOpacity:l.walk?0:(dim?.4:1),zIndex:z});
   });
 }
-
-function renderChips(){
-  $("chips").innerHTML=Object.entries(CAT).map(([k,c])=>`<button class="chip${catOn[k]?"":" off"}" data-k="${k}"><span class="c" style="background:${c.color}"></span>${c.name}</button>`).join("");
-  $("chips").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{catOn[b.dataset.k]=!catOn[b.dataset.k];renderChips();renderList();refresh();});
+// Die eine Karte wandert in den Kartenplatz der aktuellen Ansicht
+const MAPEL=document.getElementById("map");
+function parkMap(){ $("maphome").appendChild(MAPEL); }
+function placeMap(fitWhat){
+  const slot=document.querySelector(".mapslot");
+  if(!slot){ parkMap(); return; }
+  slot.querySelectorAll(".mapnote").forEach(n=>n.remove());
+  if(!hasKey()||mapError||!map){
+    const t=!hasKey()?"<b>Noch kein Google-Maps-Schlüssel eingetragen.</b><br>In <code>index.html</code> oben <code>DEIN_SCHLUESSEL</code> ersetzen.":mapError?esc(mapError):"Karte wird geladen …";
+    slot.insertAdjacentHTML("beforeend",`<div class="mapnote">${t}</div>`);
+    if(!map) return;
+  }
+  slot.prepend(MAPEL);
+  refresh();
+  if(fitWhat) fitTo(fitWhat);
 }
-
-function setDay(n,fit){
-  curDay=n; renderTabs(); renderList(); refresh(); renderQuick();
-  if(fit&&map) fitTo(curDay?dayPts(curDay):allPts());
-}
-function renderTabs(){
-  const data=[{n:0,label:"Alle"}].concat(PLAN.days);
-  $("tabs").innerHTML=data.map(d=>`<button class="tab${d.n===curDay?" on":""}" data-n="${d.n}">${esc(d.label)}</button>`).join("");
-  $("tabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>{selId=null;hideCard();setDay(+b.dataset.n,true);});
-}
-
-function orderedPlaces(d){
-  const order=(d.stops||[]).filter(byId);
-  const rest=PLAN.places.filter(p=>p.days.includes(d.n)&&!order.includes(p.id));
-  return order.map(byId).concat(rest);
-}
-function renderList(){
-  if(!PLAN) return;
-  let h="";
-  const days=curDay?PLAN.days.filter(d=>d.n===curDay):PLAN.days;
-  days.forEach(d=>{
-    const r=routeInfo[d.n];
-    let drv="";
-    if(r) drv=`<br><span class="drv">${d.mode==="WALK"?"🚶":"🚗"} ${fmtDur(r.s)} · ${fmtKm(r.m)}</span>`;
-    h+=`<div class="day-sum"><b>${esc(d.label)}: ${esc(d.title)}</b><br>${esc(d.sum||"")}${drv}</div>`;
-    const items=curDay?orderedPlaces(d):PLAN.places.filter(p=>p.days[0]===d.n);
-    const stops=(d.stops||[]).filter(byId);
-    items.forEach(p=>{
-      if(!catOn[p.cat]) return;
-      const c=CAT[p.cat]||CAT.kultur, src=p.src||"testdaten";
-      h+=`<div class="item${p.id===selId?" sel":""}" data-id="${p.id}"><div class="dot" style="background:${c.color}">${c.icon==="P"?"<b>P</b>":c.icon}</div><div><div class="t">${esc(p.name)}${p.cost?`<span class="badge ${p.cls}">${esc(p.cost)}</span>`:""}<span class="src ${src}">${SRC[src]||src}</span></div><div class="s">${c.name}${p.note?" · "+esc(p.note):""}</div></div></div>`;
-      const i=stops.indexOf(p.id);
-      if(curDay&&r&&i>=0&&i<stops.length-1&&r.legs[i]) h+=`<div class="leg">${d.mode==="WALK"?"🚶":"🚗"} ${fmtDur(r.legs[i].s)} · ${fmtKm(r.legs[i].m)}</div>`;
-    });
-  });
-  $("list").innerHTML=h;
-  $("list").querySelectorAll(".item").forEach(el=>el.onclick=()=>select(el.dataset.id,false));
-}
-
-function select(id,fromMap){
-  const p=byId(id); if(!p) return;
-  selId=id; const c=CAT[p.cat]||CAT.kultur, src=p.src||"testdaten";
-  renderList(); refresh();
-  const li=document.querySelector(`.item[data-id="${id}"]`); if(li&&fromMap) li.scrollIntoView({block:"nearest"});
-  const card=$("card");
-  card.innerHTML=`<div class="hd" style="background:${c.color}"><div class="k">${c.name}</div><div class="n">${esc(p.name)}</div></div>
-    <button class="x" aria-label="Schließen">×</button>
-    <div class="bd">
-      <div class="row"><span>Tag</span><span>${p.days.map(n=>"Tag "+n).join(", ")}</span></div>
-      ${p.cost?`<div class="row"><span>Kosten</span><span><span class="badge ${p.cls}" style="margin:0">${esc(p.cost)}</span></span></div>`:""}
-      ${p.note?`<div class="row"><span>Notiz</span><span>${esc(p.note)}</span></div>`:""}
-      ${p.addr?`<div class="row"><span>Adresse</span><span>${esc(p.addr)}</span></div>`:""}
-      <div class="row"><span>Herkunft</span><span>${SRC[src]||src}${p.loc==="ca"?" · Lage ungefähr":""}</span></div>
-      <div class="acts"><button data-a="nav">Navigation</button><button data-a="alt">Alternativen</button><button data-a="del" class="danger">Entfernen</button></div>
-    </div>`;
-  card.style.display="block";
-  card.querySelector(".x").onclick=()=>{selId=null;hideCard();renderList();refresh();};
-  card.querySelector('[data-a="nav"]').onclick=()=>window.open(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`,"_blank");
-  card.querySelector('[data-a="alt"]').onclick=()=>{ hideCard(); setView("chat"); send(`Schlag mir 2–3 Alternativen zu „${p.name}“ (Tag ${p.days[0]}) in der Nähe vor.`); };
-  const del=card.querySelector('[data-a="del"]');
-  del.onclick=()=>{
-    if(!del.classList.contains("armed")){ del.classList.add("armed"); del.textContent="Wirklich?"; return; }
-    removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst aus dem Plan entfernt.]`); toast(`„${p.name}“ entfernt`);
-  };
-  if(!fromMap&&map) fitTo([{lat:p.lat,lng:p.lng}]);
-}
-function hideCard(){ $("card").style.display="none"; }
 
 
 /* =====================================================================
-   7) GESPRÄCH MIT LOTSE
+   7) ANSICHTEN
+   ===================================================================== */
+let route={name:"reise"};
+function parseRoute(){
+  const h=(location.hash||"").replace(/^#\/?/,"").split("/");
+  if(h[0]==="tag"&&dayOf(+h[1])) return {name:"tag",n:+h[1]};
+  if(h[0]==="ort"&&h[1]&&PLAN&&byId(h[1])) return {name:"ort",id:h[1]};
+  if(["reisen","chat","profil"].includes(h[0])) return {name:h[0]};
+  return {name:"reise"};
+}
+function go(path){ location.hash="#/"+path; }
+window.addEventListener("hashchange",()=>{ route=parseRoute(); render(); $("view").scrollTop=0; });
+
+const I={
+  back:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  grid:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>',
+  menu:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  logo:'<svg width="124" height="36" viewBox="0 0 320 94" role="img" aria-label="lotse"><path d="M22 50 V38 Q22 33 27 33 H46 L54 50 Z" fill="#E0642E"/><path d="M27 38 H45 L48 44 H27 Z" fill="#3A3128"/><path d="M6 50 H72 L86 45 L78 62 Q76 66 70 66 H18 Q12 66 10 61 Z" fill="#E0642E"/><text x="98" y="66" font-family="Archivo, Arial, sans-serif" font-weight="800" font-size="72" fill="#3A3128">lotse</text><path d="M8 84 Q60 76 120 84 T240 84 T312 82" fill="none" stroke="#5E9E95" stroke-width="5" stroke-linecap="round"/></svg>'
+};
+function header(back,right=""){
+  return `${back?`<button class="back" data-back="${back}" aria-label="Zurück">${I.back}</button>`:""}<button class="logo" data-go="reise" aria-label="Zur Übersicht der Reise">${I.logo}</button><div class="right">${right}</div>`;
+}
+function strip(active){
+  let ds="";
+  PLAN.days.forEach(d=>{ const cls=active===d.n?" on":isPast(d.n)?" past":""; ds+=`<a class="d${cls}" href="#/tag/${d.n}" aria-label="Tag ${d.n}">${d.n}</a>`; });
+  return `<div class="strip"><a class="ov${active==="all"?" on":""}" href="#/reise">${I.grid} Übersicht</a><div class="days">${ds}</div></div>`;
+}
+function setBar(ph,chat){
+  $("cin").placeholder=ph; $("talk").style.display=chat&&SR?"grid":"none";
+}
+
+function render(keepScroll){
+  if(!PLAN) return;
+  const st=$("view").scrollTop;
+  route=parseRoute();
+  const r=route; let h="", hd="", fit=null;
+  if(r.name==="reisen"){
+    hd=header("reise");
+    const until=daysUntil();
+    const status=until>0?`geplant · in ${until} Tagen`:until>-PLAN.days.length?"läuft gerade":"vergangen";
+    h=`<div class="titlebox"><h1>Meine Reisen</h1></div>
+      <div class="label">GEPLANT</div>
+      <a class="tk trip" href="#/reise"><div class="l"><div class="big">${dayDate(1).getDate()}.${String(dayDate(1).getMonth()+1).padStart(2,"0")}.</div><div class="sm">${dayDate(1).getFullYear()}</div></div>
+        <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(TRIP.title)}</div><div class="n">${esc(TRIP.sub)}</div><div class="tags"><span class="tag cheap">${status}</span></div></div></a>
+      <div class="label">VERGANGEN · IM REISEPROFIL AUSGEWERTET</div>
+      ${PROFILE.trips.map(t=>`<a class="tk trip" href="#/profil"><div class="l"><div class="big">${t.d}</div><div class="sm">${t.y}</div></div><div class="r"><div class="t">${esc(t.name)}</div><div class="n">${esc(t.note)}</div><div class="tags"><span class="tag">vergangen</span></div></div></a>`).join("")}
+      <div class="label">MEHR</div>
+      <a class="card" href="#/profil" style="display:flex;align-items:center;text-decoration:none"><div style="flex:1"><div style="font-size:17px;font-weight:700">Mein Reiseprofil</div><div class="n" style="font-size:14px;color:var(--muted)">Was Lotse über dich gelernt hat</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>
+      <div class="foot">Weitere Reisen anlegen kommt in der nächsten Ausbaustufe.</div>`;
+    setBar("Frag Lotse …");
+  }
+  else if(r.name==="reise"){
+    hd=header("reisen",`<button class="back" data-go="reisen" aria-label="Meine Reisen" style="margin:0">${I.menu}</button>`);
+    const drive=Object.entries(routeInfo).filter(([n])=>(dayOf(+n)||{}).mode==="DRIVE");
+    const s=drive.reduce((a,[,x])=>a+x.s,0), m=drive.reduce((a,[,x])=>a+x.m,0);
+    const d1=dayDate(1), dn=dayDate(PLAN.days.length);
+    h=`<div class="titlebox"><div class="over">${d1.getDate()}.–${dn.getDate()}. ${dn.toLocaleDateString("de-AT",{month:"long",year:"numeric"}).toUpperCase()}</div><h1>${esc(TRIP.title)}</h1>
+        <div class="stats"><span class="tag">${PLAN.days.length} Tage</span>${drive.length?`<span class="tag info">Fahrzeit ${fmtDur(s)} · ${fmtKm(m)}</span>`:""}<span class="tag">3 Länder</span><span class="tag warn">Portugal: Uhr −1 h</span></div></div>
+      ${strip("all")}
+      <div class="mapslot" style="height:230px"></div>
+      <div class="label">DIE TAGE · ANTIPPEN FÜR DETAILS</div>
+      ${PLAN.days.map(d=>{
+        const ri=routeInfo[d.n], night=nightOf(d), n=orderedPlaces(d).filter(p=>p.cat!=="park").length;
+        const drv=ri?`${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)} · `:"";
+        return `<a class="tk${isPast(d.n)?" past":""}${isToday(d.n)?" next":""}" href="#/tag/${d.n}"><div class="l"><div class="big">Tag ${d.n}</div><div class="sm">${fmtD(dayDate(d.n))}</div></div>
+          <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(d.title)}</div><div class="n">${drv}${n} Orte</div>${night?`<div class="tags"><span class="tag">Nacht: ${esc(shortName(night))}</span></div>`:""}</div></a>`;
+      }).join("")}
+      <div class="foot"><span id="syncline">${syncLabel()}</span><br>Prototyp · Parkangaben vor der Reise prüfen.</div>`;
+    fit=allPts();
+    setBar("z. B. „Tausch Tag 4 und 5“");
+  }
+  else if(r.name==="tag"){
+    const d=dayOf(r.n), ri=routeInfo[d.n], places=orderedPlaces(d), stops=(d.stops||[]).filter(byId);
+    hd=header("reise");
+    let list="", idx=0;
+    places.forEach(p=>{
+      const c=CAT[p.cat]||CAT.kultur, src=p.src||"testdaten", i=stops.indexOf(p.id);
+      const left=p.cat==="bett"?`<div class="big">${i===0?"Start":"Nacht"}</div><div class="sm">${c.short}</div>`:(i>=0?`<div class="big">${++idx}</div><div class="sm">${c.short}</div>`:`<div class="big"><span class="catdot" style="background:${c.color}">${c.icon}</span></div><div class="sm">${c.short}</div>`);
+      list+=`<div class="tk"><div class="l">${left}</div><div class="r"><a class="t" href="#/ort/${p.id}">${esc(p.name)}</a>${p.note?`<div class="n">${esc(p.note)}</div>`:""}
+        <div class="tags">${p.cost?`<span class="tag ${p.cls||""}">${esc(p.cost)}</span>`:""}<span class="tag src ${src}">${SRC[src]||src}</span>${p.loc==="ca"?'<span class="tag warn">Lage ungefähr</span>':""}</div></div></div>`;
+      if(ri&&i>=0&&i<stops.length-1&&ri.legs[i]) list+=`<div class="leg">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}</div>`;
+    });
+    h=`${strip(d.n)}
+      <div class="titlebox" style="padding-top:12px"><div class="over">${dayDate(d.n).toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"}).toUpperCase()}</div><h1 style="font-size:26px">${esc(d.title)}</h1>
+        <p class="lead">${esc(d.sum||"")}</p>
+        <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag">${places.filter(p=>p.cat!=="park").length} Orte</span>${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}</div></div>
+      <div class="mapslot" style="height:210px"></div>
+      ${list||'<div class="card">Für diesen Tag ist noch nichts eingetragen. Sag Lotse, was du vorhast.</div>'}
+      <div class="foot">Orte antippen für Details, Fotos und Alternativen.</div>`;
+    fit=dayPts(d.n);
+    setBar(`Frag Lotse zu Tag ${d.n} …`);
+  }
+  else if(r.name==="ort"){
+    const p=byId(r.id), c=CAT[p.cat]||CAT.kultur, src=p.src||"testdaten", n=p.days[0];
+    selId=p.id;
+    hd=header(`tag/${n}`);
+    const photo=c.photo?`<div class="photo none" id="photo">Foto wird gesucht …</div>`:`<div class="mapslot" style="height:190px"></div>`;
+    h=`${photo}
+      <div class="titlebox" style="padding-top:14px"><div class="over">${c.name.toUpperCase()} · ${p.days.map(x=>"TAG "+x).join(", ")}</div><h1>${esc(p.name)}</h1>
+        <p class="lead" id="wikitext">${p.note?esc(p.note):""}</p></div>
+      <div class="card" id="facts">
+        ${p.cost?`<div class="row"><span class="k">KOSTEN</span><span><span class="tag ${p.cls||""}">${esc(p.cost)}</span></span></div>`:""}
+        ${p.note&&c.photo?`<div class="row"><span class="k">NOTIZ</span><span>${esc(p.note)}</span></div>`:""}
+        ${p.addr?`<div class="row"><span class="k">ADRESSE</span><span>${esc(p.addr)}</span></div>`:""}
+        <div class="row"><span class="k">HERKUNFT</span><span>${SRC[src]||src}${p.loc==="ca"?" · Lage ungefähr":""}</span></div>
+      </div>
+      <div class="acts">
+        <a class="btn pri" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving" target="_blank" rel="noopener">Navigation</a>
+        <button class="btn" id="altb">Alternativen</button>
+        <button class="btn danger" id="delb">Entfernen</button>
+      </div>
+      <div class="foot">${c.photo?"Fotos und Kurztext aus Wikipedia/Wikimedia Commons, mit Urheber und Lizenz.":"Bewertung, Preis und Öffnungszeiten laut Google."}</div>`;
+    fit=[{lat:p.lat,lng:p.lng}];
+    setBar("Frag Lotse zu diesem Ort …");
+  }
+  else if(r.name==="profil"){
+    hd=header("reisen");
+    h=`<div class="titlebox"><div class="over">GELERNT AUS 3 REISEN</div><h1>So reist du</h1></div>
+      <div class="card" style="background:var(--sea)">Danach richte ich meine Vorschläge. Was nicht stimmt, sag mir einfach. Mit jeder Reise lerne ich dazu.</div>
+      <div class="label">BESTÄTIGT</div>
+      ${PROFILE.confirmed.map(([t,s])=>`<div class="card"><div style="display:flex;gap:10px;justify-content:space-between"><b style="font-size:17px">${esc(t)}</b><span class="tag ok">bestätigt</span></div><div style="font-size:14px;color:var(--muted);margin-top:4px">${esc(s)}</div></div>`).join("")}
+      <div class="label">VERMUTET · SAG MIR, OB ES STIMMT</div>
+      ${PROFILE.guessed.map(([t,s])=>`<div class="card"><div style="display:flex;gap:10px;justify-content:space-between"><b style="font-size:17px">${esc(t)}</b><span class="tag cheap">vermutet</span></div><div style="font-size:14px;color:var(--muted);margin-top:4px">${esc(s)}</div>
+        <div class="acts" style="margin-top:10px"><button class="btn" style="height:40px;font-size:15px" data-say="Zu meinem Reiseprofil: „${esc(t)}“ stimmt.">Stimmt</button><button class="btn" style="height:40px;font-size:15px" data-say="Zu meinem Reiseprofil: „${esc(t)}“ stimmt nicht. ">Stimmt nicht</button></div></div>`).join("")}
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <div class="card" style="flex:1;margin:0"><div class="over" style="font-size:11px">OHNE PROFIL</div><div class="mono" style="font-size:26px">32 %</div><div style="font-size:13px;color:var(--muted)">Galicien, Stopps getroffen</div></div>
+        <div class="card" style="flex:1;margin:0"><div class="over" style="font-size:11px">MIT PROFIL</div><div class="mono" style="font-size:26px">65 %</div><div style="font-size:13px;color:var(--muted)">Schottland, Route vorgegeben</div></div></div>`;
+    setBar("z. B. „Ich mag auch Märkte“");
+  }
+  else if(r.name==="chat"){
+    hd=header("reise");
+    h=`<div class="titlebox"><h1>Mit Lotse reden</h1></div>
+      <div id="pwbox" style="display:none"><b>Lotse verbinden</b><br>Gib das Passwort ein, das du im Vermittler festgelegt hast. Es bleibt auf diesem Gerät.
+        <input id="pwin" type="password" placeholder="Lotse-Passwort" autocomplete="current-password"><button class="btn pri" id="pwok" style="height:42px">Verbinden</button></div>
+      <div id="chatlog"></div><div id="quick"></div>`;
+    setBar("Frag Lotse …",true);
+  }
+  parkMap();
+  $("hdr").innerHTML=hd; $("view").innerHTML=h;
+  bindView();
+  placeMap(fit);
+  if(r.name==="ort") loadOrtInfo(byId(r.id));
+  if(r.name==="chat"){ renderChat(); renderQuick(); showPw(!!LOTSE_SERVER&&!pw); }
+  if(r.name!=="ort"&&r.name!=="chat") selId=null;
+  if(keepScroll) $("view").scrollTop=st;
+}
+function bindView(){
+  document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+  document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>go(b.dataset.back));
+  document.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>{ go("chat"); setTimeout(()=>{ $("cin").value=b.dataset.say; autoSize(); $("cin").focus(); },50); });
+  const alt=$("altb"), del=$("delb");
+  if(alt){ const p=byId(route.id); alt.onclick=()=>{ const cat=CAT[p.cat]||CAT.kultur; go("chat"); setTimeout(()=>send(`Schlag mir 2–3 Alternativen zu „${p.name}“ (Tag ${p.days[0]}) vor, in derselben Kategorie (${cat.name}), in der Nähe und zeitlich passend.`),60); }; }
+  if(del){ const p=byId(route.id); del.onclick=()=>{ if(!del.classList.contains("armed")){ del.classList.add("armed"); del.textContent="Wirklich entfernen?"; return; } const n=p.days[0]; removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst aus dem Plan entfernt.]`); toast(`„${p.name}“ entfernt`); go("tag/"+n); }; }
+  const ok=$("pwok"); if(ok) ok.onclick=async()=>{ const v=$("pwin").value.trim(); if(!v) return; pw=v; lsSet(LS_PW,pw); showPw(false); await loadPlan(); redraw(); toast("Lotse ist verbunden"); };
+}
+
+// Ortsdetails: Wikipedia-Foto oder Google-Infos
+const WCACHE="lotse:wiki:v1:";
+async function wikiFor(p){
+  const ck=WCACHE+p.id+":"+(p.q||p.name); const c=lsGet(ck); if(c){ try{return JSON.parse(c)}catch(e){} }
+  let res=null;
+  for(const lang of ["de","en"]){
+    try{
+      const u=`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(p.q||p.name)}&gsrlimit=1&prop=pageimages|extracts|info&piprop=thumbnail|name&pithumbsize=900&exintro=1&explaintext=1&exsentences=2&inprop=url`;
+      const j=await (await fetch(u)).json(); const pg=j.query&&Object.values(j.query.pages)[0];
+      if(pg){ res={title:pg.title,url:pg.fullurl,text:pg.extract||"",img:pg.thumbnail&&pg.thumbnail.source,file:pg.pageimage,lang}; if(res.img) break; }
+    }catch(e){}
+  }
+  if(res&&res.file){
+    try{
+      const u=`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&titles=File:${encodeURIComponent(res.file)}&prop=imageinfo&iiprop=extmetadata|url`;
+      const j=await (await fetch(u)).json(); const pg=j.query&&Object.values(j.query.pages)[0]; const ii=pg&&pg.imageinfo&&pg.imageinfo[0];
+      if(ii){ const m=ii.extmetadata||{}; const strip=s=>String(s||"").replace(/<[^>]+>/g,"").trim(); res.author=strip(m.Artist&&m.Artist.value).slice(0,60); res.license=strip(m.LicenseShortName&&m.LicenseShortName.value); res.fileUrl=ii.descriptionurl; }
+    }catch(e){}
+  }
+  if(res) lsSet(ck,JSON.stringify(res));
+  return res;
+}
+const PRICE={PRICE_LEVEL_FREE:"gratis",PRICE_LEVEL_INEXPENSIVE:"€",PRICE_LEVEL_MODERATE:"€€",PRICE_LEVEL_EXPENSIVE:"€€€",PRICE_LEVEL_VERY_EXPENSIVE:"€€€€"};
+async function googleFor(p){
+  if(!hasKey()) return null;
+  const ck="lotse:gplace:v1:"+p.id; const c=lsGet(ck); if(c){ try{ const o=JSON.parse(c); if(Date.now()-o.t<864e5*3) return o.d; }catch(e){} }
+  try{
+    const r=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":API_KEY,
+      "X-Goog-FieldMask":"places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.priceLevel,places.websiteUri,places.googleMapsUri,places.regularOpeningHours.weekdayDescriptions,places.currentOpeningHours.openNow"},
+      body:JSON.stringify({textQuery:p.name,languageCode:"de",maxResultCount:1,locationBias:{circle:{center:{latitude:p.lat,longitude:p.lng},radius:2000}}})});
+    const j=await r.json(); const d=j.places&&j.places[0]; if(!r.ok||!d) return null;
+    lsSet(ck,JSON.stringify({t:Date.now(),d})); return d;
+  }catch(e){ return null; }
+}
+async function loadOrtInfo(p){
+  const c=CAT[p.cat]||CAT.kultur;
+  if(c.photo){
+    const w=await wikiFor(p); if(route.name!=="ort"||route.id!==p.id) return;
+    const ph=$("photo");
+    if(w&&w.img){ ph.className="photo"; ph.innerHTML=`<img src="${esc(w.img)}" alt="${esc(w.title)}"><div class="cr">Foto: Wikimedia Commons${w.author?" · "+esc(w.author):""}${w.license?" · "+esc(w.license):""}${w.fileUrl?` · <a href="${esc(w.fileUrl)}" target="_blank" rel="noopener">Quelle</a>`:""}</div>`; }
+    else { ph.textContent="Kein freies Foto auf Wikimedia gefunden"; }
+    if(w&&w.text){ $("wikitext").innerHTML=`${esc(w.text)} <a href="${esc(w.url)}" target="_blank" rel="noopener" style="color:var(--acc)">Wikipedia ›</a>`; }
+  } else {
+    const g=await googleFor(p); if(route.name!=="ort"||route.id!==p.id||!g) return;
+    const f=$("facts"); let rows="";
+    if(g.rating) rows+=`<div class="row"><span class="k">BEWERTUNG</span><span>${String(g.rating).replace(".",",")} ★ · ${g.userRatingCount||0} Bewertungen <span style="color:var(--muted)">(laut Google)</span></span></div>`;
+    if(g.priceLevel&&PRICE[g.priceLevel]) rows+=`<div class="row"><span class="k">PREIS</span><span>${PRICE[g.priceLevel]}</span></div>`;
+    if(g.regularOpeningHours&&g.regularOpeningHours.weekdayDescriptions){
+      const wd=dayDate(p.days[0]).getDay(), idx=(wd+6)%7, line=g.regularOpeningHours.weekdayDescriptions[idx]||"";
+      rows+=`<div class="row"><span class="k">AM TAG ${p.days[0]}</span><span>${esc(line)}</span></div>`;
+    }
+    if(g.formattedAddress&&!p.addr) rows+=`<div class="row"><span class="k">ADRESSE</span><span>${esc(g.formattedAddress)}</span></div>`;
+    if(g.websiteUri) rows+=`<div class="row"><span class="k">${p.cat==="essen"?"SPEISEKARTE":"WEBSITE"}</span><span><a href="${esc(g.websiteUri)}" target="_blank" rel="noopener" style="color:var(--acc)">Website öffnen ›</a></span></div>`;
+    f.insertAdjacentHTML("afterbegin",rows);
+  }
+}
+
+
+/* =====================================================================
+   8) GESPRÄCH MIT LOTSE
    ===================================================================== */
 let convo=[], chatLog=[], pendingNotes=[], busy=false;
 try{ const c=JSON.parse(lsGet(LS_CHAT)||"null"); if(c){ convo=c.convo||[]; chatLog=c.log||[]; } }catch(e){}
-function saveChat(){
-  if(chatLog.length>80) chatLog=chatLog.slice(-80);
-  lsSet(LS_CHAT,JSON.stringify({convo,log:chatLog}));
-}
+function saveChat(){ if(chatLog.length>80) chatLog=chatLog.slice(-80); lsSet(LS_CHAT,JSON.stringify({convo,log:chatLog})); }
 
 const TOOLS=[
-  {name:"add_place",
-   description:"Trägt einen Ort in den Reiseplan ein. NUR verwenden, wenn die Person ausdrücklich darum bittet, einen bestimmten Ort einzutragen.",
-   input_schema:{type:"object",properties:{
-     name:{type:"string",description:"Kurzer Anzeigename, z. B. 'Plaza de España'"},
-     query:{type:"string",description:"Präziser Suchbegriff mit Stadt für die Google-Suche, z. B. 'Plaza de España Sevilla'"},
-     category:{type:"string",enum:Object.keys(CAT)},
-     day:{type:"integer",minimum:1,maximum:7},
-     note:{type:"string",description:"Kurze Notiz, z. B. was man dort macht"},
-     lat:{type:"number",description:"Ungefähre Breite"}, lng:{type:"number",description:"Ungefähre Länge"},
-     after_id:{type:"string",description:"Optional: id des Orts, nach dem dieser in der Tagesroute kommt"}},
-     required:["name","query","category","day","lat","lng"]}},
-  {name:"suggest_places",
-   description:"Zeigt der Person 1–3 eigene Vorschläge als Karten mit Knopf 'Übernehmen'. Für alle Ideen, die nicht ausdrücklich bestellt wurden. Die Person entscheidet selbst.",
-   input_schema:{type:"object",properties:{places:{type:"array",maxItems:3,items:{type:"object",properties:{
-     name:{type:"string"},query:{type:"string"},category:{type:"string",enum:Object.keys(CAT)},
-     day:{type:"integer",minimum:1,maximum:7},reason:{type:"string",description:"Ein Satz, warum das passt"},
-     lat:{type:"number"},lng:{type:"number"}},required:["name","query","category","day","reason","lat","lng"]}}},required:["places"]}},
-  {name:"remove_place",description:"Entfernt einen Ort aus dem Plan. Nur auf ausdrücklichen Wunsch.",
-   input_schema:{type:"object",properties:{id:{type:"string"}},required:["id"]}},
-  {name:"move_place",description:"Verschiebt einen Ort auf einen anderen Tag oder an eine andere Stelle der Tagesroute.",
-   input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:1,maximum:7},after_id:{type:"string"}},required:["id","day"]}},
-  {name:"update_place",description:"Ändert Name, Notiz oder Kategorie eines Orts.",
-   input_schema:{type:"object",properties:{id:{type:"string"},name:{type:"string"},note:{type:"string"},category:{type:"string",enum:Object.keys(CAT)}},required:["id"]}},
-  {name:"show_on_map",description:"Lenkt die Karte auf einen Ort (id) oder einen ganzen Tag (day). day 0 = ganze Reise.",
-   input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:0,maximum:7}}}}
+  {name:"add_place",description:"Trägt einen Ort in den Reiseplan ein. NUR verwenden, wenn die Person ausdrücklich darum bittet, einen bestimmten Ort einzutragen.",
+   input_schema:{type:"object",properties:{name:{type:"string",description:"Kurzer Anzeigename, z. B. 'Plaza de España'"},query:{type:"string",description:"Präziser Suchbegriff mit Stadt, z. B. 'Plaza de España Sevilla'"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1,maximum:7},note:{type:"string"},lat:{type:"number"},lng:{type:"number"},after_id:{type:"string",description:"Optional: id des Orts, nach dem dieser in der Tagesroute kommt"}},required:["name","query","category","day","lat","lng"]}},
+  {name:"suggest_places",description:"Zeigt der Person 1–3 eigene Vorschläge als Karten mit Knopf 'Übernehmen'. Für alle Ideen, die nicht ausdrücklich bestellt wurden. Die Person entscheidet selbst.",
+   input_schema:{type:"object",properties:{places:{type:"array",maxItems:3,items:{type:"object",properties:{name:{type:"string"},query:{type:"string"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1,maximum:7},reason:{type:"string",description:"Ein Satz, warum das passt"},lat:{type:"number"},lng:{type:"number"}},required:["name","query","category","day","reason","lat","lng"]}}},required:["places"]}},
+  {name:"remove_place",description:"Entfernt einen Ort aus dem Plan. Nur auf ausdrücklichen Wunsch.",input_schema:{type:"object",properties:{id:{type:"string"}},required:["id"]}},
+  {name:"move_place",description:"Verschiebt einen Ort auf einen anderen Tag oder an eine andere Stelle der Tagesroute.",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:1,maximum:7},after_id:{type:"string"}},required:["id","day"]}},
+  {name:"update_place",description:"Ändert Name, Notiz oder Kategorie eines Orts.",input_schema:{type:"object",properties:{id:{type:"string"},name:{type:"string"},note:{type:"string"},category:{type:"string",enum:Object.keys(CAT)}},required:["id"]}},
+  {name:"show_on_map",description:"Öffnet in der App einen Ort (id) oder einen Tag (day). day 0 = Übersicht der ganzen Reise.",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:0,maximum:7}}}}
 ];
 
 function buildSystem(){
   const now=new Date();
   const days=PLAN.days.map(d=>{
     const r=routeInfo[d.n];
-    const head=`Tag ${d.n}: ${d.title}${d.mode?` (${d.mode==="WALK"?"zu Fuß":"Auto"}${r?`, ${fmtDur(r.s)}, ${fmtKm(r.m)}`:""})`:""}`;
+    const head=`Tag ${d.n} (${fmtD(dayDate(d.n))}): ${d.title}${d.mode?` (${d.mode==="WALK"?"zu Fuß":"Auto"}${r?`, ${fmtDur(r.s)}, ${fmtKm(r.m)}`:""})`:""}`;
     const ps=orderedPlaces(d).map(p=>`  - ${p.id} · ${p.name} · ${p.cat} · ${SRC[p.src||"testdaten"]}${p.note?" · "+p.note:""}`).join("\n");
     return head+"\n"+(ps||"  (noch keine Orte)");
   }).join("\n");
-  let ctx=`Gerade gewählt: ${curDay?"Tag "+curDay:"ganze Reise"}.`;
-  if(selId&&byId(selId)) ctx+=` Ausgewählter Ort: ${byId(selId).name} (${selId}).`;
-  if(map&&map.getCenter()){ const c=map.getCenter(); ctx+=` Kartenmitte: ${c.lat().toFixed(3)}, ${c.lng().toFixed(3)}.`; }
-  return `Du bist Lotse, der Reise-Copilot in einer Karten-App: „der Reiseplaner, der mitdenkt“. Du führst einen Dialog mit der reisenden Person, per du, freundlich und knapp, auf Deutsch (österreichische Wendungen sind willkommen).
+  return `Du bist Lotse, der Reise-Copilot in einer App: „der Reiseplaner, der mitdenkt“. Du führst einen Dialog mit der reisenden Person, per du, freundlich und knapp, auf Deutsch (österreichische Wendungen sind willkommen).
 
 Deine Antworten werden oft im Auto vorgelesen. Darum: höchstens 2–4 kurze Sätze, keine Tabellen, keine langen Listen, keine Emojis, keine Links. Nur **fett** ist erlaubt.
 
@@ -716,95 +736,66 @@ So arbeitest du:
 - Löschen und Verschieben nur auf ausdrücklichen Wunsch. Nach jeder Änderung kurz bestätigen, was du gemacht hast.
 - Ist unklar, welcher Tag oder welcher Ort gemeint ist, frag kurz nach.
 - Liefere bei add_place und suggest_places einen präzisen Suchbegriff mit Stadt und möglichst genaue Koordinaten.
-- Mit show_on_map lenkst du die Karte, wenn die Person etwas sehen will oder ein Ort gerade Thema ist.
+- Mit show_on_map öffnest du einen Tag oder Ort in der App, wenn die Person etwas sehen will.
 - Erfinde keine Fakten. Öffnungszeiten, Preise und Eintritt nennst du nur, wenn du dir sicher bist, sonst sagst du, dass man es prüfen sollte.
 - Beachte die Fahrzeiten. Schlag nichts vor, was sich am Tag zeitlich nicht ausgeht, oder sag offen, was es kostet.
 - Antworte nur zur Reise. Bei anderen Themen lenkst du freundlich zurück.
 
-Die Reise: Andalusien & Algarve, Mitte Mai 2027, 7 Tage, Mietauto ab Sevilla. Portugal liegt eine Stunde hinter Spanien. Gibraltar (UK) zahlt in Pfund.
+${PROFILE_PROMPT}
+
+Die Reise: ${TRIP.title}, ${fmtD(dayDate(1))} bis ${fmtD(dayDate(PLAN.days.length))} ${dayDate(1).getFullYear()}, ${PLAN.days.length} Tage, Mietauto ab Sevilla. Portugal liegt eine Stunde hinter Spanien. Gibraltar (UK) zahlt in Pfund.
 Kategorien: kultur, natur, strand, essen, bett (Übernachtung), park (Parken), grenze.
 Herkunft der Orte: „von dir“ = von der Person gewünscht, „Vorschlag von Lotse“ = übernommener Vorschlag, „Testdaten“ = Startdaten.
 
 Aktueller Plan (id · Name · Kategorie · Herkunft · Notiz), je Tag in Reihenfolge der Route:
 ${days}
 
-Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}. ${ctx}`;
+Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}. Die Person sieht gerade: ${ctxLabel()}.`;
 }
+let lastCtx="Übersicht der Reise";
+function ctxLabel(){ return lastCtx; }
 
 async function runTool(name,a){
   if(name==="add_place"){
     const d=dayOf(a.day); if(!d) return {error:`Tag ${a.day} gibt es nicht.`};
     const f=await findPlace(a.query||a.name,a.lat,a.lng);
     if(!isFinite(f.lat)||!isFinite(f.lng)) return {error:"Ort nicht gefunden. Bitte genaueren Suchbegriff oder Koordinaten angeben."};
-    const p={id:newId(),name:a.name,cat:CAT[a.category]?a.category:"kultur",lat:f.lat,lng:f.lng,days:[a.day],note:a.note||"",src:"ich",addr:f.address,loc:f.how};
+    const p={id:newId(),name:a.name,q:a.query,cat:CAT[a.category]?a.category:"kultur",lat:f.lat,lng:f.lng,days:[a.day],note:a.note||"",src:"ich",addr:f.address,loc:f.how};
     addPlace(p,a.after_id);
-    focusPlace(p.id);
-    return {ok:true,id:p.id,lage:f.how==="google"?"von Google gefunden: "+f.address:"nur ungefähre Lage (Google-Ortssuche nicht verfügbar)"};
+    return {ok:true,id:p.id,lage:f.how==="google"?"von Google gefunden: "+f.address:"nur ungefähre Lage"};
   }
   if(name==="suggest_places"){
     const list=(a.places||[]).slice(0,3).map(s=>({...s,key:newId(),done:false}));
     suggestions=suggestions.filter(s=>!s.done).concat(list).slice(-6);
     list.forEach(s=>chatLog.push({who:"sugg",s}));
     renderChat(); showSuggMarkers();
-    const pts=list.filter(s=>isFinite(s.lat)).map(s=>({lat:s.lat,lng:s.lng}));
-    if(pts.length) fitTo(pts.concat(list[0]&&dayOf(list[0].day)?dayPts(list[0].day).slice(0,1):[]));
     return {ok:true,angezeigt:list.length,hinweis:"Die Person sieht die Vorschläge mit Knopf und entscheidet selbst."};
   }
-  if(name==="remove_place"){
-    const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id};
-    removePlace(a.id); return {ok:true,entfernt:p.name};
-  }
-  if(name==="move_place"){
-    const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id};
-    if(!dayOf(a.day)) return {error:`Tag ${a.day} gibt es nicht.`};
-    movePlace(a.id,a.day,a.after_id); focusPlace(a.id); return {ok:true,ort:p.name,tag:a.day};
-  }
-  if(name==="update_place"){
-    const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id};
-    if(a.name) p.name=a.name; if(a.note!=null) p.note=a.note; if(a.category&&CAT[a.category]) p.cat=a.category;
-    changed(); return {ok:true};
-  }
+  if(name==="remove_place"){ const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id}; removePlace(a.id); return {ok:true,entfernt:p.name}; }
+  if(name==="move_place"){ const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id}; if(!dayOf(a.day)) return {error:`Tag ${a.day} gibt es nicht.`}; movePlace(a.id,a.day,a.after_id); return {ok:true,ort:p.name,tag:a.day}; }
+  if(name==="update_place"){ const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id}; if(a.name) p.name=a.name; if(a.note!=null) p.note=a.note; if(a.category&&CAT[a.category]) p.cat=a.category; changed(); return {ok:true}; }
   if(name==="show_on_map"){
-    if(a.id&&byId(a.id)){ focusPlace(a.id); return {ok:true}; }
-    if(a.day!=null){ setDay(a.day,true); return {ok:true}; }
+    if(a.id&&byId(a.id)){ chatLog.push({who:"link",go:"ort/"+a.id,text:`„${byId(a.id).name}“ ansehen`}); renderChat(); return {ok:true,hinweis:"Die Person bekommt einen Knopf zum Öffnen."}; }
+    if(a.day!=null){ chatLog.push({who:"link",go:a.day?"tag/"+a.day:"reise",text:a.day?`Tag ${a.day} ansehen`:"Übersicht ansehen"}); renderChat(); return {ok:true}; }
     return {error:"id oder day angeben"};
   }
   return {error:"Unbekanntes Werkzeug "+name};
 }
-function focusPlace(id){
-  const p=byId(id); if(!p) return;
-  if(curDay&&!p.days.includes(curDay)) setDay(p.days[0],false);
-  selId=id; refresh(); renderList();
-  if(map) fitTo([{lat:p.lat,lng:p.lng}]);
-}
-
-// Verlauf kürzen, ohne Werkzeug-Paare zu zerreißen
-function trimHistory(){
-  const MAX=30;
-  if(convo.length<=MAX) return;
-  let i=convo.length-MAX;
-  while(i<convo.length&&!(convo[i].role==="user"&&typeof convo[i].content==="string")) i++;
-  convo=convo.slice(i);
-}
-function pushUser(text){
-  const last=convo[convo.length-1];
-  if(last&&last.role==="user"){
-    if(typeof last.content==="string") last.content+="\n\n"+text;
-    else last.content.push({type:"text",text});
-  } else convo.push({role:"user",content:text});
-}
+function trimHistory(){ const MAX=30; if(convo.length<=MAX) return; let i=convo.length-MAX; while(i<convo.length&&!(convo[i].role==="user"&&typeof convo[i].content==="string")) i++; convo=convo.slice(i); }
+function pushUser(text){ const last=convo[convo.length-1]; if(last&&last.role==="user"){ if(typeof last.content==="string") last.content+="\n\n"+text; else last.content.push({type:"text",text}); } else convo.push({role:"user",content:text}); }
 
 async function send(text,opts={}){
   text=(text||"").trim(); if(!text||busy) return;
+  if(route.name!=="chat"){ go("chat"); await new Promise(r=>setTimeout(r,30)); }
   if(!LOTSE_SERVER){
-    chatLog.push({who:"me",text}); chatLog.push({who:"note",text:"Lotse ist noch nicht mit der KI verbunden. Trag oben im Code bei LOTSE_SERVER die Adresse deines Vermittlers ein (Anleitung im Lotse-Dokument)."});
-    renderChat(); return;
+    chatLog.push({who:"me",text}); chatLog.push({who:"note",text:"Lotse ist noch nicht mit der KI verbunden. Im Code bei LOTSE_SERVER die Adresse deines Vermittlers eintragen (Anleitung im Lotse-Dokument)."});
+    saveChat(); renderChat(); return;
   }
-  if(!pw){ showPw(true); toast("Bitte zuerst das Lotse-Passwort eingeben"); return; }
+  if(!pw){ showPw(true); toast("Bitte zuerst das Lotse-Passwort eingeben"); $("cin").value=text; return; }
   chatLog.push({who:"me",text}); renderChat();
   const beforeJSON=JSON.stringify(convo), notes=pendingNotes;
   pushUser((notes.length?notes.join("\n")+"\n\n":"")+text); pendingNotes=[];
-  busy=true; setBusy(true);
+  busy=true; renderChat();
   let spoken="";
   try{
     for(let round=0;round<5;round++){
@@ -815,10 +806,7 @@ async function send(text,opts={}){
       const uses=(res.content||[]).filter(b=>b.type==="tool_use");
       if(res.stop_reason!=="tool_use"||!uses.length) break;
       const results=[];
-      for(const u of uses){
-        let out; try{ out=await runTool(u.name,u.input||{}); }catch(e){ out={error:e.message}; }
-        results.push({type:"tool_result",tool_use_id:u.id,content:JSON.stringify(out),...(out&&out.error?{is_error:true}:{})});
-      }
+      for(const u of uses){ let out; try{ out=await runTool(u.name,u.input||{}); }catch(e){ out={error:e.message}; } results.push({type:"tool_result",tool_use_id:u.id,content:JSON.stringify(out),...(out&&out.error?{is_error:true}:{})}); }
       convo.push({role:"user",content:results});
     }
     trimHistory();
@@ -827,71 +815,54 @@ async function send(text,opts={}){
     if(e.status===401){ pw=""; lsSet(LS_PW,""); showPw(true); chatLog.push({who:"err",text:"Das Passwort stimmt nicht. Bitte neu eingeben."}); }
     else chatLog.push({who:"err",text:"Lotse ist gerade nicht erreichbar: "+e.message});
   }
-  busy=false; setBusy(false); saveChat(); renderChat();
+  busy=false; saveChat(); renderChat();
   if(spoken&&(opts.voice||talkMode)) speak(spoken,()=>{ if(talkMode) listen(); });
 }
-
 function acceptSuggestion(key,dayOverride){
   const s=suggestions.find(x=>x.key===key)||(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return;
-  s.done=true;
-  const day=dayOverride||s.day;
+  s.done=true; const day=dayOverride||s.day;
   findPlace(s.query||s.name,s.lat,s.lng).then(f=>{
-    const p={id:newId(),name:s.name,cat:CAT[s.category]?s.category:"kultur",lat:f.lat,lng:f.lng,days:[day],note:s.reason||"",src:"lotse",addr:f.address,loc:f.how};
-    addPlace(p); focusPlace(p.id);
+    const p={id:newId(),name:s.name,q:s.query,cat:CAT[s.category]?s.category:"kultur",lat:f.lat,lng:f.lng,days:[day],note:s.reason||"",src:"lotse",addr:f.address,loc:f.how};
+    addPlace(p);
     pendingNotes.push(`[Info: Ich habe deinen Vorschlag „${s.name}“ auf Tag ${day} übernommen (id ${p.id}).]`);
     chatLog.push({who:"note",text:`✓ „${s.name}“ auf Tag ${day} übernommen`});
+    chatLog.push({who:"link",go:"tag/"+day,text:`Tag ${day} ansehen`});
     saveChat(); renderChat(); showSuggMarkers();
   });
   renderChat();
 }
-function dismissSuggestion(key){
-  const s=(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return;
-  s.done=true; s.no=true;
-  pendingNotes.push(`[Info: Den Vorschlag „${s.name}“ will ich nicht.]`);
-  saveChat(); renderChat(); showSuggMarkers();
-}
+function dismissSuggestion(key){ const s=(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return; s.done=true; s.no=true; pendingNotes.push(`[Info: Den Vorschlag „${s.name}“ will ich nicht.]`); saveChat(); renderChat(); showSuggMarkers(); }
 
-function md(t){ return esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>"); }
 function renderChat(){
-  const L=$("chatlog");
-  if(!chatLog.length){
-    L.innerHTML=`<div class="bub lotse">Hallo, ich bin Lotse. Sag mir, was du vorhast, oder frag mich nach Ideen für einen Tag. Du kannst auch auf 🎤 tippen und mit mir reden. Im Auto schaltest du mit 🚗 den Gesprächsmodus ein: Dann lese ich vor und höre danach wieder zu.</div>`;
-  } else {
-    L.innerHTML=chatLog.map(m=>{
-      if(m.who==="sugg"){
-        const s=m.s, c=CAT[s.category]||CAT.kultur;
-        const state=s.done?(s.no?"<div class='s'>abgelehnt</div>":"<div class='s'>✓ übernommen</div>")
-          :`<div class="acts"><button class="pri" data-acc="${s.key}">Auf Tag ${s.day}</button>${curDay&&curDay!==s.day?`<button data-acc="${s.key}" data-day="${curDay}">Auf Tag ${curDay}</button>`:""}<button data-show="${s.key}">Zeigen</button><button data-no="${s.key}">Nein danke</button></div>`;
-        return `<div class="sugg${s.done?" done":""}"><div class="dot" style="background:${c.color}">${c.icon==="P"?"<b>P</b>":c.icon}</div><div style="flex:1"><div class="t">${esc(s.name)}</div><div class="s">Vorschlag · ${c.name} · Tag ${s.day}<br>${esc(s.reason||"")}</div>${state}</div></div>`;
-      }
-      return `<div class="bub ${m.who}">${md(m.text)}</div>`;
-    }).join("");
-  }
-  if(busy) L.insertAdjacentHTML("beforeend",`<div class="typing">Lotse denkt nach …</div>`);
-  L.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.acc,b.dataset.day?+b.dataset.day:null));
+  const L=$("chatlog"); if(!L) return;
+  let h="";
+  if(!chatLog.length) h=`<div class="bub lotse">Hallo, ich bin Lotse. Sag mir, was du vorhast, oder frag mich nach Ideen für einen Tag. Du kannst auch aufs Mikrofon tippen und mit mir reden. Im Auto schaltest du mit dem Auto-Knopf den Gesprächsmodus ein: Dann lese ich vor und höre danach wieder zu.</div>`;
+  else h=chatLog.map(m=>{
+    if(m.who==="sugg"){
+      const s=m.s, c=CAT[s.category]||CAT.kultur;
+      const state=s.done?(s.no?"<div class='s'>abgelehnt</div>":"<div class='s'>✓ übernommen</div>")
+        :`<div class="acts" style="margin-top:10px"><button class="pri" data-acc="${s.key}">Auf Tag ${s.day}</button><button data-show="${s.key}">Zeigen</button><button data-no="${s.key}">Nein danke</button></div>`;
+      return `<div class="sugg${s.done?" done":""}"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1"><div class="t">${esc(s.name)}</div><div class="s">Vorschlag · ${c.name} · Tag ${s.day}<br>${esc(s.reason||"")}</div>${state}</div></div>`;
+    }
+    if(m.who==="link") return `<div style="align-self:flex-start"><a class="btn" style="height:40px;font-size:15px" href="#/${m.go}">${esc(m.text)} ›</a></div>`;
+    return `<div class="bub ${m.who}">${md(m.text)}</div>`;
+  }).join("");
+  if(busy) h+=`<div class="typing">Lotse denkt nach …</div>`;
+  L.innerHTML=h;
+  L.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.acc));
   L.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>dismissSuggestion(b.dataset.no));
-  L.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{
-    const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s;
-    if(s&&map){ if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); fitTo([{lat:s.lat,lng:s.lng}]); if(mobile()) $("panel").classList.add("min"); }
-  });
-  L.scrollTop=L.scrollHeight;
+  L.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{ const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s; if(!s) return; if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); go("tag/"+s.day); setTimeout(()=>map&&fitTo([{lat:s.lat,lng:s.lng}].concat(dayPts(s.day).slice(0,1))),150); });
+  const v=$("view"); v.scrollTop=v.scrollHeight;
 }
 function renderQuick(){
-  const d=curDay||1;
-  const q=[`Was passt an Tag ${d} noch dazu?`,"Schlag mir ein Mittagessen vor",`Wie lange fahren wir an Tag ${d}?`,"Was sollte ich vorab buchen?","Zeig mir die ganze Route"];
-  $("quick").innerHTML=q.map(t=>`<button>${esc(t)}</button>`).join("");
-  $("quick").querySelectorAll("button").forEach(b=>b.onclick=()=>send(b.textContent));
+  const q=["Was passt an Tag 3 noch dazu?","Wo ist ein Tag zu voll?","Wie lange fahren wir an Tag 2?","Was sollte ich vorab buchen?"];
+  const Q=$("quick"); if(!Q) return;
+  Q.innerHTML=q.map(t=>`<button>${esc(t)}</button>`).join("");
+  Q.querySelectorAll("button").forEach(b=>b.onclick=()=>send(b.textContent));
 }
-function setBusy(on){ $("sendb").disabled=on; $("sendb").style.opacity=on?.5:1; renderChat(); }
+function showPw(on){ const b=$("pwbox"); if(b) b.style.display=on&&LOTSE_SERVER?"block":"none"; }
 
-function showPw(on){ $("pwbox").style.display=on&&LOTSE_SERVER?"block":"none"; }
-$("pwok").onclick=async()=>{
-  const v=$("pwin").value.trim(); if(!v) return;
-  pw=v; lsSet(LS_PW,pw); $("pwin").value=""; showPw(false);
-  await loadPlan(); redraw(); toast("Lotse ist verbunden");
-};
-
-// ---- Sprache: zuhören und vorlesen ----
+// ---- Sprache ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null, listening=false, talkMode=false;
 function setMic(){ $("mic").classList.toggle("on",listening); $("talk").classList.toggle("on",talkMode); }
@@ -901,82 +872,54 @@ function listen(){
   if("speechSynthesis" in window) speechSynthesis.cancel();
   rec=new SR(); rec.lang="de-DE"; rec.interimResults=true; rec.continuous=false; rec.maxAlternatives=1;
   let finalText="";
-  rec.onresult=e=>{
-    let t=""; for(let i=0;i<e.results.length;i++){ t+=e.results[i][0].transcript; if(e.results[i].isFinal) finalText=t; }
-    $("cin").value=t;
-  };
+  rec.onresult=e=>{ let t=""; for(let i=0;i<e.results.length;i++){ t+=e.results[i][0].transcript; if(e.results[i].isFinal) finalText=t; } $("cin").value=t; autoSize(); };
   rec.onerror=e=>{ if(e.error==="not-allowed") toast("Bitte erlaube Lotse den Zugriff aufs Mikrofon."); };
-  rec.onend=()=>{
-    listening=false; setMic();
-    const t=(finalText||$("cin").value).trim();
-    if(t){ $("cin").value=""; autoSize(); send(t,{voice:true}); }
-    else if(talkMode){ talkMode=false; setMic(); toast("Gesprächsmodus beendet"); }
-  };
+  rec.onend=()=>{ listening=false; setMic(); const t=(finalText||$("cin").value).trim(); if(t){ $("cin").value=""; autoSize(); send(t,{voice:true}); } else if(talkMode){ talkMode=false; setMic(); toast("Gesprächsmodus beendet"); } };
   try{ rec.start(); listening=true; setMic(); }catch(e){ listening=false; setMic(); }
 }
 function stopListen(){ if(rec&&listening){ try{rec.stop()}catch(e){} } }
 function speak(text,then){
   if(!("speechSynthesis" in window)){ then&&then(); return; }
-  const clean=text.replace(/\*\*/g,"").replace(/[#_`>]/g,"").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,"");
-  const u=new SpeechSynthesisUtterance(clean);
-  u.lang="de-DE"; u.rate=1.05;
-  const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang)); if(v) u.voice=v;
-  u.onend=()=>then&&then(); u.onerror=()=>then&&then();
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+  const u=new SpeechSynthesisUtterance(text.replace(/\*\*/g,"").replace(/[#_`>]/g,"").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,""));
+  u.lang="de-DE"; u.rate=1.05; const v=speechSynthesis.getVoices().find(v=>/^de/i.test(v.lang)); if(v) u.voice=v;
+  u.onend=()=>then&&then(); u.onerror=()=>then&&then(); speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 if("speechSynthesis" in window) speechSynthesis.onvoiceschanged=()=>{};
+$("mic").onclick=()=>{ if(listening) return stopListen(); listen(); };
+$("talk").onclick=()=>{ talkMode=!talkMode; setMic(); if(talkMode){ toast("Gesprächsmodus an: Lotse liest vor und hört danach wieder zu"); listen(); } else { stopListen(); if("speechSynthesis" in window) speechSynthesis.cancel(); } };
+if(!SR) $("mic").style.display="none";
 
-$("mic").onclick=()=>listening?stopListen():listen();
-$("talk").onclick=()=>{
-  talkMode=!talkMode; setMic();
-  if(talkMode){ toast("Gesprächsmodus an: Lotse liest vor und hört danach wieder zu"); listen(); }
-  else { stopListen(); if("speechSynthesis" in window) speechSynthesis.cancel(); }
-};
-if(!SR){ $("mic").style.display="none"; $("talk").style.display="none"; }
-
-function autoSize(){ const t=$("cin"); t.style.height="auto"; t.style.height=Math.min(110,t.scrollHeight)+"px"; }
+function autoSize(){ const t=$("cin"); t.style.height="auto"; t.style.height=Math.min(120,t.scrollHeight)+"px"; $("sendb").style.display=t.value.trim()?"grid":"none"; }
+function sendInput(){ const t=$("cin").value; if(!t.trim()) return; ctxFromRoute(); $("cin").value=""; autoSize(); send(t); }
+function ctxFromRoute(){
+  if(route.name==="tag") lastCtx=`Tag ${route.n}`;
+  else if(route.name==="ort"&&byId(route.id)) lastCtx=`den Ort „${byId(route.id).name}“ (${route.id}, Tag ${byId(route.id).days[0]})`;
+  else if(route.name==="reise") lastCtx="die Übersicht der Reise";
+}
 $("cin").addEventListener("input",autoSize);
-$("cin").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); const t=$("cin").value; $("cin").value=""; autoSize(); send(t); } });
-$("cin").addEventListener("focus",()=>{ if(mobile()) $("panel").classList.remove("min"); });
-$("sendb").onclick=()=>{ const t=$("cin").value; $("cin").value=""; autoSize(); send(t); };
+$("cin").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); sendInput(); } });
+$("sendb").onclick=sendInput;
+$("mic").addEventListener("click",ctxFromRoute,true);
 
 
 /* =====================================================================
-   8) BEDIENUNG UND START
+   9) START
    ===================================================================== */
-function setView(v){
-  lsSet(LS_VIEW,v);
-  $("viewChat").classList.toggle("on",v==="chat");
-  $("viewPlan").classList.toggle("on",v==="plan");
-  $("seg").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
-  if(v==="chat"){ renderChat(); }
-}
-$("seg").querySelectorAll("button").forEach(b=>b.onclick=e=>{ e.stopPropagation(); setView(b.dataset.v); if(mobile()) $("panel").classList.remove("min"); });
-$("grab").onclick=()=>{ const p=$("panel"); if(p.classList.contains("min")) p.classList.remove("min"); else if(p.classList.contains("max")){p.classList.remove("max");p.classList.add("min");} else p.classList.add("max"); };
-$("zin").onclick=()=>map&&map.setZoom(map.getZoom()+1);
-$("zout").onclick=()=>map&&map.setZoom(map.getZoom()-1);
-$("zfit").onclick=()=>{ selId=null; hideCard(); setDay(0,true); };
-
 async function init(){
   await loadPlan();
-  renderChips(); renderTabs(); renderList(); renderQuick();
-  setView(lsGet(LS_VIEW)||"chat");
-  showPw(!!LOTSE_SERVER&&!pw);
-
-  if(!API_KEY||API_KEY==="DEIN_SCHLUESSEL"){
-    $("setup").style.display="grid";
-    $("setup").firstElementChild.innerHTML="<b>Noch kein Google-Maps-Schlüssel eingetragen.</b><br>Öffne <code>index.html</code>, suche oben im Skript <code>DEIN_SCHLUESSEL</code> und ersetze es durch deinen Schlüssel.";
-    return;
-  }
-  const {Map}=await google.maps.importLibrary("maps");
-  ({AdvancedMarkerElement:AdvancedMarker}=await google.maps.importLibrary("marker"));
-  await google.maps.importLibrary("geometry");
-  map=new Map($("map"),{center:{lat:36.75,lng:-7},zoom:7,mapId:"DEMO_MAP_ID",disableDefaultUI:true,gestureHandling:"greedy",clickableIcons:false});
-  map.addListener("click",()=>{ selId=null; hideCard(); refresh(); renderList(); });
-  syncMarkers(); fitTo(allPts()); refresh(); showSuggMarkers();
-  syncRoutes();
+  route=parseRoute(); render();
+  if(!hasKey()) return;
+  try{
+    const {Map}=await google.maps.importLibrary("maps");
+    ({AdvancedMarkerElement:AdvancedMarker}=await google.maps.importLibrary("marker"));
+    await google.maps.importLibrary("geometry");
+    map=new Map(MAPEL,{center:{lat:36.75,lng:-7},zoom:7,mapId:"DEMO_MAP_ID",disableDefaultUI:true,zoomControl:true,gestureHandling:"cooperative",clickableIcons:false});
+    syncMarkers(); showSuggMarkers();
+    render(true);
+    syncRoutes();
+  }catch(e){ console.error(e); mapError="Die Karte konnte nicht geladen werden: "+e.message; placeMap(); }
 }
-init().catch(e=>{ console.error(e); msg("<b>Lotse konnte nicht vollständig starten.</b> "+esc(e.message)); });
+init().catch(e=>{ console.error(e); toast("Lotse konnte nicht vollständig starten: "+e.message); });
 </script>
 </body>
 </html>
