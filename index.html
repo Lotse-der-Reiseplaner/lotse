@@ -408,10 +408,11 @@ function showSuggMarkers(){
   suggMarkers.forEach(m=>m.map=null); suggMarkers=[];
   if(!map) return;
   chatLog.filter(m=>m.who==="sugg").map(m=>m.s).filter(s=>!s.done&&isFinite(s.lat)&&isFinite(s.lng)).forEach(s=>{
-    const el=document.createElement("div"); const c=CAT[s.category]||CAT.kultur;
-    el.className="pinw sugg"; el.style.setProperty("--c",c.color); el.textContent=c.icon;
-    suggMarkers.push(new AdvancedMarker({map,position:{lat:s.lat,lng:s.lng},content:el,title:"Vorschlag: "+s.name,zIndex:500}));
+    const el=document.createElement("div"); el.className="spin";
+    const m=new AdvancedMarker({map:null,position:{lat:s.lat,lng:s.lng},content:el,title:"Vorschlag: "+s.name,zIndex:500}); m.day=s.day;
+    suggMarkers.push(m);
   });
+  refresh();
 }
 function routeKey(d,stops){ return d.mode+"|"+stops.map(id=>{const p=byId(id);return p.lat.toFixed(5)+","+p.lng.toFixed(5)}).join(";"); }
 async function fetchRoute(mode,stops,key){
@@ -459,22 +460,32 @@ async function syncRoutes(){
 }
 function refresh(){
   if(!map) return;
-  const pv=route.name==="chat"&&preview?(chatLog.find(m=>m.s&&m.s.key===preview)||{}).s:null;
-  const focusDay=route.name==="tag"?route.n:(route.name==="ort"&&byId(route.id)?byId(route.id).days[0]:(pv?pv.day:0));
+  // Übersicht: nur Übernachtungen und Routen. Tag/Ort: nur die Orte dieses Tages, nummeriert wie die Tickets.
+  const focusDay=route.name==="tag"?route.n:(route.name==="ort"&&byId(route.id)?byId(route.id).days[0]:0);
+  const fd=focusDay?dayOf(focusDay):null, stops=fd?(fd.stops||[]).filter(byId):[];
+  let num=0; const nums={};
+  stops.forEach((id,i)=>{ const p=byId(id); if(p.cat!=="bett") nums[id]=++num; });
   PLAN.places.forEach(p=>{
     const mk=markers[p.id]; if(!mk) return;
-    mk.marker.map=map;
-    mk.el.classList.toggle("faded",!!focusDay&&!p.days.includes(focusDay));
+    const show=focusDay?(p.days.includes(focusDay)||stops.includes(p.id)):p.cat==="bett";
+    mk.marker.map=show?map:null;
+    if(!show) return;
+    const c=CAT[p.cat]||CAT.kultur;
+    mk.el.textContent=focusDay&&nums[p.id]?nums[p.id]:c.icon;
+    mk.el.classList.remove("faded");
     mk.el.classList.toggle("sel",p.id===selId);
-    const base=p.cat==="park"?1:10;
-    mk.marker.zIndex=p.id===selId?1000:(focusDay&&p.days.includes(focusDay)?100+base:base);
+    mk.marker.zIndex=p.id===selId?1000:(p.cat==="park"?50:100);
   });
   Object.entries(lines).forEach(([n,l])=>{
-    const dim=focusDay&&+n!==focusDay, col=dim?"#A99B85":"#C9592A", z=dim?1:3;
-    if(l.line.get("icons")){ const ic=l.line.get("icons"); ic[0].icon.strokeColor=col; if(ic[0].icon.fillColor) ic[0].icon.fillColor=col; l.line.setOptions({icons:ic,zIndex:z+1}); }
-    else l.line.setOptions({strokeColor:col,strokeOpacity:dim?.5:1,zIndex:z+1});
-    l.casing.setOptions({strokeOpacity:l.walk?0:(dim?.4:1),zIndex:z});
+    const show=!focusDay||+n===focusDay;
+    l.line.setMap(show?map:null); l.casing.setMap(show?map:null);
+    if(!show) return;
+    if(l.line.get("icons")){ const ic=l.line.get("icons"); ic[0].icon.strokeColor="#C9592A"; if(ic[0].icon.fillColor) ic[0].icon.fillColor="#C9592A"; l.line.setOptions({icons:ic,zIndex:4}); }
+    else l.line.setOptions({strokeColor:"#C9592A",strokeOpacity:1,zIndex:4});
+    l.casing.setOptions({strokeOpacity:l.walk?0:1,zIndex:3});
   });
+  // Vorschläge nur in der Tagesansicht des passenden Tages
+  suggMarkers.forEach(m=>{ m.map=route.name==="tag"&&m.day===route.n?map:null; });
 }
 // Die eine Karte wandert in den Kartenplatz der aktuellen Ansicht
 const MAPEL=document.getElementById("map");
