@@ -129,6 +129,11 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 #mic.on{background:#8A2F1C;animation:pulse 1.2s infinite}
 #sendb{background:var(--ink);color:var(--ticket);display:none}
 #talk{background:transparent;border:1.5px solid var(--ink);color:var(--ink);display:none}
+#chatb{background:transparent;border:1.5px solid var(--ink);color:var(--ink);position:relative}
+#chatb.new:after{content:"";position:absolute;right:6px;top:6px;width:10px;height:10px;border-radius:5px;background:var(--acc)}
+.sbanner{background:#FFF1E4;border:2px dashed var(--acc);border-radius:12px;padding:12px 14px;margin-top:12px}
+.sbanner .acts{margin-top:10px}
+.sbanner .btn{height:40px;font-size:15px}
 #talk.on{background:#2F6B45;border-color:#2F6B45;color:#fff}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(185,81,31,.5)}100%{box-shadow:0 0 0 12px rgba(185,81,31,0)}}
 
@@ -150,6 +155,7 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
   <div id="view"></div>
   <div id="bar">
     <button class="rb" id="talk" title="Gesprächsmodus fürs Auto: Lotse liest vor und hört danach wieder zu" aria-label="Gesprächsmodus"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17l1.5-5h9L18 17"/><circle cx="8" cy="18" r="1.5"/><circle cx="16" cy="18" r="1.5"/></svg></button>
+    <button class="rb" id="chatb" aria-label="Zum Gespräch mit Lotse" title="Zum Gespräch"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
     <textarea id="cin" rows="1" placeholder="Frag Lotse …" aria-label="Nachricht an Lotse"></textarea>
     <button class="rb" id="sendb" aria-label="Senden"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     <button class="rb" id="mic" aria-label="Sprechen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -399,7 +405,7 @@ function syncMarkers(){
 function showSuggMarkers(){
   suggMarkers.forEach(m=>m.map=null); suggMarkers=[];
   if(!map) return;
-  suggestions.filter(s=>!s.done&&isFinite(s.lat)&&isFinite(s.lng)).forEach(s=>{
+  chatLog.filter(m=>m.who==="sugg").map(m=>m.s).filter(s=>!s.done&&isFinite(s.lat)&&isFinite(s.lng)).forEach(s=>{
     const el=document.createElement("div"); const c=CAT[s.category]||CAT.kultur;
     el.className="pinw sugg"; el.style.setProperty("--c",c.color); el.textContent=c.icon;
     suggMarkers.push(new AdvancedMarker({map,position:{lat:s.lat,lng:s.lng},content:el,title:"Vorschlag: "+s.name,zIndex:500}));
@@ -497,7 +503,13 @@ function parseRoute(){
   return {name:"reise"};
 }
 function go(path){ location.hash="#/"+path; }
-window.addEventListener("hashchange",()=>{ route=parseRoute(); render(); $("view").scrollTop=0; });
+const navStack=[location.hash||"#/reise"];
+window.addEventListener("hashchange",()=>{
+  const h=location.hash||"#/reise";
+  if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
+  route=parseRoute(); render(); if(route.name!=="chat") $("view").scrollTop=0;
+});
+function goBack(parent){ if(navStack.length>1) history.back(); else go(parent); }
 
 const I={
   back:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -514,7 +526,7 @@ function strip(active){
   return `<div class="strip"><a class="ov${active==="all"?" on":""}" href="#/reise">${I.grid} Übersicht</a><div class="days">${ds}</div></div>`;
 }
 function setBar(ph,chat){
-  $("cin").placeholder=ph; $("talk").style.display=chat&&SR?"grid":"none";
+  $("cin").placeholder=ph; $("talk").style.display=chat&&SR?"grid":"none"; $("chatb").style.display=chat?"none":"grid";
 }
 
 function render(keepScroll){
@@ -568,7 +580,11 @@ function render(keepScroll){
         <div class="tags">${p.cost?`<span class="tag ${p.cls||""}">${esc(p.cost)}</span>`:""}<span class="tag src ${src}">${SRC[src]||src}</span>${p.loc==="ca"?'<span class="tag warn">Lage ungefähr</span>':""}</div></div></div>`;
       if(ri&&i>=0&&i<stops.length-1&&ri.legs[i]) list+=`<div class="leg">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}</div>`;
     });
-    h=`${strip(d.n)}
+    const pend=chatLog.filter(m=>m.who==="sugg"&&!m.s.done&&m.s.day===d.n).map(m=>m.s);
+    const sb=pend.map(sg=>{ const c=CAT[sg.category]||CAT.kultur; return `<div class="sbanner"><div class="over" style="color:var(--acc)">VORSCHLAG VON LOTSE · NOCH NICHT IM PLAN</div>
+      <div style="font-size:18px;font-weight:800;margin-top:2px">${esc(sg.name)}</div><div style="font-size:14px;color:var(--muted);margin-top:2px">${c.name} · ${esc(sg.reason||"")}</div>
+      <div class="acts"><button class="btn pri" data-sacc="${sg.key}">Auf Tag ${d.n} übernehmen</button><button class="btn" data-sno="${sg.key}">Nein danke</button><a class="btn" href="#/chat">Zum Gespräch</a></div></div>`; }).join("");
+    h=`${strip(d.n)}${sb}
       <div class="titlebox" style="padding-top:12px"><div class="over">${dayDate(d.n).toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"}).toUpperCase()}</div><h1 style="font-size:26px">${esc(d.title)}</h1>
         <p class="lead">${esc(d.sum||"")}</p>
         <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag">${places.filter(p=>p.cat!=="park").length} Orte</span>${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}</div></div>
@@ -634,7 +650,9 @@ function render(keepScroll){
 }
 function bindView(){
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
-  document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>go(b.dataset.back));
+  document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>goBack(b.dataset.back));
+  document.querySelectorAll("[data-sacc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.sacc));
+  document.querySelectorAll("[data-sno]").forEach(b=>b.onclick=()=>{ dismissSuggestion(b.dataset.sno); render(true); });
   document.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>{ go("chat"); setTimeout(()=>{ $("cin").value=b.dataset.say; autoSize(); $("cin").focus(); },50); });
   const alt=$("altb"), del=$("delb");
   if(alt){ const p=byId(route.id); alt.onclick=()=>{ const cat=CAT[p.cat]||CAT.kultur; go("chat"); setTimeout(()=>send(`Schlag mir 2–3 Alternativen zu „${p.name}“ (Tag ${p.days[0]}) vor, in derselben Kategorie (${cat.name}), in der Nähe und zeitlich passend.`),60); }; }
@@ -841,7 +859,7 @@ async function send(text,opts={}){
       const res=await api("/chat",{method:"POST",body:JSON.stringify({system:sys,tools:TOOLS,messages:convo})});
       convo.push({role:"assistant",content:res.content});
       const t=(res.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
-      if(t){ chatLog.push({who:"lotse",text:t}); spoken+=(spoken?" ":"")+t; renderChat(); }
+      if(t){ chatLog.push({who:"lotse",text:t}); spoken+=(spoken?" ":"")+t; renderChat(); if(route.name!=="chat") $("chatb").classList.add("new"); }
       const uses=(res.content||[]).filter(b=>b.type==="tool_use");
       if(!uses.length) break;
       const results=[];
@@ -866,7 +884,7 @@ function acceptSuggestion(key,dayOverride){
     pendingNotes.push(`[Info: Ich habe deinen Vorschlag „${s.name}“ auf Tag ${day} übernommen (id ${p.id}).]`);
     chatLog.push({who:"note",text:`✓ „${s.name}“ auf Tag ${day} übernommen`});
     chatLog.push({who:"link",go:"tag/"+day,text:`Tag ${day} ansehen`});
-    saveChat(); renderChat(); showSuggMarkers();
+    saveChat(); renderChat(); showSuggMarkers(); if(route.name==="tag") render(true);
   });
   renderChat();
 }
@@ -938,6 +956,7 @@ function ctxFromRoute(){
 $("cin").addEventListener("input",autoSize);
 $("cin").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); sendInput(); } });
 $("sendb").onclick=sendInput;
+$("chatb").onclick=()=>{ $("chatb").classList.remove("new"); go("chat"); };
 $("mic").addEventListener("click",ctxFromRoute,true);
 
 
