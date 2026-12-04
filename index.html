@@ -919,7 +919,7 @@ function renderChat(){
     if(m.who==="sugg"){
       const s=m.s, c=CAT[s.category]||CAT.kultur;
       const state=s.done?(s.no?"<div class='s'>abgelehnt</div>":"<div class='s'>✓ übernommen</div>")
-        :`${preview===s.key?`<div class="mapslot" style="height:190px;margin-top:10px"></div><div style="font-size:12px;color:var(--muted);margin-top:4px">Gestrichelt: Vorschlag · Linie: Route Tag ${s.day}</div>`:""}<div class="acts" style="margin-top:10px"><button class="pri" data-acc="${s.key}">Auf Tag ${s.day}</button><button data-prev="${s.key}">${preview===s.key?"Karte zu":"Karte"}</button><button data-no="${s.key}">Nein danke</button><button data-show="${s.key}">Tag ${s.day} ›</button></div>`;
+        :`<div class="minimap" data-key="${s.key}" style="height:180px;margin-top:10px;border-radius:12px;overflow:hidden;background:#BFDCD0;border:1px solid #A9CFC2;position:relative"></div><div style="font-size:12px;color:var(--muted);margin-top:4px">Gestrichelt: Vorschlag · Linie: deine Route an Tag ${s.day}</div><div class="acts" style="margin-top:10px"><button class="pri" data-acc="${s.key}">Übernehmen</button><button data-no="${s.key}">Nein danke</button></div><a href="#" data-show="${s.key}" style="display:inline-block;margin-top:8px;font-size:14px;font-weight:700;color:var(--acc)">Ganzen Tag ${s.day} ansehen ›</a>`;
       return `<div class="sugg${s.done?" done":""}"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${esc(s.name)}</div><div class="s">Vorschlag · ${c.name} · Tag ${s.day}<br>${esc(s.reason||"")}</div>${s.rating?`<div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(s.rating).replace(".",",")} ★${s.reviews?" · "+Number(s.reviews).toLocaleString("de-AT")+" Bewertungen":""}</span>${s.price?`<span class="tag">${esc(s.price)}</span>`:""}<span class="tag src">laut Google</span></div>`:""}${state}</div></div>`;
     }
     if(m.who==="link") return `<div style="align-self:flex-start"><a class="btn" style="height:40px;font-size:15px" href="#/${m.go}">${esc(m.text)} ›</a></div>`;
@@ -927,17 +927,33 @@ function renderChat(){
   }).join("");
   if(busy) h+=`<div class="typing">Lotse denkt nach …</div>`;
   parkMap();
+  Object.values(miniMaps).forEach(m=>$("maphome").appendChild(m.el));
   L.innerHTML=h;
   L.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.acc));
   L.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>dismissSuggestion(b.dataset.no));
-  L.querySelectorAll("[data-prev]").forEach(b=>b.onclick=()=>{ preview=preview===b.dataset.prev?null:b.dataset.prev; previewFitted=null; renderChat(); });
-  const pv=preview&&(chatLog.find(m=>m.s&&m.s.key===preview)||{}).s;
-  if(pv&&!pv.done&&L.querySelector(".mapslot")){
-    const fit=previewFitted!==preview?[{lat:pv.lat,lng:pv.lng}].concat(dayPts(pv.day)):null;
-    placeMap(fit); previewFitted=preview;
-  }
-  L.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{ const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s; if(!s) return; if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); go("tag/"+s.day); setTimeout(()=>map&&fitTo([{lat:s.lat,lng:s.lng}].concat(dayPts(s.day).slice(0,1))),150); });
+  L.querySelectorAll(".minimap").forEach(slot=>{
+    const sg=(chatLog.find(m=>m.s&&m.s.key===slot.dataset.key)||{}).s; if(!sg) return;
+    const mm=miniMap(sg); if(mm) slot.appendChild(mm.el);
+    else slot.innerHTML=`<div class="mapnote" style="font-size:13px">${hasKey()?"Karte wird geladen …":"Keine Karte ohne Google-Schlüssel"}</div>`;
+  });
+  L.querySelectorAll("[data-show]").forEach(b=>b.onclick=(e)=>{ e.preventDefault(); const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s; if(!s) return; if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); go("tag/"+s.day); setTimeout(()=>map&&fitTo([{lat:s.lat,lng:s.lng}].concat(dayPts(s.day).slice(0,1))),150); });
   const v=$("view"); v.scrollTop=v.scrollHeight;
+}
+// Eigene kleine Karte je Vorschlag, bleibt erhalten, solange der Vorschlag offen ist
+const miniMaps={};
+function miniMap(sg){
+  if(miniMaps[sg.key]) return miniMaps[sg.key];
+  if(!map||!AdvancedMarker) return null;
+  const el=document.createElement("div"); el.style.cssText="position:absolute;inset:0";
+  const mm=new google.maps.Map(el,{center:{lat:sg.lat,lng:sg.lng},zoom:10,mapId:"DEMO_MAP_ID",disableDefaultUI:true,gestureHandling:"cooperative",clickableIcons:false});
+  const d=dayOf(sg.day), pts=[{lat:sg.lat,lng:sg.lng}];
+  const l=lines[sg.day];
+  if(l&&l.pts.length){ new google.maps.Polyline({map:mm,path:l.pts,strokeColor:"#C9592A",strokeWeight:4,clickable:false}); pts.push(...l.pts); }
+  if(d) orderedPlaces(d).filter(p=>p.cat!=="park").forEach(p=>{ const e=document.createElement("div"); const c=CAT[p.cat]||CAT.kultur; e.className="pinw"; e.style.setProperty("--c",c.color); e.style.transform="scale(.75)"; e.textContent=c.icon; new AdvancedMarker({map:mm,position:{lat:p.lat,lng:p.lng},content:e,title:p.name}); if(!l) pts.push({lat:p.lat,lng:p.lng}); });
+  const se=document.createElement("div"); const sc=CAT[sg.category]||CAT.kultur; se.className="pinw sugg"; se.style.setProperty("--c",sc.color); se.style.transform="scale(1.2)"; se.textContent=sc.icon;
+  new AdvancedMarker({map:mm,position:{lat:sg.lat,lng:sg.lng},content:se,title:sg.name,zIndex:999});
+  setTimeout(()=>{ const b=new google.maps.LatLngBounds(); pts.forEach(p=>b.extend(p)); if(pts.length===1){ b.extend({lat:sg.lat+.004,lng:sg.lng+.006}); b.extend({lat:sg.lat-.004,lng:sg.lng-.006}); } mm.fitBounds(b,{top:24,left:24,right:24,bottom:24}); },50);
+  return miniMaps[sg.key]={el,map:mm};
 }
 function renderQuick(){
   const q=["Was passt an Tag 3 noch dazu?","Wo ist ein Tag zu voll?","Wie lange fahren wir an Tag 2?","Was sollte ich vorab buchen?"];
@@ -1001,7 +1017,7 @@ async function init(){
     await google.maps.importLibrary("geometry");
     map=new Map(MAPEL,{center:{lat:36.75,lng:-7},zoom:7,mapId:"DEMO_MAP_ID",disableDefaultUI:true,zoomControl:true,gestureHandling:"cooperative",clickableIcons:false});
     syncMarkers(); showSuggMarkers();
-    render(true);
+    render(true); if(route.name==="chat") renderChat();
     syncRoutes();
   }catch(e){ console.error(e); mapError="Die Karte konnte nicht geladen werden: "+e.message; placeMap(); }
 }
