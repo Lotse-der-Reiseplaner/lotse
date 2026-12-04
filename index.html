@@ -53,6 +53,7 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 #map{position:absolute;inset:0}
 #maphome{display:none}
 .mapslot.sticky{position:sticky;top:0;z-index:5;box-shadow:0 6px 14px -8px rgba(58,49,40,.45)}
+.mapbtn{position:absolute;left:10px;bottom:28px;z-index:6;height:34px;padding:0 12px;border-radius:17px;border:0;background:var(--ink);color:var(--ticket);font:700 13px Archivo,Arial,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
 .tk.focus{box-shadow:inset 0 0 0 2px var(--acc)}
 .mapnote{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;font-size:14px;line-height:1.45;color:var(--ink);background:rgba(255,248,238,.85)}
 
@@ -596,7 +597,7 @@ function render(keepScroll){
     h=`<div class="titlebox"><div class="over">${d1.getDate()}.–${dn.getDate()}. ${dn.toLocaleDateString("de-AT",{month:"long",year:"numeric"}).toUpperCase()}</div><h1>${esc(TRIP.title)}</h1>
         <div class="stats"><span class="tag">${PLAN.days.length} Tage</span>${drive.length?`<span class="tag info">Fahrzeit ${fmtDur(s)} · ${fmtKm(m)}</span>`:""}<span class="tag">3 Länder</span><span class="tag warn">Portugal: Uhr −1 h</span></div></div>
       ${strip("all")}
-      <div class="mapslot sticky" style="height:230px"></div>
+      <div class="mapslot sticky" style="height:230px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
       <div class="label">DIE TAGE · ANTIPPEN FÜR DETAILS</div>
       ${PLAN.days.map(d=>{
         const ri=routeInfo[d.n], night=nightOf(d), n=orderedPlaces(d).filter(p=>p.cat!=="park").length;
@@ -628,7 +629,7 @@ function render(keepScroll){
         <p class="lead">${esc(d.sum||"")}</p>
         <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag">${places.filter(p=>p.cat!=="park").length} Orte</span>${dayLoad(d)?`<span class="tag ${dayLoad(d)>FULL_H*60?"warn":""}">ca. ${fmtH(dayLoad(d))} h unterwegs</span>`:""}${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}${(d.via||[]).length?`<span class="tag info">über ${esc(d.via.map(v=>v.name).join(", "))}</span>`:""}</div>
         ${d.mode==="DRIVE"?`<div class="acts" style="margin-top:10px"><button class="btn" id="hwb" style="height:38px;font-size:14px;${d.avoidHw?"background:var(--ink);color:var(--ticket)":""}">${d.avoidHw?"✓ Autobahn meiden":"Autobahn meiden"}</button>${(d.via||[]).length?`<button class="btn" id="viab" style="height:38px;font-size:14px">Wegpunkte entfernen</button>`:""}</div>`:""}</div>
-      <div class="mapslot sticky" style="height:210px"></div>
+      <div class="mapslot sticky" style="height:210px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
       ${list||'<div class="card">Für diesen Tag ist noch nichts eingetragen. Sag Lotse, was du vorhast.</div>'}
       <div class="foot">Orte antippen für Details, Fotos und Alternativen.</div>`;
     fit=dayPts(d.n);
@@ -711,7 +712,7 @@ function bindView(){
 // Beim Durchscrollen der Tickets folgt die Karte dem Ticket direkt unter der Karte
 let scrollObs=null, syncFocus=null, syncT=null;
 function setupScrollSync(){
-  $("view").onscroll=null; syncFocus=null;
+  $("view").onscroll=null; syncFocus=null; focusEl=null; zoomedOut=false;
   const slot=document.querySelector(".mapslot.sticky"); if(!slot) return;
   const items=[...document.querySelectorAll("#view .tk[data-pid], #view .tk[data-day]")]; if(!items.length) return;
   const onScroll=()=>{
@@ -731,8 +732,18 @@ function setupScrollSync(){
   $("view").onscroll=onScroll;
   if($("view").scrollTop>=20) setTimeout(onScroll,0);   // nach Neuzeichnen wieder auf den aktuellen Stopp
 }
-function focusMapOn(el){
+let focusEl=null, zoomedOut=false;
+function updZoomBtn(){
+  const b=$("zoomtog"); if(!b) return;
+  if(!focusEl||!map){ b.style.display="none"; return; }
+  b.style.display="block";
+  const inTag=route.name==="tag";
+  b.textContent=zoomedOut?(inTag?"⊙ Zum Stopp":"⊙ Zum Tag"):(inTag?"⤢ Ganzer Tag":"⤢ Ganze Reise");
+  b.onclick=()=>{ zoomedOut=!zoomedOut; if(zoomedOut) fitTo(inTag?dayPts(route.n):allPts()); else focusMapOn(focusEl,true); updZoomBtn(); };
+}
+function focusMapOn(el,keepMode){
   if(!map) return;
+  focusEl=el; if(!keepMode) zoomedOut=false; updZoomBtn();
   if(!el){ selId=null; refresh(); fitTo(route.name==="tag"?dayPts(route.n):allPts()); return; }
   if(el.dataset.day){ fitTo(dayPts(+el.dataset.day)); return; }
   const p=byId(el.dataset.pid); if(!p) return;
@@ -741,7 +752,7 @@ function focusMapOn(el){
   // Nah am Stopp bleiben: kurze Anfahrt ganz zeigen, sonst den Ort selbst in Stadt-/Ortsgröße
   const q=i>0?byId(st[i-1]):null;
   if(q&&kmBetween(q,p)<=15) fitTo([{lat:q.lat,lng:q.lng},{lat:p.lat,lng:p.lng}]);
-  else { map.setCenter({lat:p.lat,lng:p.lng}); map.setZoom({essen:16,park:16,kultur:14,bett:14,grenze:13,natur:13,strand:13}[p.cat]||14); }
+  else { map.setCenter({lat:p.lat,lng:p.lng}); map.setZoom({essen:16,park:16,kultur:14,bett:14,grenze:11,natur:13,strand:13}[p.cat]||14); }
 }
 
 // Ortsdetails: Wikipedia-Foto oder Google-Infos
