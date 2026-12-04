@@ -1,0 +1,97 @@
+// =====================================================================
+// Lotse-Vermittler (Cloudflare Worker)
+//
+// Aufgaben:
+//   1. /chat  – leitet Gespräche an die Claude API weiter. Der Claude-Schlüssel
+//               bleibt hier geheim und steht nie im Seitencode.
+//   2. /plan  – speichert den Reiseplan, damit Handy und Laptop denselben Stand haben.
+//
+// Einstellungen im Cloudflare-Dashboard (Worker → Settings → Variables and Secrets):
+//   ANTHROPIC_API_KEY  (Secret)  dein Claude-API-Schlüssel
+//   LOTSE_PASSWORT     (Secret)  ein Passwort, das du dir ausdenkst
+//   LOTSE_MODELL       (Text, optional)  z. B. claude-sonnet-5-5; Standard: claude-haiku-5-5
+// Bindung (Worker → Settings → Bindings → KV namespace):
+//   LOTSE_KV           dein KV-Speicher „lotse“
+// =====================================================================
+
+const ERLAUBTE_SEITEN = [
+  "https://lotse-der-reiseplaner.github.io"
+];
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get("Origin") || "";
+    const cors = {
+      "Access-Control-Allow-Origin": ERLAUBTE_SEITEN.includes(origin) ? origin : ERLAUBTE_SEITEN[0],
+      "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, X-Lotse-Passwort",
+      "Access-Control-Max-Age": "86400",
+      "Vary": "Origin"
+    };
+    const json = (obj, status = 200) =>
+      new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+
+    const url = new URL(req.url);
+
+    // Einfacher Test im Browser: Adresse des Workers öffnen
+    if (url.pathname === "/" && req.method === "GET") {
+      return json({
+        lotse: "Vermittler läuft",
+        claude_schluessel: !!env.ANTHROPIC_API_KEY,
+        passwort_gesetzt: !!env.LOTSE_PASSWORT,
+        speicher_verbunden: !!env.LOTSE_KV
+      });
+    }
+
+    // Alles andere nur mit Passwort
+    if (!env.LOTSE_PASSWORT || req.headers.get("X-Lotse-Passwort") !== env.LOTSE_PASSWORT) {
+      return json({ error: "Falsches Passwort" }, 401);
+    }
+
+    // ---- Reiseplan speichern / laden ----
+    if (url.pathname === "/plan") {
+      if (!env.LOTSE_KV) return json({ error: "Speicher LOTSE_KV ist nicht verbunden" }, 500);
+      if (req.method === "GET") {
+        const plan = await env.LOTSE_KV.get("plan");
+        return new Response(plan || "null", { headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      if (req.method === "PUT") {
+        const body = await req.text();
+        if (body.length > 500000) return json({ error: "Plan ist zu groß" }, 413);
+        try { JSON.parse(body); } catch (e) { return json({ error: "Kein gültiger Plan" }, 400); }
+        await env.LOTSE_KV.put("plan", body);
+        return json({ ok: true });
+      }
+    }
+
+    // ---- Gespräch mit Claude ----
+    if (url.pathname === "/chat" && req.method === "POST") {
+      if (!env.ANTHROPIC_API_KEY) return json({ error: "ANTHROPIC_API_KEY fehlt im Worker" }, 500);
+      let b;
+      try { b = await req.json(); } catch (e) { return json({ error: "Ungültige Anfrage" }, 400); }
+      if (!Array.isArray(b.messages) || !b.messages.length) return json({ error: "Keine Nachricht" }, 400);
+      if (b.messages.length > 80) return json({ error: "Gespräch zu lang, bitte neu beginnen" }, 413);
+
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "x-api-key": env.ANTHROPIC_API_KEY,
+          "anthropic-version": "2023-06-01",
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({
+          model: env.LOTSE_MODELL || "claude-haiku-5-5",
+          max_tokens: 1200,             // Deckel gegen hohe Kosten
+          system: b.system,
+          tools: b.tools,
+          messages: b.messages        // Lotse kürzt den Verlauf selbst
+        })
+      });
+      return new Response(await r.text(), { status: r.status, headers: { ...cors, "Content-Type": "application/json" } });
+    }
+
+    return json({ error: "Unbekannte Adresse" }, 404);
+  }
+};
