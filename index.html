@@ -945,14 +945,21 @@ function miniMap(sg){
   if(miniMaps[sg.key]) return miniMaps[sg.key];
   if(!map||!AdvancedMarker) return null;
   const el=document.createElement("div"); el.style.cssText="position:absolute;inset:0";
-  const mm=new google.maps.Map(el,{center:{lat:sg.lat,lng:sg.lng},zoom:10,mapId:"DEMO_MAP_ID",disableDefaultUI:true,gestureHandling:"cooperative",clickableIcons:false});
-  const d=dayOf(sg.day), pts=[{lat:sg.lat,lng:sg.lng}];
+  const mm=new google.maps.Map(el,{center:{lat:sg.lat,lng:sg.lng},zoom:11,mapId:"DEMO_MAP_ID",disableDefaultUI:true,zoomControl:true,gestureHandling:"cooperative",clickableIcons:false});
+  const d=dayOf(sg.day), here={lat:sg.lat,lng:sg.lng};
   const l=lines[sg.day];
-  if(l&&l.pts.length){ new google.maps.Polyline({map:mm,path:l.pts,strokeColor:"#C9592A",strokeWeight:4,clickable:false}); pts.push(...l.pts); }
-  if(d) orderedPlaces(d).filter(p=>p.cat!=="park").forEach(p=>{ const e=document.createElement("div"); const c=CAT[p.cat]||CAT.kultur; e.className="pinw"; e.style.setProperty("--c",c.color); e.style.transform="scale(.75)"; e.textContent=c.icon; new AdvancedMarker({map:mm,position:{lat:p.lat,lng:p.lng},content:e,title:p.name}); if(!l) pts.push({lat:p.lat,lng:p.lng}); });
+  if(l&&l.pts.length) new google.maps.Polyline({map:mm,path:l.pts,strokeColor:"#C9592A",strokeWeight:5,clickable:false});
+  const dayPlaces=d?orderedPlaces(d).filter(p=>p.cat!=="park"):[];
+  dayPlaces.forEach(p=>{ const e=document.createElement("div"); const c=CAT[p.cat]||CAT.kultur; e.className="pinw"; e.style.setProperty("--c",c.color); e.style.transform="scale(.75)"; e.textContent=c.icon; new AdvancedMarker({map:mm,position:{lat:p.lat,lng:p.lng},content:e,title:p.name}); });
+  // Ausschnitt: Vorschlag plus das nahe Stück der Route, nicht der ganze Tag
+  const km=(a,b)=>{ const R=6371,dLa=(b.lat-a.lat)*Math.PI/180,dLo=(b.lng-a.lng)*Math.PI/180,x=Math.sin(dLa/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); };
+  const cand=(l&&l.pts.length?l.pts:[]).concat(dayPlaces.map(p=>({lat:p.lat,lng:p.lng})));
+  let near=cand.filter(p=>km(here,p)<=12);
+  if(near.length<2) near=cand.slice().sort((a,b)=>km(here,a)-km(here,b)).slice(0,2).filter(p=>km(here,p)<=40);
+  const pts=[here].concat(near);
   const se=document.createElement("div"); const sc=CAT[sg.category]||CAT.kultur; se.className="pinw sugg"; se.style.setProperty("--c",sc.color); se.style.transform="scale(1.2)"; se.textContent=sc.icon;
   new AdvancedMarker({map:mm,position:{lat:sg.lat,lng:sg.lng},content:se,title:sg.name,zIndex:999});
-  setTimeout(()=>{ const b=new google.maps.LatLngBounds(); pts.forEach(p=>b.extend(p)); if(pts.length===1){ b.extend({lat:sg.lat+.004,lng:sg.lng+.006}); b.extend({lat:sg.lat-.004,lng:sg.lng-.006}); } mm.fitBounds(b,{top:24,left:24,right:24,bottom:24}); },50);
+  setTimeout(()=>{ const b=new google.maps.LatLngBounds(); pts.forEach(p=>b.extend(p)); if(pts.length===1){ b.extend({lat:sg.lat+.004,lng:sg.lng+.006}); b.extend({lat:sg.lat-.004,lng:sg.lng-.006}); } mm.fitBounds(b,{top:28,left:28,right:28,bottom:28}); google.maps.event&&google.maps.event.addListenerOnce&&google.maps.event.addListenerOnce(mm,"idle",()=>{ if(mm.getZoom()>14) mm.setZoom(14); if(mm.getZoom()<9) mm.setZoom(9); }); },50);
   return miniMaps[sg.key]={el,map:mm};
 }
 function renderQuick(){
