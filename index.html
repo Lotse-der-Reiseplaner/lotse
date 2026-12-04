@@ -730,7 +730,9 @@ const TOOLS=[
   {name:"add_place",description:"Trägt einen Ort in den Reiseplan ein. NUR verwenden, wenn die Person ausdrücklich darum bittet, einen bestimmten Ort einzutragen.",
    input_schema:{type:"object",properties:{name:{type:"string",description:"Kurzer Anzeigename, z. B. 'Plaza de España'"},query:{type:"string",description:"Präziser Suchbegriff mit Stadt, z. B. 'Plaza de España Sevilla'"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1,maximum:7},note:{type:"string"},lat:{type:"number"},lng:{type:"number"},after_id:{type:"string",description:"Optional: id des Orts, nach dem dieser in der Tagesroute kommt"}},required:["name","query","category","day","lat","lng"]}},
   {name:"suggest_places",description:"Zeigt der Person 1–3 eigene Vorschläge als Karten mit Knopf 'Übernehmen'. Für alle Ideen, die nicht ausdrücklich bestellt wurden. Die Person entscheidet selbst.",
-   input_schema:{type:"object",properties:{places:{type:"array",maxItems:3,items:{type:"object",properties:{name:{type:"string"},query:{type:"string"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1,maximum:7},reason:{type:"string",description:"Ein Satz, warum das passt"},lat:{type:"number"},lng:{type:"number"}},required:["name","query","category","day","reason","lat","lng"]}}},required:["places"]}},
+   input_schema:{type:"object",properties:{places:{type:"array",maxItems:3,items:{type:"object",properties:{name:{type:"string"},query:{type:"string"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1,maximum:7},reason:{type:"string",description:"Ein Satz, warum das passt"},lat:{type:"number"},lng:{type:"number"},rating:{type:"number",description:"Google-Bewertung, falls aus search_places bekannt"},reviews:{type:"integer",description:"Zahl der Bewertungen, falls bekannt"},price:{type:"string",description:"Preisstufe €, €€, €€€, falls bekannt"}},required:["name","query","category","day","reason","lat","lng"]}}},required:["places"]}},
+  {name:"search_places",description:"Sucht echte Orte über die Google-Ortssuche, mit Bewertung, Zahl der Bewertungen, Preisstufe und ob gerade geöffnet. IMMER verwenden, bevor du ein Lokal, Café, Geschäft oder einen Parkplatz vorschlägst. Lokale unter der Mindestbewertung filtert das Werkzeug selbst heraus.",
+   input_schema:{type:"object",properties:{query:{type:"string",description:"Suchbegriff mit Ort, z. B. 'Fish and Chips Main Street Gibraltar'"},lat:{type:"number"},lng:{type:"number"},radius_m:{type:"integer",description:"Suchradius in Metern, Standard 3000"},min_rating:{type:"number",description:"Standard 4.2"},min_reviews:{type:"integer",description:"Standard 100"}},required:["query"]}},
   {name:"remove_place",description:"Entfernt einen Ort aus dem Plan. Nur auf ausdrücklichen Wunsch.",input_schema:{type:"object",properties:{id:{type:"string"}},required:["id"]}},
   {name:"move_place",description:"Verschiebt einen Ort auf einen anderen Tag oder an eine andere Stelle der Tagesroute.",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:1,maximum:7},after_id:{type:"string"}},required:["id","day"]}},
   {name:"update_place",description:"Ändert Name, Notiz oder Kategorie eines Orts.",input_schema:{type:"object",properties:{id:{type:"string"},name:{type:"string"},note:{type:"string"},category:{type:"string",enum:Object.keys(CAT)}},required:["id"]}},
@@ -755,6 +757,7 @@ So arbeitest du:
 - Löschen und Verschieben nur auf ausdrücklichen Wunsch. Nach jeder Änderung kurz bestätigen, was du gemacht hast.
 - Ist unklar, welcher Tag oder welcher Ort gemeint ist, frag kurz nach.
 - Liefere bei add_place und suggest_places einen präzisen Suchbegriff mit Stadt und möglichst genaue Koordinaten.
+- Lokale, Cafés, Geschäfte und Parkplätze suchst du IMMER zuerst mit search_places und schlägst nur Treffer daraus vor (mit Bewertung). Nenne nie ein Lokal aus dem Gedächtnis. Findet search_places nichts Passendes, sag das ehrlich.
 - Mit show_on_map öffnest du einen Tag oder Ort in der App, wenn die Person etwas sehen will.
 - Erfinde keine Fakten. Öffnungszeiten, Preise und Eintritt nennst du nur, wenn du dir sicher bist, sonst sagst du, dass man es prüfen sollte.
 - Beachte die Fahrzeiten. Schlag nichts vor, was sich am Tag zeitlich nicht ausgeht, oder sag offen, was es kostet.
@@ -790,6 +793,22 @@ async function runTool(name,a){
     if(list[0]) preview=list[0].key;
     renderChat(); showSuggMarkers();
     return {ok:true,angezeigt:list.length,hinweis:"Die Person sieht die Vorschläge mit Knopf und entscheidet selbst."};
+  }
+  if(name==="search_places"){
+    if(!hasKey()) return {error:"Google-Ortssuche ist nicht verfügbar (kein Schlüssel)."};
+    const body={textQuery:a.query,languageCode:"de",maxResultCount:12};
+    if(isFinite(a.lat)&&isFinite(a.lng)) body.locationBias={circle:{center:{latitude:a.lat,longitude:a.lng},radius:Math.min(50000,a.radius_m||3000)}};
+    const r=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":API_KEY,
+      "X-Goog-FieldMask":"places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.priceLevel,places.currentOpeningHours.openNow,places.businessStatus,places.primaryTypeDisplayName"},body:JSON.stringify(body)});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok) return {error:"Ortssuche fehlgeschlagen: "+((j.error&&j.error.message)||r.status)};
+    const minR=a.min_rating||4.2, minN=a.min_reviews||100;
+    const all=(j.places||[]).filter(p=>p.businessStatus!=="CLOSED_PERMANENTLY");
+    const ok=all.filter(p=>(p.rating||0)>=minR&&(p.userRatingCount||0)>=minN).slice(0,6).map(p=>({
+      name:p.displayName&&p.displayName.text, art:p.primaryTypeDisplayName&&p.primaryTypeDisplayName.text, adresse:p.formattedAddress,
+      lat:p.location&&p.location.latitude, lng:p.location&&p.location.longitude, bewertung:p.rating, bewertungen:p.userRatingCount,
+      preis:PRICE[p.priceLevel]||null, jetzt_offen:p.currentOpeningHours?p.currentOpeningHours.openNow:null}));
+    return {treffer:ok, aussortiert:all.length-ok.length, hinweis:`Nur Orte ab ${minR} Sternen und ${minN} Bewertungen. Bewertungen in suggest_places als rating/reviews mitgeben und „laut Google“ sagen. Öffnungszeiten am Reisetag nicht garantieren.`};
   }
   if(name==="remove_place"){ const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id}; removePlace(a.id); return {ok:true,entfernt:p.name}; }
   if(name==="move_place"){ const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id}; if(!dayOf(a.day)) return {error:`Tag ${a.day} gibt es nicht.`}; movePlace(a.id,a.day,a.after_id); return {ok:true,ort:p.name,tag:a.day}; }
@@ -901,7 +920,7 @@ function renderChat(){
       const s=m.s, c=CAT[s.category]||CAT.kultur;
       const state=s.done?(s.no?"<div class='s'>abgelehnt</div>":"<div class='s'>✓ übernommen</div>")
         :`${preview===s.key?`<div class="mapslot" style="height:190px;margin-top:10px"></div><div style="font-size:12px;color:var(--muted);margin-top:4px">Gestrichelt: Vorschlag · Linie: Route Tag ${s.day}</div>`:""}<div class="acts" style="margin-top:10px"><button class="pri" data-acc="${s.key}">Auf Tag ${s.day}</button><button data-prev="${s.key}">${preview===s.key?"Karte zu":"Karte"}</button><button data-no="${s.key}">Nein danke</button><button data-show="${s.key}">Tag ${s.day} ›</button></div>`;
-      return `<div class="sugg${s.done?" done":""}"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${esc(s.name)}</div><div class="s">Vorschlag · ${c.name} · Tag ${s.day}<br>${esc(s.reason||"")}</div>${state}</div></div>`;
+      return `<div class="sugg${s.done?" done":""}"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${esc(s.name)}</div><div class="s">Vorschlag · ${c.name} · Tag ${s.day}<br>${esc(s.reason||"")}</div>${s.rating?`<div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(s.rating).replace(".",",")} ★${s.reviews?" · "+Number(s.reviews).toLocaleString("de-AT")+" Bewertungen":""}</span>${s.price?`<span class="tag">${esc(s.price)}</span>`:""}<span class="tag src">laut Google</span></div>`:""}${state}</div></div>`;
     }
     if(m.who==="link") return `<div style="align-self:flex-start"><a class="btn" style="height:40px;font-size:15px" href="#/${m.go}">${esc(m.text)} ›</a></div>`;
     return `<div class="bub ${m.who}">${md(m.text)}</div>`;
