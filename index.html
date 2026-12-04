@@ -737,8 +737,10 @@ function focusMapOn(el){
   const p=byId(el.dataset.pid); if(!p) return;
   selId=p.id; refresh();
   const d=dayOf(route.n), st=(d&&d.stops||[]).filter(byId), i=st.indexOf(p.id);
-  if(i>0){ const q=byId(st[i-1]); fitTo([{lat:q.lat,lng:q.lng},{lat:p.lat,lng:p.lng}]); }   // Anfahrt zu diesem Stopp
-  else { map.panTo({lat:p.lat,lng:p.lng}); if(map.getZoom()<12) map.setZoom(13); }
+  // Nah am Stopp bleiben: kurze Anfahrt ganz zeigen, sonst den Ort selbst in Stadt-/Ortsgröße
+  const q=i>0?byId(st[i-1]):null;
+  if(q&&kmBetween(q,p)<=15) fitTo([{lat:q.lat,lng:q.lng},{lat:p.lat,lng:p.lng}]);
+  else { map.panTo({lat:p.lat,lng:p.lng}); map.setZoom(p.cat==="essen"||p.cat==="park"?15:13); }
 }
 
 // Ortsdetails: Wikipedia-Foto oder Google-Infos
