@@ -523,7 +523,17 @@ function placeMap(fitWhat){
 /* =====================================================================
    7) ANSICHTEN
    ===================================================================== */
-let route={name:"reise"};
+let route={name:"reise"}, sugOpen=false;
+const dayWarn={};
+// grobe Aufenthaltsdauer je Art (Minuten), damit Lotse merkt, wenn ein Tag zu voll wird
+const VISIT={kultur:75,natur:60,strand:90,essen:60,grenze:5,park:0,bett:0}, FULL_H=10.5;
+const fmtH=m=>(Math.round(m/30)/2).toLocaleString("de-AT");
+function dayLoad(d){
+  const ri=routeInfo[d.n]; if(!ri&&d.mode) return 0;
+  const st=(d.stops||[]).filter(byId);
+  const vis=orderedPlaces(d).filter((p,i)=>!(st[0]===p.id)).reduce((a,p)=>a+(VISIT[p.cat]||0),0);
+  return Math.round(((ri?ri.s:0)/60)+vis);
+}
 function parseRoute(){
   const h=(location.hash||"").replace(/^#\/?/,"").split("/");
   if(h[0]==="tag"&&dayOf(+h[1])) return {name:"tag",n:+h[1]};
@@ -610,11 +620,13 @@ function render(keepScroll){
       if(ri&&i>=0&&i<stops.length-1&&ri.legs[i]) list+=`<div class="leg">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}</div>`;
     });
     const pend=chatLog.filter(m=>m.who==="sugg"&&!m.s.done&&m.s.day===d.n).map(m=>m.s);
-    const sb=pend.length?`<a href="#/chat" style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--ink);text-decoration:none"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>${pend.length===1?"1 offener Vorschlag":pend.length+" offene Vorschläge"} von Lotse auf der Karte · noch nicht im Plan</span><span style="margin-left:auto;color:var(--acc);font-weight:700">Im Gespräch ›</span></a>`:"";
-    h=`${strip(d.n)}${sb}
+    const sugCard=sg=>{ const c=CAT[sg.category]||CAT.kultur; return `<div class="sugg" style="margin-top:8px"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${esc(sg.name)}</div><div class="s">${c.name}<br>${esc(sg.reason||"")}</div>${sg.rating?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(sg.rating).replace(".",",")} ★${sg.reviews?" · "+Number(sg.reviews).toLocaleString("de-AT"):""}</span><span class="tag src">laut Google</span></div>`:""}<div class="acts" style="margin-top:10px"><button class="pri" data-sacc="${sg.key}">Übernehmen</button><button data-sno="${sg.key}">Nein danke</button></div></div></div>`; };
+    const sb=pend.length?`<button id="sugtog" style="display:flex;width:100%;align-items:center;gap:8px;margin-top:10px;padding:8px 0;border:0;background:none;font-size:14px;color:var(--ink);cursor:pointer;text-align:left"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>${pend.length===1?"1 offener Vorschlag":pend.length+" offene Vorschläge"} von Lotse · noch nicht im Plan</span><span style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">${sugOpen?"zuklappen ▴":"ansehen ▾"}</span></button>${sugOpen?pend.map(sugCard).join(""):""}`:"";
+    const warn=dayWarn[d.n]?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${esc(dayWarn[d.n])}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="warnchat" style="height:40px;font-size:15px">Mit Lotse besprechen</button><button class="btn" id="warnok" style="height:40px;font-size:15px">Passt schon</button></div></div>`:"";
+    h=`${strip(d.n)}${sb}${warn}
       <div class="titlebox" style="padding-top:12px"><div class="over">${dayDate(d.n).toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"}).toUpperCase()}</div><h1 style="font-size:26px">${esc(d.title)}</h1>
         <p class="lead">${esc(d.sum||"")}</p>
-        <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag">${places.filter(p=>p.cat!=="park").length} Orte</span>${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}${(d.via||[]).length?`<span class="tag info">über ${esc(d.via.map(v=>v.name).join(", "))}</span>`:""}</div>
+        <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag">${places.filter(p=>p.cat!=="park").length} Orte</span>${dayLoad(d)?`<span class="tag ${dayLoad(d)>FULL_H*60?"warn":""}">ca. ${fmtH(dayLoad(d))} h unterwegs</span>`:""}${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}${(d.via||[]).length?`<span class="tag info">über ${esc(d.via.map(v=>v.name).join(", "))}</span>`:""}</div>
         ${d.mode==="DRIVE"?`<div class="acts" style="margin-top:10px"><button class="btn" id="hwb" style="height:38px;font-size:14px;${d.avoidHw?"background:var(--ink);color:var(--ticket)":""}">${d.avoidHw?"✓ Autobahn meiden":"Autobahn meiden"}</button>${(d.via||[]).length?`<button class="btn" id="viab" style="height:38px;font-size:14px">Wegpunkte entfernen</button>`:""}</div>`:""}</div>
       <div class="mapslot sticky" style="height:210px"></div>
       ${list||'<div class="card">Für diesen Tag ist noch nichts eingetragen. Sag Lotse, was du vorhast.</div>'}
@@ -680,9 +692,13 @@ function render(keepScroll){
 function bindView(){
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
   document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>goBack(b.dataset.back));
-  document.querySelectorAll("[data-sacc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.sacc));
-  document.querySelectorAll("[data-sno]").forEach(b=>b.onclick=()=>{ dismissSuggestion(b.dataset.sno); render(true); });
+  document.querySelectorAll("#view [data-sacc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.sacc));
+  document.querySelectorAll("#view [data-sno]").forEach(b=>b.onclick=()=>{ dismissSuggestion(b.dataset.sno); render(true); });
   document.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>{ go("chat"); setTimeout(()=>{ $("cin").value=b.dataset.say; autoSize(); $("cin").focus(); },50); });
+  const tog=$("sugtog"); if(tog) tog.onclick=()=>{ sugOpen=!sugOpen; render(true); };
+  const wc=$("warnchat"), wo=$("warnok");
+  if(wo) wo.onclick=()=>{ delete dayWarn[route.n]; render(true); };
+  if(wc) wc.onclick=()=>{ const n=route.n; delete dayWarn[n]; go("chat"); setTimeout(()=>send(`Tag ${n} ist mir jetzt zu voll. Was würdest du kürzen oder streichen, damit die Highlights genug Zeit haben?`),60); };
   const hwb=$("hwb"), viab=$("viab");
   if(hwb){ const d=dayOf(route.n); hwb.onclick=async()=>{ const before=routeInfo[d.n]?routeInfo[d.n].s:null; d.avoidHw=!d.avoidHw; savePlan(); toast("Route wird neu berechnet …"); await syncRoutes(); render(true); const ri=routeInfo[d.n]; if(ri&&before){ const diff=Math.round((ri.s-before)/60); toast(`${d.avoidHw?"Ohne Autobahn":"Mit Autobahn"}: ${fmtDur(ri.s)} (${diff>=0?"+":""}${diff} min)`); } pendingNotes.push(`[Info: Ich habe an Tag ${d.n} „Autobahn meiden“ ${d.avoidHw?"eingeschaltet":"ausgeschaltet"}.]`); }; }
   if(viab){ const d=dayOf(route.n); viab.onclick=async()=>{ d.via=[]; savePlan(); await syncRoutes(); render(true); toast("Wegpunkte entfernt"); }; }
@@ -985,8 +1001,17 @@ function acceptSuggestion(key,dayOverride){
     chatLog.push({who:"note",text:`✓ „${s.name}“ auf Tag ${day} übernommen`});
     chatLog.push({who:"link",go:"tag/"+day,text:`Tag ${day} ansehen`});
     saveChat(); renderChat(); showSuggMarkers(); if(route.name==="tag") render(true);
+    checkDayFull(day,s.name);
   });
   renderChat();
+}
+async function checkDayFull(n,name){
+  const d=dayOf(n); if(!d) return;
+  for(let i=0;i<40&&d.mode;i++){ const st=(d.stops||[]).filter(byId); if(lines[n]&&lines[n].key===routeKey(d,st)&&routeInfo[n]) break; await new Promise(r=>setTimeout(r,150)); }
+  const m=dayLoad(d); if(!m||m<=FULL_H*60) return;
+  const t=`Mit „${name}“ wird Tag ${n} sehr voll: ca. ${fmtH(m)} Stunden unterwegs inklusive Aufenthalte. Das geht sich kaum aus, ohne zu hetzen. Sollen wir uns anschauen, was weichen kann?`;
+  dayWarn[n]=t; chatLog.push({who:"lotse",text:t}); pendingNotes.push(`[Info: Die App hat gewarnt, dass Tag ${n} mit ca. ${fmtH(m)} h zu voll ist.]`); saveChat(); renderChat();
+  if(route.name==="tag"&&route.n===n) render(true); else if(route.name!=="chat") $("chatb").classList.add("new");
 }
 function dismissSuggestion(key){ const s=(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return; s.done=true; s.no=true; if(preview===key) preview=null; pendingNotes.push(`[Info: Den Vorschlag „${s.name}“ will ich nicht.]`); saveChat(); renderChat(); showSuggMarkers(); }
 
