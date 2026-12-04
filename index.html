@@ -52,6 +52,8 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .mapslot{position:relative;margin:12px 0 0;border-radius:16px;overflow:hidden;background:#BFDCD0;border:1px solid #A9CFC2}
 #map{position:absolute;inset:0}
 #maphome{display:none}
+.mapslot.sticky{position:sticky;top:0;z-index:5;box-shadow:0 6px 14px -8px rgba(58,49,40,.45)}
+.tk.focus{box-shadow:inset 0 0 0 2px var(--acc)}
 .mapnote{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;font-size:14px;line-height:1.45;color:var(--ink);background:rgba(255,248,238,.85)}
 
 /* Tickets */
@@ -584,12 +586,12 @@ function render(keepScroll){
     h=`<div class="titlebox"><div class="over">${d1.getDate()}.–${dn.getDate()}. ${dn.toLocaleDateString("de-AT",{month:"long",year:"numeric"}).toUpperCase()}</div><h1>${esc(TRIP.title)}</h1>
         <div class="stats"><span class="tag">${PLAN.days.length} Tage</span>${drive.length?`<span class="tag info">Fahrzeit ${fmtDur(s)} · ${fmtKm(m)}</span>`:""}<span class="tag">3 Länder</span><span class="tag warn">Portugal: Uhr −1 h</span></div></div>
       ${strip("all")}
-      <div class="mapslot" style="height:230px"></div>
+      <div class="mapslot sticky" style="height:230px"></div>
       <div class="label">DIE TAGE · ANTIPPEN FÜR DETAILS</div>
       ${PLAN.days.map(d=>{
         const ri=routeInfo[d.n], night=nightOf(d), n=orderedPlaces(d).filter(p=>p.cat!=="park").length;
         const drv=ri?`${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)} · `:"";
-        return `<a class="tk${isPast(d.n)?" past":""}${isToday(d.n)?" next":""}" href="#/tag/${d.n}"><div class="l"><div class="big">Tag ${d.n}</div><div class="sm">${fmtD(dayDate(d.n))}</div></div>
+        return `<a class="tk${isPast(d.n)?" past":""}${isToday(d.n)?" next":""}" data-day="${d.n}" href="#/tag/${d.n}"><div class="l"><div class="big">Tag ${d.n}</div><div class="sm">${fmtD(dayDate(d.n))}</div></div>
           <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(d.title)}</div><div class="n">${drv}${n} Orte</div>${night?`<div class="tags"><span class="tag">Nacht: ${esc(shortName(night))}</span></div>`:""}</div></a>`;
       }).join("")}
       <div class="foot"><span id="syncline">${syncLabel()}</span><br>Prototyp · Parkangaben vor der Reise prüfen.</div>`;
@@ -603,7 +605,7 @@ function render(keepScroll){
     places.forEach(p=>{
       const c=CAT[p.cat]||CAT.kultur, src=p.src||"testdaten", i=stops.indexOf(p.id);
       const left=p.cat==="bett"?`<div class="big">${i===0?"Start":"Nacht"}</div><div class="sm">${c.short}</div>`:(i>=0?`<div class="big">${++idx}</div><div class="sm">${c.short}</div>`:`<div class="big"><span class="catdot" style="background:${c.color}">${c.icon}</span></div><div class="sm">${c.short}</div>`);
-      list+=`<div class="tk"><div class="l">${left}</div><div class="r"><a class="t" href="#/ort/${p.id}">${esc(p.name)}</a>${p.note?`<div class="n">${esc(p.note)}</div>`:""}
+      list+=`<div class="tk" data-pid="${p.id}"><div class="l">${left}</div><div class="r"><a class="t" href="#/ort/${p.id}">${esc(p.name)}</a>${p.note?`<div class="n">${esc(p.note)}</div>`:""}
         <div class="tags">${p.cost?`<span class="tag ${p.cls||""}">${esc(p.cost)}</span>`:""}<span class="tag src ${src}">${SRC[src]||src}</span>${p.loc==="ca"?'<span class="tag warn">Lage ungefähr</span>':""}</div></div></div>`;
       if(ri&&i>=0&&i<stops.length-1&&ri.legs[i]) list+=`<div class="leg">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}</div>`;
     });
@@ -614,7 +616,7 @@ function render(keepScroll){
         <p class="lead">${esc(d.sum||"")}</p>
         <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag">${places.filter(p=>p.cat!=="park").length} Orte</span>${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}${(d.via||[]).length?`<span class="tag info">über ${esc(d.via.map(v=>v.name).join(", "))}</span>`:""}</div>
         ${d.mode==="DRIVE"?`<div class="acts" style="margin-top:10px"><button class="btn" id="hwb" style="height:38px;font-size:14px;${d.avoidHw?"background:var(--ink);color:var(--ticket)":""}">${d.avoidHw?"✓ Autobahn meiden":"Autobahn meiden"}</button>${(d.via||[]).length?`<button class="btn" id="viab" style="height:38px;font-size:14px">Wegpunkte entfernen</button>`:""}</div>`:""}</div>
-      <div class="mapslot" style="height:210px"></div>
+      <div class="mapslot sticky" style="height:210px"></div>
       ${list||'<div class="card">Für diesen Tag ist noch nichts eingetragen. Sag Lotse, was du vorhast.</div>'}
       <div class="foot">Orte antippen für Details, Fotos und Alternativen.</div>`;
     fit=dayPts(d.n);
@@ -670,6 +672,7 @@ function render(keepScroll){
   bindView();
   placeMap(fit);
   if(r.name==="ort") loadOrtInfo(byId(r.id));
+  setupScrollSync();
   if(r.name==="chat"){ renderChat(); renderQuick(); showPw(!!LOTSE_SERVER&&!pw); }
   if(r.name!=="ort"&&r.name!=="chat") selId=null;
   if(keepScroll) $("view").scrollTop=st;
@@ -687,6 +690,39 @@ function bindView(){
   if(alt){ const p=byId(route.id); alt.onclick=()=>{ const cat=CAT[p.cat]||CAT.kultur; go("chat"); setTimeout(()=>send(`Schlag mir 2–3 Alternativen zu „${p.name}“ (Tag ${p.days[0]}) vor, in derselben Kategorie (${cat.name}), in der Nähe und zeitlich passend.`),60); }; }
   if(del){ const p=byId(route.id); del.onclick=()=>{ if(!del.classList.contains("armed")){ del.classList.add("armed"); del.textContent="Wirklich entfernen?"; return; } const n=p.days[0]; removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst aus dem Plan entfernt.]`); toast(`„${p.name}“ entfernt`); go("tag/"+n); }; }
   const ok=$("pwok"); if(ok) ok.onclick=async()=>{ const v=$("pwin").value.trim(); if(!v) return; pw=v; lsSet(LS_PW,pw); showPw(false); await loadPlan(); redraw(); toast("Lotse ist verbunden"); };
+}
+
+// Beim Durchscrollen der Tickets folgt die Karte dem Ticket direkt unter der Karte
+let scrollObs=null, syncFocus=null, syncT=null;
+function setupScrollSync(){
+  $("view").onscroll=null; syncFocus=null;
+  const slot=document.querySelector(".mapslot.sticky"); if(!slot) return;
+  const items=[...document.querySelectorAll("#view .tk[data-pid], #view .tk[data-day]")]; if(!items.length) return;
+  const onScroll=()=>{
+    clearTimeout(syncT);
+    syncT=setTimeout(()=>{
+      const v=$("view"), top=slot.getBoundingClientRect().bottom+8;
+      // erstes Ticket, dessen Mitte unterhalb der Karte liegt
+      let cur=null;
+      for(const el of items){ const r=el.getBoundingClientRect(); if(r.top+r.height/2>top){ cur=el; break; } }
+      if(v.scrollTop<20) cur=null;            // ganz oben: wieder Gesamtansicht
+      const key=cur?(cur.dataset.pid||"d"+cur.dataset.day):null;
+      if(key===syncFocus) return; syncFocus=key;
+      items.forEach(el=>el.classList.toggle("focus",el===cur));
+      focusMapOn(cur);
+    },90);
+  };
+  $("view").onscroll=onScroll;
+}
+function focusMapOn(el){
+  if(!map) return;
+  if(!el){ selId=null; refresh(); fitTo(route.name==="tag"?dayPts(route.n):allPts()); return; }
+  if(el.dataset.day){ fitTo(dayPts(+el.dataset.day)); return; }
+  const p=byId(el.dataset.pid); if(!p) return;
+  selId=p.id; refresh();
+  const d=dayOf(route.n), st=(d&&d.stops||[]).filter(byId), i=st.indexOf(p.id);
+  if(i>0){ const q=byId(st[i-1]); fitTo([{lat:q.lat,lng:q.lng},{lat:p.lat,lng:p.lng}]); }   // Anfahrt zu diesem Stopp
+  else { map.panTo({lat:p.lat,lng:p.lng}); if(map.getZoom()<12) map.setZoom(13); }
 }
 
 // Ortsdetails: Wikipedia-Foto oder Google-Infos
