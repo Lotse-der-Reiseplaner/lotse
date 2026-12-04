@@ -781,6 +781,14 @@ async function runTool(name,a){
   }
   return {error:"Unbekanntes Werkzeug "+name};
 }
+// Denk-Blöcke der KI gelten nur innerhalb einer Antwort; danach werden sie entfernt
+function stripThinking(){
+  convo.forEach(m=>{
+    if(m.role!=="assistant"||!Array.isArray(m.content)) return;
+    m.content=m.content.filter(b=>b.type!=="thinking"&&b.type!=="redacted_thinking");
+    if(!m.content.length) m.content=[{type:"text",text:"…"}];
+  });
+}
 // Jede Werkzeug-Anfrage braucht direkt danach ihre Antwort, sonst lehnt die API den Verlauf ab
 function repairHistory(){
   for(let i=0;i<convo.length;i++){
@@ -821,14 +829,16 @@ async function send(text,opts={}){
   if(!pw){ showPw(true); toast("Bitte zuerst das Lotse-Passwort eingeben"); $("cin").value=text; return; }
   chatLog.push({who:"me",text}); renderChat();
   const beforeJSON=JSON.stringify(convo), notes=pendingNotes;
+  stripThinking();
   repairHistory();
   pushUser((notes.length?notes.join("\n")+"\n\n":"")+text); pendingNotes=[];
+  const sys=buildSystem();   // innerhalb einer Antwort bleibt die Anweisung gleich
   busy=true; renderChat();
   let spoken="";
   try{
     for(let round=0;round<5;round++){
       repairHistory();
-      const res=await api("/chat",{method:"POST",body:JSON.stringify({system:buildSystem(),tools:TOOLS,messages:convo})});
+      const res=await api("/chat",{method:"POST",body:JSON.stringify({system:sys,tools:TOOLS,messages:convo})});
       convo.push({role:"assistant",content:res.content});
       const t=(res.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
       if(t){ chatLog.push({who:"lotse",text:t}); spoken+=(spoken?" ":"")+t; renderChat(); }
@@ -838,7 +848,7 @@ async function send(text,opts={}){
       for(const u of uses){ let out; try{ out=await runTool(u.name,u.input||{}); }catch(e){ out={error:e.message}; } results.push({type:"tool_result",tool_use_id:u.id,content:JSON.stringify(out),...(out&&out.error?{is_error:true}:{})}); }
       convo.push({role:"user",content:results});
     }
-    trimHistory();
+    stripThinking(); trimHistory();
   }catch(e){
     convo=JSON.parse(beforeJSON); pendingNotes=notes.concat(pendingNotes);
     if(e.status===401){ pw=""; lsSet(LS_PW,""); showPw(true); chatLog.push({who:"err",text:"Das Passwort stimmt nicht. Bitte neu eingeben."}); }
