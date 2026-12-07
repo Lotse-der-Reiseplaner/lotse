@@ -240,7 +240,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 12:55";
+const VERSION = "7.12. 13:05";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -777,7 +777,7 @@ function render(keepScroll){
     hd=header("reise");
     let list="", idx=0;
     const pv=previewSugg?(chatLog.find(x=>x.s&&x.s.key===previewSugg&&!x.s.done&&x.s.day===d.n)||{}).s:null, pvs=pv?bestSlot(pv):null;
-    const ghost=pv?`<div class="tk ghost" style="border:2px dashed var(--acc);background:#FFF6EC"><div class="l"><div class="big"><span class="spin lt" style="width:24px;height:24px;margin:0 auto"><b>${pv.letter||"?"}</b></span></div><div class="sm">${pvs?pvs.time:"Vorschlag"}</div></div><div class="r"><div class="t">${esc(pv.name)}</div><div class="n">Vorschlag · noch nicht im Plan · ${esc(slotText(pvs)||"")}</div>${pv.rating?`<div class="tags"><span class="tag info">${String(pv.rating).replace(".",",")} ★${pv.reviews?" · "+Number(pv.reviews).toLocaleString("de-AT"):""}</span>${pv.price?`<span class="tag">${esc(pv.price)}</span>`:""}</div>`:""}<div class="acts" style="margin-top:8px"><button class="btn pri" data-sacc="${pv.key}" data-after="${pvs?pvs.after:""}" style="height:38px;font-size:14px">Hier übernehmen</button><button class="btn" data-sno="${pv.key}" style="height:38px;font-size:14px">Nein danke</button></div></div></div>`:"";
+    const ghost=pv?`<div class="tk ghost" data-sugg="${pv.key}" style="border:2px dashed var(--acc);background:#FFF6EC"><div class="l"><div class="big"><span class="spin lt" style="width:24px;height:24px;margin:0 auto"><b>${pv.letter||"★"}</b></span></div><div class="sm">${pvs?pvs.time:"Vorschlag"}</div></div><div class="r"><div class="t">${esc(pv.name)}</div><div class="n">Vorschlag · noch nicht im Plan · ${esc(slotText(pvs)||"")}</div>${pv.rating?`<div class="tags"><span class="tag info">${String(pv.rating).replace(".",",")} ★${pv.reviews?" · "+Number(pv.reviews).toLocaleString("de-AT"):""}</span>${pv.price?`<span class="tag">${esc(pv.price)}</span>`:""}</div>`:""}<div class="acts" style="margin-top:8px"><button class="btn pri" data-sacc="${pv.key}" data-after="${pvs?pvs.after:""}" style="height:38px;font-size:14px">Hier übernehmen</button><button class="btn" data-sno="${pv.key}" style="height:38px;font-size:14px">Nein danke</button></div></div></div>`:"";
     if(pv&&!pvs) list+=ghost;
     places.forEach(p=>{
       const c=CAT[p.cat]||CAT.kultur, src=p.src||"testdaten", i=stops.indexOf(p.id);
@@ -871,13 +871,14 @@ function render(keepScroll){
   placeMap(fit);
   if(r.name==="ort") loadOrtInfo(byId(r.id));
   const stk=document.querySelector(".mapslot.sticky");
-  if(stk){ const tks=document.querySelectorAll("#view .tk[data-pid], #view .tk[data-day]"), last=tks[tks.length-1];
+  if(stk){ const tks=document.querySelectorAll("#view .tk[data-pid], #view .tk[data-day], #view .tk[data-sugg]"), last=tks[tks.length-1];
     if(last){ const after=$("view").scrollHeight-(last.offsetTop+last.offsetHeight); const need=$("view").clientHeight-stk.offsetHeight-last.offsetHeight-24-after;
       if(need>0) $("view").insertAdjacentHTML("beforeend",`<div aria-hidden="true" style="height:${need}px"></div>`); } }
   setupScrollSync();
   if(r.name==="chat"){ renderChat(); renderQuick(); showPw(!!LOTSE_SERVER&&!pw); }
   if(r.name!=="ort"&&r.name!=="chat") selId=null;
   if(keepScroll) $("view").scrollTop=st;
+  if(r.name==="tag"&&ghostScroll&&previewSugg){ ghostScroll=false; setTimeout(scrollToGhost,60); setTimeout(scrollToGhost,700); setTimeout(scrollToGhost,1500); }
 }
 // Tempo umstellen: Lotse passt den Plan sofort an. Zurück aufs alte Tempo holt den alten Stand zurück,
 // solange dazwischen nichts anderes geändert wurde. Übersicht = alle Tage, Tagesansicht = nur dieser Tag.
@@ -1230,7 +1231,7 @@ let scrollObs=null, syncFocus=null, syncT=null;
 function setupScrollSync(){
   $("view").onscroll=null; syncFocus=null; focusEl=null; zoomedOut=false; ovDay=0;
   const slot=document.querySelector(".mapslot.sticky"); if(!slot) return;
-  const items=[...document.querySelectorAll("#view .tk[data-pid], #view .tk[data-day]")]; if(!items.length) return;
+  const items=[...document.querySelectorAll("#view .tk[data-pid], #view .tk[data-day], #view .tk[data-sugg]")]; if(!items.length) return;
   const onScroll=()=>{
     clearTimeout(syncT);
     syncT=setTimeout(()=>{
@@ -1240,7 +1241,7 @@ function setupScrollSync(){
       for(const el of items){ const r=el.getBoundingClientRect(); if(r.top+r.height/2>top){ cur=el; break; } }
       if(!cur&&v.scrollTop>=20) cur=items[items.length-1];
       if(v.scrollTop<20) cur=null;            // ganz oben: wieder Gesamtansicht
-      const key=cur?(cur.dataset.pid||"d"+cur.dataset.day):null;
+      const key=cur?(cur.dataset.pid||cur.dataset.sugg||"d"+cur.dataset.day):null;
       if(key===syncFocus) return; syncFocus=key;
       items.forEach(el=>el.classList.toggle("focus",el===cur));
       focusMapOn(cur);
@@ -1263,6 +1264,11 @@ function focusMapOn(el,keepMode){
   focusEl=el; if(!keepMode) zoomedOut=false; updZoomBtn();
   if(!el){ selId=null; ovDay=0; refresh(); fitTo(route.name==="tag"?dayPts(route.n):allPts()); return; }
   if(el.dataset.day){ ovDay=+el.dataset.day; refresh(); fitTo(dayPts(ovDay)); return; }
+  if(el.dataset.sugg){ // Vorschlag in der Vorschau: Vorschlag und die beiden Nachbar-Stopps zeigen
+    const sg=(chatLog.find(x=>x.s&&x.s.key===el.dataset.sugg)||{}).s; if(!sg) return; selId=null; refresh();
+    const b=bestSlot(sg), d=dayOf(route.n), st=(d&&d.stops||[]).filter(byId), i=b?st.indexOf(b.after):-1;
+    const nb=[st[i],st[i+1]].filter(Boolean).map(byId).filter(q=>kmBetween(q,sg)<=8).map(q=>({lat:q.lat,lng:q.lng}));
+    fitTo([{lat:sg.lat,lng:sg.lng}].concat(nb)); return; }
   const p=byId(el.dataset.pid); if(!p) return;
   selId=p.id; refresh();
   const d=dayOf(route.n), st=(d&&d.stops||[]).filter(byId), i=st.indexOf(p.id);
@@ -1669,7 +1675,9 @@ async function send(text,opts={}){
   if(spoken&&(opts.voice||talkMode)) speak(spoken,()=>{ if(talkMode) listen(); });
 }
 // Wo passt ein Vorschlag am besten in die Stopps? Kleinster Umweg, bei Lokalen nahe Mittag oder Abend.
-let previewSugg=null;
+let previewSugg=null, ghostScroll=false;
+// Vorschau: den gestrichelten Vorschlag direkt unter die Karte holen und die Karte darauf richten
+function scrollToGhost(){ const g=document.querySelector(".tk.ghost"), sl=document.querySelector(".mapslot.sticky"), v=$("view"); if(!g||!sl||route.name!=="tag") return; const dy=g.getBoundingClientRect().top-(sl.getBoundingClientRect().bottom+12); if(Math.abs(dy)<6) return; v.scrollTop+=dy; setTimeout(()=>focusMapOn(g),200); }
 const hm=m=>`${String(Math.floor(m/60)%24).padStart(2,"0")}:${String(Math.round(m%60)).padStart(2,"0")}`;
 function bestSlot(sg){
   const d=dayOf(sg.day); if(!d||!isFinite(sg.lat)) return null;
@@ -1749,7 +1757,7 @@ function renderChat(){
     const mm=miniMap(sg); if(mm){ slot.appendChild(mm.el); mm.fit(); }
     else slot.innerHTML=`<div class="mapnote" style="font-size:13px">${hasKey()?"Karte wird geladen …":"Keine Karte ohne Google-Schlüssel"}</div>`;
   });
-  L.querySelectorAll("[data-show]").forEach(b=>b.onclick=(e)=>{ e.preventDefault(); const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s; if(!s) return; if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); sugOpen=false; previewSugg=s.key; go("tag/"+s.day); setTimeout(()=>{ if(!map) return; const b=bestSlot(s), a=b&&byId(b.after); fitTo([{lat:s.lat,lng:s.lng}].concat(a?[{lat:a.lat,lng:a.lng}]:dayPts(s.day))); const g=document.querySelector(".tk.ghost"); if(g) g.scrollIntoView({block:"center",behavior:"smooth"}); },400); });
+  L.querySelectorAll("[data-show]").forEach(b=>b.onclick=(e)=>{ e.preventDefault(); const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s; if(!s) return; if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); sugOpen=false; previewSugg=s.key; ghostScroll=true; go("tag/"+s.day); });
   const v=$("view"); v.scrollTop=v.scrollHeight;
 }
 // Eigene kleine Karte je Vorschlag, bleibt erhalten, solange der Vorschlag offen ist
