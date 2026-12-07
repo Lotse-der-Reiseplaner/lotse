@@ -250,7 +250,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 14:35";
+const VERSION = "7.12. 14:45";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -716,7 +716,7 @@ const I={
   logo:'<svg width="124" height="36" viewBox="0 0 320 94" role="img" aria-label="lotse"><path d="M22 50 V38 Q22 33 27 33 H46 L54 50 Z" fill="#E0642E"/><path d="M27 38 H45 L48 44 H27 Z" fill="#3A3128"/><path d="M6 50 H72 L86 45 L78 62 Q76 66 70 66 H18 Q12 66 10 61 Z" fill="#E0642E"/><text x="98" y="66" font-family="Archivo, Arial, sans-serif" font-weight="800" font-size="72" fill="#3A3128">lotse</text><path d="M8 84 Q60 76 120 84 T240 84 T312 82" fill="none" stroke="#5E9E95" stroke-width="5" stroke-linecap="round"/></svg>'
 };
 function header(back,right=""){
-  return `${back?`<button class="back" data-back="${back}" aria-label="Zurück">${I.back}</button>`:""}<button class="logo" data-go="reise" aria-label="Zur Übersicht der Reise">${I.logo}</button><div class="right">${right}</div>`;
+  return `${back?`<button class="back" data-back="${back}" aria-label="Zurück">${I.back}</button>`:""}<button class="logo" data-go="neu" aria-label="Zur Startseite: neue Reise planen">${I.logo}</button><div class="right">${right}</div>`;
 }
 function strip(active){
   let ds="";
