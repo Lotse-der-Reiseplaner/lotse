@@ -259,7 +259,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 17:25";
+const VERSION = "7.12. 17:30";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -1130,7 +1130,7 @@ function renderNeu(step){
       ${card("VOR ORT UNTERWEGS","neu/2",u,u.wert||UNTERWEGS[u.art])}
       ${card("MIT WEM","neu/3",mw,(MITWEM[mw.wert]||mw.wert||"")+((mw.namen||[]).length?": "+mw.namen.join(", "):""))}
       ${card("TEMPO","neu/2",tp,TEMPO[tp.wert]?`${TEMPO[tp.wert].name} · ${TEMPO[tp.wert].pts.replace(" am Tag","")}`:"")}
-      ${card("UHRZEIT","neu/2",uz,uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}${uz.anAb?` · Anreisetag ab ${uz.anAb}`:""}${uz.abBis?` · Abreisetag Aufbruch ${uz.abBis}`:""}`:"")}
+      ${card("UHRZEIT","neu/2",uz,uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}${uz.anAb?` · Ankunft ${uz.anAb}`:""}${uz.abBis?` · Abreise ${uz.abBis}`:""}`:"")}
       ${card("WÜNSCHE","neu/3",w,w.wert)}
       <div class="bubble" style="margin-top:6px"><div class="who">LOTSE</div>${esc(fr.text)}</div>
       ${(fr.antworten||[]).length?`<div class="chips">${fr.antworten.map(a=>`<button class="chip" data-ans="${esc(a)}">${esc(a)}</button>`).join("")}</div>`:""}
@@ -1167,7 +1167,7 @@ function renderNeu(step){
     const h=`<div class="neu">${prog}<h1 style="margin:4px 0 0">Wann und womit?</h1>
       <p class="sub">So lange plant Lotse deine Tage. Einzelne Tage kannst du später ändern.</p>
       <div class="times"><div class="timebox"><label for="ab">AB</label><input id="ab" type="text" data-time maxlength="5" inputmode="numeric" value="${esc(uz.ab||"08:30")}"></div><div class="timebox"><label for="bis">BIS</label><input id="bis" type="text" data-time maxlength="5" inputmode="numeric" value="${esc(uz.bis||"20:00")}"></div></div>
-      <div class="times"><div class="timebox"><label for="anab">ANREISETAG: LOS AB</label><input id="anab" type="text" data-time maxlength="5" inputmode="numeric" placeholder="nach Ankunft" value="${esc(uz.anAb||"")}"></div><div class="timebox"><label for="abbis">ABREISETAG: AUFBRUCH</label><input id="abbis" type="text" data-time maxlength="5" inputmode="numeric" placeholder="zum Flughafen" value="${esc(uz.abBis||"")}"></div></div>
+      <div class="times"><div class="timebox"><label for="anab">ANKUNFTSZEIT</label><input id="anab" type="text" data-time maxlength="5" inputmode="numeric" placeholder="--:--" value="${esc(uz.anAb||"")}"></div><div class="timebox"><label for="abbis">ABREISEZEIT</label><input id="abbis" type="text" data-time maxlength="5" inputmode="numeric" placeholder="--:--" value="${esc(uz.abBis||"")}"></div></div>
       <div class="lab" style="margin-top:10px">ANREISE</div>
       <div class="chips">${Object.entries(ANREISE).map(([k,v])=>`<button class="chip ${(b.anreise||{}).art===k?"on":""}" data-anr="${k}">${v}</button>`).join("")}</div>
       <div class="lab" style="margin-top:10px">VOR ORT UNTERWEGS MIT</div>
@@ -1300,7 +1300,7 @@ function renderEckdaten(){
     ${card("ANREISE","neu/2",an.wert||ANREISE[an.art])}
     ${card("VOR ORT UNTERWEGS","neu/2",u.wert||UNTERWEGS[u.art])}
     ${card("TEMPO","neu/2",`${tempo().name} · ${tempo().pts.replace(" am Tag","")}${PLAN.days.some(d=>d.tempo)?" (einzelne Tage anders)":""}`)}
-    ${card("UHRZEIT","neu/2",uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}${uz.anAb?` · Anreisetag ab ${uz.anAb}`:""}${uz.abBis?` · Abreisetag Aufbruch ${uz.abBis}`:""}`:"")}
+    ${card("UHRZEIT","neu/2",uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}${uz.anAb?` · Ankunft ${uz.anAb}`:""}${uz.abBis?` · Abreise ${uz.abBis}`:""}`:"")}
     ${card("MIT WEM","leute",people().map(x=>x.name).join(", "))}
     ${card("WÜNSCHE","neu/3",w.text||w.wert)}
     <div class="foot">Ändert sich der Zeitraum, wandert der Plan mit. Wird die Reise kürzer oder länger, fragt Lotse nach.</div></div>`;
