@@ -129,6 +129,7 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 
 /* Untere Leiste */
 #bar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:var(--sand);border-top:1.5px solid var(--line)}
+#cin::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cin{flex:1;min-width:0;min-height:50px;max-height:120px;resize:none;border:1.5px solid var(--line);border-radius:25px;background:var(--ticket);padding:13px 16px;font-size:16px;line-height:1.4;outline:none}
 #cin:focus{border-color:var(--acc)}
 .rb{flex:none;width:50px;height:50px;border-radius:25px;border:0;display:grid;place-items:center;cursor:pointer}
@@ -259,7 +260,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 18:20";
+const VERSION = "7.12. 18:25";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -275,7 +276,7 @@ const CAT = {
   park:  {name:"Parken",          short:"Parken", color:"#3C6E9E", icon:"P"},
   grenze:{name:"Grenze",          short:"Grenze", color:"#665847", icon:"⇄"}
 };
-const SRC = {ich:"von dir", lotse:"Vorschlag von Lotse", testdaten:"Testdaten"};
+const SRC = {ich:"von dir", lotse:"Vorschlag von Lotse", testdaten:"Startplan"};
 const TRIP = {id:"andalusien", title:"Andalusien & Algarve", start:"2027-05-15", sub:"7 Tage · Mietauto ab Sevilla · 3 Länder",
   tags:[["3 Länder",""],["Portugal: Uhr −1 h","warn"]],
   info:"Mietauto ab Sevilla. Die Person reist allein, Tempo „Viel“ passt dazu. Portugal liegt eine Stunde hinter Spanien. Gibraltar (UK) zahlt in Pfund."};
@@ -879,7 +880,7 @@ function render(keepScroll){
       </div>
       <div class="foot">${c.photo?"Fotos und Kurztext aus Wikipedia/Wikimedia Commons, mit Urheber und Lizenz.":"Bewertung, Preis und Öffnungszeiten laut Google."}</div>`;
     fit=[{lat:p.lat,lng:p.lng}];
-    setBar("Frag Lotse zu diesem Ort …");
+    setBar("Frag Lotse …");
   }
   else if(r.name==="profil"){
     hd=header("reisen");
@@ -895,11 +896,11 @@ function render(keepScroll){
       <div style="font-size:13px;color:var(--muted);margin-top:8px">Auf Ibiza und Sizilien hat Lotse zu viel geplant: Dort bestimmten andere mit, oder Feiertage bremsten. Darum fragt Lotse jetzt nach dem Tempo.</div>`;
     setBar("z. B. „Ich mag Thermen“");
   }
-  else if(r.name==="kosten"){ hd=header(r.cat||r.tab?"kosten":"reise"); h=renderKosten(r); setBar("z. B. „Ana: 34 € Frühstück“"); }
+  else if(r.name==="kosten"){ hd=header(r.cat||r.tab?"kosten":"reise"); h=renderKosten(r); setBar("z. B. „Ana: 34 € Essen“"); }
   else if(r.name==="tagedit"){ hd=header("tag/"+r.n); h=renderTagAnpassen(dayOf(r.n)); setBar("z. B. „Ab 14 Uhr belegt“"); }
   else if(r.name==="hinweise"){ hd=header("reise"); h=renderHinweise(); setBar("Frag Lotse …"); }
   else if(r.name==="einstellungen"){ hd=header("reisen"); h=renderEinstellungen(); setBar("Frag Lotse …"); }
-  else if(r.name==="eckdaten"){ hd=header("reise"); h=renderEckdaten(); setBar("z. B. „Wir fahren erst am 24.“"); }
+  else if(r.name==="eckdaten"){ hd=header("reise"); h=renderEckdaten(); setBar("z. B. „Erst ab 24.“"); }
   else if(r.name==="wuensche"){ hd=header("reise"); h=renderWuensche(); setBar("z. B. „Louvre ist für beide“"); }
   else if(r.name==="leute"){ hd=header("reise"); h=renderLeute(); setBar("z. B. „Ich reise mit Ana“"); }
   else if(r.name==="gespraeche"){
@@ -1705,7 +1706,7 @@ ${PLAN.days.length?`Die Reise: ${PLAN.title}, ${fmtD(dayDate(1))} bis ${fmtD(day
 Verschiebt sich die Reise oder ändert sich ihre Länge, nutze set_dates. Wird sie kürzer, frag zuerst, welcher Tag wegfällt, dann remove_day.
 Eine Reise komplett neu anlegen (set_trip) nur, wenn die Person ausdrücklich alles neu planen will.`:NEW_TRIP_PROMPT()}
 Kategorien: kultur, natur, strand, essen, bett (Übernachtung), park (Parken), grenze.
-Herkunft der Orte: „von dir“ = von der Person gewünscht, „Vorschlag von Lotse“ = übernommener Vorschlag, „Testdaten“ = Startdaten.
+Herkunft der Orte: „von dir“ = von der Person gewünscht, „Vorschlag von Lotse“ = übernommener Vorschlag, „Startplan“ = Orte aus dem ursprünglichen Plan.
 
 Aktueller Plan (id · Name · Kategorie · Herkunft · Notiz), je Tag in Reihenfolge der Route:
 ${days}
