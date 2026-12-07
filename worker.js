@@ -83,7 +83,7 @@ export default {
         },
         body: JSON.stringify({
           model: env.LOTSE_MODELL || "claude-haiku-5-5",
-          max_tokens: 1200,             // Deckel gegen hohe Kosten
+          max_tokens: Math.min(Math.max(parseInt(b.max_tokens) || 1500, 256), 4000), // Deckel gegen hohe Kosten; eine neue Reise anlegen braucht mehr
           system: b.system,
           tools: b.tools,
           messages: b.messages        // Lotse kürzt den Verlauf selbst

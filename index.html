@@ -195,7 +195,9 @@ const CAT = {
   grenze:{name:"Grenze",          short:"Grenze", color:"#665847", icon:"⇄"}
 };
 const SRC = {ich:"von dir", lotse:"Vorschlag von Lotse", testdaten:"Testdaten"};
-const TRIP = {title:"Andalusien & Algarve", start:"2027-05-15", sub:"7 Tage · Mietauto ab Sevilla · 3 Länder"};
+const TRIP = {id:"andalusien", title:"Andalusien & Algarve", start:"2027-05-15", sub:"7 Tage · Mietauto ab Sevilla · 3 Länder",
+  tags:[["3 Länder",""],["Portugal: Uhr −1 h","warn"]],
+  info:"Mietauto ab Sevilla. Die Person reist allein, Tempo „Viel“ passt dazu. Portugal liegt eine Stunde hinter Spanien. Gibraltar (UK) zahlt in Pfund."};
 
 const DEFAULT_PLACES = [
   {id:"sev", name:"Sevilla", cat:"bett", lat:37.3890, lng:-5.9840, days:[1,6,7], note:"Übernachtung Tag 1 und Tag 6. Unterkunft noch nicht gebucht."},
@@ -279,14 +281,15 @@ const PROFILE_PROMPT = `Reiseprofil der Person (aus fünf echten Reisen gelernt,
 /* =====================================================================
    3) ZUSTAND, SPEICHERN, SYNCHRONISIEREN
    ===================================================================== */
-const LS_PLAN="lotse:plan:v1", LS_PW="lotse:pw", LS_CHAT="lotse:chat:v1";
+const LS_PLAN="lotse:plan:v1", LS_STORE="lotse:store:v2", LS_PW="lotse:pw", LS_CHAT="lotse:chat:v1";
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hasKey=()=>API_KEY&&API_KEY!=="DEIN_SCHLUESSEL";
 
-let PLAN=null, map=null, curDay=0, selId=null, syncState="local", syncText="";
+let convo=[], chatLog=[], pendingNotes=[], busy=false, preview=null, previewFitted=null;
+let STORE=null, PLAN=null, map=null, curDay=0, selId=null, syncState="local", syncText="";
 let pw=lsGet(LS_PW)||"";
 const markers={}, lines={}, routeInfo={}, pendingKey={};
 let suggestions=[], suggMarkers=[];
@@ -296,7 +299,7 @@ const dayOf=n=>PLAN.days.find(d=>d.n===n);
 const serverOn=()=>!!LOTSE_SERVER&&!!pw;
 
 function defaultPlan(){
-  return {v:1,updated:0,start:TRIP.start,tempo:"viel",
+  return {v:1,updated:0,id:TRIP.id,title:TRIP.title,sub:TRIP.sub,tags:TRIP.tags,info:TRIP.info,start:TRIP.start,tempo:"viel",
     places:DEFAULT_PLACES.map(p=>({src:"testdaten",...p,days:[...p.days]})),
     days:DEFAULT_DAYS.map(d=>({...d,stops:d.stops?[...d.stops]:undefined}))};
 }
@@ -309,31 +312,86 @@ async function api(path,opts={}){
 function setSync(s,t){ syncState=s; syncText=t||""; const el=$("syncline"); if(el) el.textContent=syncLabel(); }
 const syncLabel=()=>syncState==="ok"?"☁ Handy und Laptop synchron":syncState==="err"?"⚠ Speichern: "+syncText:"Nur auf diesem Gerät gespeichert";
 
+// Alle Reisen liegen in einem Paket: {v:2, updated, active, trips:[…]}. PLAN ist die gerade geöffnete Reise.
+function ensureMeta(t){
+  if(!t.id) t.id=TRIP.id;
+  if(!t.places) t.places=[]; if(!t.days) t.days=[];
+  if(t.id===TRIP.id){ ["title","sub","tags","info","start"].forEach(k=>{ if(t[k]==null) t[k]=TRIP[k]; });
+    t.places.forEach(p=>{ const d=DEFAULT_PLACES.find(x=>x.id===p.id); if(d&&d.q&&!p.q) p.q=d.q; if(p.cls==="free") p.cls="ok"; }); }
+  if(!t.places) t.places=[]; if(!t.days) t.days=[]; if(!t.title) t.title="Neue Reise";
+  return t;
+}
+function asStore(x){
+  if(!x) return null;
+  if(Array.isArray(x.trips)){ x.trips.forEach(ensureMeta); if(!x.trips.length) x.trips.push(defaultPlan()); return x; }
+  if(x.places){ const t=ensureMeta(x); return {v:2,updated:t.updated||0,active:t.id,trips:[t],legacy:true}; }
+  return null;
+}
+function activate(id){
+  PLAN=STORE.trips.find(t=>t.id===id)||STORE.trips[0]; STORE.active=PLAN.id;
+}
+function saveLocal(){ lsSet(LS_STORE,JSON.stringify(STORE)); }
+// Ein altes Gerät schickt evtl. noch einen einzelnen Plan (v1): dann nur diese Reise übernehmen, die anderen behalten
+function adoptServer(s){
+  if(s.legacy){
+    const a=s.trips[0], i=STORE.trips.findIndex(t=>t.id===a.id);
+    if(i<0) STORE.trips.push(a); else if((a.updated||0)>(STORE.trips[i].updated||0)) STORE.trips[i]=a; else return false;
+    return true;
+  }
+  if((s.updated||0)>(STORE.updated||0)){ const cur=PLAN&&PLAN.id; STORE=s; activate(s.trips.find(t=>t.id===cur)?cur:s.active); return true; }
+  return false;
+}
 async function loadPlan(){
-  const local=lsGet(LS_PLAN);
-  try{ PLAN=local?JSON.parse(local):defaultPlan(); }catch(e){ PLAN=defaultPlan(); }
-  if(!PLAN.start) PLAN.start=TRIP.start;
-  // Startdaten mit Wikipedia-Suchbegriffen ergänzen
-  PLAN.places.forEach(p=>{ const d=DEFAULT_PLACES.find(x=>x.id===p.id); if(d&&d.q&&!p.q) p.q=d.q; if(p.cls==="free") p.cls="ok"; });
+  let local=null;
+  try{ local=asStore(JSON.parse(lsGet(LS_STORE)||"null")); }catch(e){}
+  if(!local){ try{ local=asStore(JSON.parse(lsGet(LS_PLAN)||"null")); }catch(e){} if(local) delete local.legacy; }
+  STORE=local||{v:2,updated:0,active:TRIP.id,trips:[defaultPlan()]};
+  activate(STORE.active); loadChat();
   setSync("local");
   if(!serverOn()) return;
   try{
-    const s=await api("/plan");
-    if(s&&s.places){ if((s.updated||0)>=(PLAN.updated||0)){ PLAN=s; if(!PLAN.start) PLAN.start=TRIP.start; lsSet(LS_PLAN,JSON.stringify(PLAN)); } else savePlan(true); }
+    const s=asStore(await api("/plan"));
+    if(s){ const was=PLAN.id; const ch=adoptServer(s); if(s.legacy||!ch) savePlan(true); else saveLocal(); if(PLAN.id!==was) loadChat(); }
     else savePlan(true);
     setSync("ok");
   }catch(e){ setSync("err",e.message); if(e.status===401){ pw=""; lsSet(LS_PW,""); } }
 }
 let saveT=null, saving=false;
 function savePlan(now){
-  PLAN.updated=Date.now(); lsSet(LS_PLAN,JSON.stringify(PLAN));
+  PLAN.updated=STORE.updated=Date.now(); saveLocal();
   if(!serverOn()){ setSync("local"); return; }
   clearTimeout(saveT); saving=true;
-  saveT=setTimeout(async()=>{ try{ await api("/plan",{method:"PUT",body:JSON.stringify(PLAN)}); setSync("ok"); }catch(e){ setSync("err",e.message); } saving=false; },now?0:1200);
+  saveT=setTimeout(async()=>{ try{ const out={...STORE}; delete out.legacy; await api("/plan",{method:"PUT",body:JSON.stringify(out)}); setSync("ok"); }catch(e){ setSync("err",e.message); } saving=false; },now?0:1200);
 }
 async function pullPlan(){
   if(!serverOn()||saving) return;
-  try{ const s=await api("/plan"); if(s&&s.places&&(s.updated||0)>(PLAN.updated||0)){ PLAN=s; lsSet(LS_PLAN,JSON.stringify(PLAN)); redraw(); toast("Plan vom anderen Gerät übernommen"); } }catch(e){}
+  try{ const s=asStore(await api("/plan")); if(s&&!s.legacy){ const was=PLAN.id; if(adoptServer(s)){ saveLocal(); resetMapState(); if(PLAN.id!==was) loadChat(); redraw(); toast("Plan vom anderen Gerät übernommen"); } } }catch(e){}
+}
+// Karte leeren, wenn eine andere Reise geöffnet wird
+function resetMapState(){
+  for(const id in markers){ markers[id].marker.map=null; delete markers[id]; }
+  Object.keys(lines).forEach(n=>clearLine(n));
+  for(const n in routeInfo) delete routeInfo[n];
+  for(const n in pendingKey) delete pendingKey[n];
+  for(const n in dayWarn) delete dayWarn[n];
+  suggMarkers.forEach(m=>m.map=null); suggMarkers=[]; suggestions=[]; selId=null;
+}
+function switchTrip(id){
+  if(PLAN&&PLAN.id===id) return;
+  resetMapState(); activate(id); saveLocal(); loadChat();
+  syncMarkers(); showSuggMarkers(); syncRoutes();
+}
+function newTrip(){
+  let t=STORE.trips.find(x=>!x.days.length&&!lsGet(LS_CHAT+":"+x.id));
+  if(!t){ t={id:"r"+Date.now().toString(36),title:"Neue Reise",sub:"",start:null,tempo:null,info:"",tags:[],places:[],days:[],updated:0}; STORE.trips.push(t); }
+  switchTrip(t.id); savePlan(); go("chat");
+}
+function deleteTrip(id){
+  if(STORE.trips.length<2) return toast("Die letzte Reise kann nicht gelöscht werden");
+  const t=STORE.trips.find(x=>x.id===id); STORE.trips=STORE.trips.filter(x=>x.id!==id);
+  lsSet(chatKeyOf(id),"");
+  if(PLAN.id===id){ resetMapState(); activate(STORE.trips[0].id); loadChat(); syncMarkers(); syncRoutes(); }
+  savePlan(true); toast(`„${t?t.title:"Reise"}“ gelöscht`); go("reisen");
 }
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") pullPlan(); });
 
@@ -372,7 +430,7 @@ async function findPlace(query,lat,lng){
    5) HILFEN: DATUM, DAUER, TEXT
    ===================================================================== */
 const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
-function dayDate(n){ const d=new Date((PLAN.start||TRIP.start)+"T12:00:00"); d.setDate(d.getDate()+n-1); return d; }
+function dayDate(n){ const d=new Date((PLAN.start||new Date().toISOString().slice(0,10))+"T12:00:00"); d.setDate(d.getDate()+n-1); return d; }
 const fmtD=d=>`${WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.`;
 function isPast(n){ const d=dayDate(n); const t=new Date(); t.setHours(0,0,0,0); return d<t; }
 function isToday(n){ const d=dayDate(n), t=new Date(); return d.toDateString()===t.toDateString(); }
@@ -559,13 +617,13 @@ function parseRoute(){
   const h=(location.hash||"").replace(/^#\/?/,"").split("/");
   if(h[0]==="tag"&&dayOf(+h[1])) return {name:"tag",n:+h[1]};
   if(h[0]==="ort"&&h[1]&&PLAN&&byId(h[1])) return {name:"ort",id:h[1]};
-  if(["reisen","chat","profil"].includes(h[0])) return {name:h[0]};
-  return {name:"reise"};
+  if(["reise","chat","profil"].includes(h[0])) return {name:h[0]};
+  return {name:"reisen"};
 }
 function go(path){ location.hash="#/"+path; }
-const navStack=[location.hash||"#/reise"];
+const navStack=[location.hash||"#/reisen"];
 window.addEventListener("hashchange",()=>{
-  const h=location.hash||"#/reise";
+  const h=location.hash||"#/reisen";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
   route=parseRoute(); render(); if(route.name!=="chat") $("view").scrollTop=0;
 });
@@ -595,27 +653,41 @@ function render(keepScroll){
   route=parseRoute();
   const r=route; let h="", hd="", fit=null;
   if(r.name==="reisen"){
-    hd=header("reise");
-    const until=daysUntil();
-    const status=until>0?`geplant · in ${until} Tagen`:until>-PLAN.days.length?"läuft gerade":"vergangen";
+    hd=header("");
+    const trips=[...STORE.trips].sort((x,y)=>(x.start||"9999")<(y.start||"9999")?-1:1);
+    const card=t=>{
+      const st=t.start?new Date(t.start+"T12:00:00"):null, n=t.days.length;
+      const until=st?Math.round((st-new Date().setHours(12,0,0,0))/864e5):null;
+      const status=!n?"in Planung":until>0?`geplant · in ${until} Tagen`:until>-n?"läuft gerade":"vorbei";
+      return `<a class="tk trip" href="#/reise" data-trip="${esc(t.id)}"><div class="l">${st?`<div class="big">${st.getDate()}.${String(st.getMonth()+1).padStart(2,"0")}.</div><div class="sm">${st.getFullYear()}</div>`:`<div class="big">neu</div>`}</div>
+        <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(t.title)}</div><div class="n">${esc(t.sub||(n?n+" Tage":"Lotse plant sie gerade mit dir"))}</div><div class="tags"><span class="tag cheap">${status}</span>${TEMPO[t.tempo]?`<span class="tag">Tempo ${TEMPO[t.tempo].name.toLowerCase()}</span>`:""}</div></div></a>`;
+    };
     h=`<div class="titlebox"><h1>Meine Reisen</h1></div>
+      <button class="btn pri" id="newtrip" style="width:100%;height:54px;font-size:17px;margin-top:4px">+ Neue Reise planen</button>
       <div class="label">GEPLANT</div>
-      <a class="tk trip" href="#/reise"><div class="l"><div class="big">${dayDate(1).getDate()}.${String(dayDate(1).getMonth()+1).padStart(2,"0")}.</div><div class="sm">${dayDate(1).getFullYear()}</div></div>
-        <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(TRIP.title)}</div><div class="n">${esc(TRIP.sub)}</div><div class="tags"><span class="tag cheap">${status}</span></div></div></a>
+      ${trips.map(card).join("")}
       <div class="label">VERGANGEN · IM REISEPROFIL AUSGEWERTET</div>
       ${PROFILE.trips.map(t=>`<a class="tk trip" href="#/profil"><div class="l"><div class="big">${t.d}</div><div class="sm">${t.y}</div></div><div class="r"><div class="t">${esc(t.name)}</div><div class="n">${esc(t.note)}</div><div class="tags"><span class="tag">vergangen</span>${t.tempo?`<span class="tag">Tempo ${t.tempo}</span>`:""}</div></div></a>`).join("")}
       <div class="label">MEHR</div>
       <a class="card" href="#/profil" style="display:flex;align-items:center;text-decoration:none"><div style="flex:1"><div style="font-size:17px;font-weight:700">Mein Reiseprofil</div><div class="n" style="font-size:14px;color:var(--muted)">Was Lotse über dich gelernt hat</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>
-      <div class="foot">Weitere Reisen anlegen kommt in der nächsten Ausbaustufe.</div>`;
+      `;
     setBar("Frag Lotse …");
+  }
+  else if(r.name==="reise"&&!PLAN.days.length){
+    hd=header("reisen");
+    h=`<div class="titlebox"><div class="over">IN PLANUNG</div><h1>${esc(PLAN.title)}</h1></div>
+      <div class="card" style="background:var(--sea)"><b style="font-size:17px">Diese Reise ist noch leer.</b><div style="font-size:15px;margin-top:4px;line-height:1.45">Erzähl Lotse, wohin du willst, wann, wie du unterwegs bist und wie viel du pro Tag sehen willst. Er schlägt eine Route vor und legt den Plan an.</div>
+        <button class="btn pri" data-go="chat" style="margin-top:10px;height:44px;font-size:16px">Mit Lotse planen</button></div>
+      <div class="foot">${PLAN.id!==TRIP.id?`<button class="btn" id="deltrip" style="height:40px;font-size:15px">Diese Reise löschen</button>`:""}</div>`;
+    setBar("Wohin soll es gehen?");
   }
   else if(r.name==="reise"){
     hd=header("reisen",`<button class="back" data-go="reisen" aria-label="Meine Reisen" style="margin:0">${I.menu}</button>`);
     const drive=Object.entries(routeInfo).filter(([n])=>(dayOf(+n)||{}).mode==="DRIVE");
     const s=drive.reduce((a,[,x])=>a+x.s,0), m=drive.reduce((a,[,x])=>a+x.m,0);
     const d1=dayDate(1), dn=dayDate(PLAN.days.length);
-    h=`<div class="titlebox"><div class="over">${d1.getDate()}.–${dn.getDate()}. ${dn.toLocaleDateString("de-AT",{month:"long",year:"numeric"}).toUpperCase()}</div><h1>${esc(TRIP.title)}</h1>
-        <div class="stats"><span class="tag">${PLAN.days.length} Tage</span>${drive.length?`<span class="tag info">Fahrzeit ${fmtDur(s)} · ${fmtKm(m)}</span>`:""}<span class="tag">3 Länder</span><span class="tag warn">Portugal: Uhr −1 h</span></div></div>
+    h=`<div class="titlebox"><div class="over">${d1.getDate()}.–${dn.getDate()}. ${dn.toLocaleDateString("de-AT",{month:"long",year:"numeric"}).toUpperCase()}</div><h1>${esc(PLAN.title)}</h1>
+        <div class="stats"><span class="tag">${PLAN.days.length} Tage</span>${drive.length?`<span class="tag info">Fahrzeit ${fmtDur(s)} · ${fmtKm(m)}</span>`:""}${(PLAN.tags||[]).map(([t,c])=>`<span class="tag ${c||""}">${esc(t)}</span>`).join("")}</div></div>
       <div class="tempo"><div class="over" style="font-size:11px">TEMPO · WIE VIEL PRO TAG?</div><div class="seg">${Object.entries(TEMPO).map(([k,t])=>`<button data-tempo="${k}" class="${tempoKey()===k?"on":""}"><b>${t.name}</b><span>ca. ${t.pts.replace(" am Tag","")}</span></button>`).join("")}</div><div class="tsub">Lotse plant ca. ${tempo().pts} und sagt dir, wenn ein Tag zu voll wird.</div></div>
       ${strip("all")}
       <div class="mapslot sticky" style="height:230px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
@@ -626,7 +698,7 @@ function render(keepScroll){
         return `<a class="tk${isPast(d.n)?" past":""}${isToday(d.n)?" next":""}" data-day="${d.n}" href="#/tag/${d.n}"><div class="l"><div class="big">Tag ${d.n}</div><div class="sm">${fmtD(dayDate(d.n))}</div></div>
           <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(d.title)}</div><div class="n">${drv}${n} Orte</div>${night||dayTooFull(d)?`<div class="tags">${dayTooFull(d)?`<span class="tag warn">zu voll für „${tempo().name}“</span>`:""}${night?`<span class="tag">Nacht: ${esc(shortName(night))}</span>`:""}</div>`:""}</div></a>`;
       }).join("")}
-      <div class="foot"><span id="syncline">${syncLabel()}</span><br>Prototyp · Parkangaben vor der Reise prüfen.</div>`;
+      <div class="foot"><span id="syncline">${syncLabel()}</span><br>Prototyp · Parkangaben vor der Reise prüfen.${PLAN.id!==TRIP.id?`<br><button class="btn" id="deltrip" style="height:40px;font-size:15px;margin-top:10px">Diese Reise löschen</button>`:""}</div>`;
     fit=allPts();
     setBar("z. B. „Tausch Tag 4 und 5“");
   }
@@ -695,7 +767,7 @@ function render(keepScroll){
   }
   else if(r.name==="chat"){
     hd=header("reise");
-    h=`<div class="titlebox"><h1>Mit Lotse reden</h1></div>
+    h=`<div class="titlebox">${PLAN.days.length?`<div class="over">${esc(PLAN.title.toUpperCase())}</div><h1>Mit Lotse reden</h1>`:`<div class="over">NEUE REISE</div><h1>Wohin soll es gehen?</h1>`}</div>
       <div id="pwbox" style="display:none"><b>Lotse verbinden</b><br>Gib das Passwort ein, das du im Vermittler festgelegt hast. Es bleibt auf diesem Gerät.
         <input id="pwin" type="password" placeholder="Lotse-Passwort" autocomplete="current-password"><button class="btn pri" id="pwok" style="height:42px">Verbinden</button></div>
       <div id="chatlog"></div><div id="quick"></div>`;
@@ -728,6 +800,9 @@ function bindView(){
   document.querySelectorAll("#view [data-sacc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.sacc));
   document.querySelectorAll("#view [data-sno]").forEach(b=>b.onclick=()=>{ dismissSuggestion(b.dataset.sno); render(true); });
   document.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>{ go("chat"); setTimeout(()=>{ $("cin").value=b.dataset.say; autoSize(); $("cin").focus(); },50); });
+  document.querySelectorAll("[data-trip]").forEach(a=>a.onclick=e=>{ e.preventDefault(); switchTrip(a.dataset.trip); go(STORE.trips.find(t=>t.id===a.dataset.trip).days.length?"reise":"chat"); });
+  const nt=$("newtrip"); if(nt) nt.onclick=newTrip;
+  const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; return; } deleteTrip(PLAN.id); };
   document.querySelectorAll("[data-tempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.tempo,true));
   const tog=$("sugtog"); if(tog) tog.onclick=()=>{ sugOpen=!sugOpen; render(true); };
   const wc=$("warnchat"), wo=$("warnok");
@@ -850,25 +925,42 @@ async function loadOrtInfo(p){
 /* =====================================================================
    8) GESPRÄCH MIT LOTSE
    ===================================================================== */
-let convo=[], chatLog=[], pendingNotes=[], busy=false, preview=null, previewFitted=null;
-try{ const c=JSON.parse(lsGet(LS_CHAT)||"null"); if(c){ convo=c.convo||[]; chatLog=c.log||[]; } }catch(e){}
-function saveChat(){ if(chatLog.length>80) chatLog=chatLog.slice(-80); lsSet(LS_CHAT,JSON.stringify({convo,log:chatLog})); }
+
+const chatKeyOf=id=>id===TRIP.id?LS_CHAT:LS_CHAT+":"+id;
+function loadChat(){ convo=[]; chatLog=[]; pendingNotes=[]; preview=null; try{ const c=JSON.parse(lsGet(chatKeyOf(PLAN.id))||"null"); if(c){ convo=c.convo||[]; chatLog=c.log||[]; } }catch(e){} }
+function saveChat(){ if(chatLog.length>80) chatLog=chatLog.slice(-80); lsSet(chatKeyOf(PLAN.id),JSON.stringify({convo,log:chatLog})); }
 
 const TOOLS=[
   {name:"add_place",description:"Trägt einen Ort in den Reiseplan ein. NUR verwenden, wenn die Person ausdrücklich darum bittet, einen bestimmten Ort einzutragen.",
-   input_schema:{type:"object",properties:{name:{type:"string",description:"Kurzer Anzeigename, z. B. 'Plaza de España'"},query:{type:"string",description:"Präziser Suchbegriff mit Stadt, z. B. 'Plaza de España Sevilla'"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1,maximum:7},note:{type:"string"},lat:{type:"number"},lng:{type:"number"},after_id:{type:"string",description:"Optional: id des Orts, nach dem dieser in der Tagesroute kommt"}},required:["name","query","category","day","lat","lng"]}},
+   input_schema:{type:"object",properties:{name:{type:"string",description:"Kurzer Anzeigename, z. B. 'Plaza de España'"},query:{type:"string",description:"Präziser Suchbegriff mit Stadt, z. B. 'Plaza de España Sevilla'"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1},note:{type:"string"},lat:{type:"number"},lng:{type:"number"},after_id:{type:"string",description:"Optional: id des Orts, nach dem dieser in der Tagesroute kommt"}},required:["name","query","category","day","lat","lng"]}},
   {name:"suggest_places",description:"Zeigt der Person 1–3 eigene Vorschläge als Karten mit Knopf 'Übernehmen'. Für alle Ideen, die nicht ausdrücklich bestellt wurden. Die Person entscheidet selbst.",
-   input_schema:{type:"object",properties:{places:{type:"array",maxItems:3,items:{type:"object",properties:{name:{type:"string"},query:{type:"string"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1,maximum:7},reason:{type:"string",description:"Ein Satz, warum das passt"},lat:{type:"number"},lng:{type:"number"},rating:{type:"number",description:"Google-Bewertung, falls aus search_places bekannt"},reviews:{type:"integer",description:"Zahl der Bewertungen, falls bekannt"},price:{type:"string",description:"Preisstufe €, €€, €€€, falls bekannt"}},required:["name","query","category","day","reason","lat","lng"]}}},required:["places"]}},
+   input_schema:{type:"object",properties:{places:{type:"array",maxItems:3,items:{type:"object",properties:{name:{type:"string"},query:{type:"string"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1},reason:{type:"string",description:"Ein Satz, warum das passt"},lat:{type:"number"},lng:{type:"number"},rating:{type:"number",description:"Google-Bewertung, falls aus search_places bekannt"},reviews:{type:"integer",description:"Zahl der Bewertungen, falls bekannt"},price:{type:"string",description:"Preisstufe €, €€, €€€, falls bekannt"}},required:["name","query","category","day","reason","lat","lng"]}}},required:["places"]}},
   {name:"search_places",description:"Sucht echte Orte über die Google-Ortssuche, mit Bewertung, Zahl der Bewertungen, Preisstufe und ob gerade geöffnet. IMMER verwenden, bevor du ein Lokal, Café, Geschäft oder einen Parkplatz vorschlägst. Lokale unter der Mindestbewertung filtert das Werkzeug selbst heraus.",
    input_schema:{type:"object",properties:{query:{type:"string",description:"Suchbegriff mit Ort, z. B. 'Fish and Chips Main Street Gibraltar'"},lat:{type:"number"},lng:{type:"number"},radius_m:{type:"integer",description:"Suchradius in Metern, Standard 3000"},min_rating:{type:"number",description:"Standard 4.2"},min_reviews:{type:"integer",description:"Standard 100"}},required:["query"]}},
   {name:"set_route_options",description:"Ändert, WIE an einem Tag gefahren wird, ohne Stopps zu ändern: Autobahnen meiden und/oder Wegpunkte (nur Durchfahrt, kein Halt), um eine Route z. B. entlang der Küste oder um eine Stadt herum zu lenken. Gibt neue Fahrzeit und Unterschied zurück. Nur auf Wunsch der Person.",
-   input_schema:{type:"object",properties:{day:{type:"integer",minimum:1,maximum:7},avoid_highways:{type:"boolean"},via:{type:"array",maxItems:4,items:{type:"object",properties:{name:{type:"string"},lat:{type:"number"},lng:{type:"number"}},required:["name","lat","lng"]},description:"Durchfahrtspunkte. Leere Liste entfernt alle."}},required:["day"]}},
+   input_schema:{type:"object",properties:{day:{type:"integer",minimum:1},avoid_highways:{type:"boolean"},via:{type:"array",maxItems:4,items:{type:"object",properties:{name:{type:"string"},lat:{type:"number"},lng:{type:"number"}},required:["name","lat","lng"]},description:"Durchfahrtspunkte. Leere Liste entfernt alle."}},required:["day"]}},
+  {name:"set_trip",description:"Legt die Reise komplett an (oder ersetzt sie ganz): Titel, Start, Tempo, alle Tage mit Übernachtung und Stopps. Die App sucht die Orte selbst auf Google. Nur bei einer leeren Reise oder wenn die Person ausdrücklich alles neu planen will.",
+   input_schema:{type:"object",properties:{
+     title:{type:"string",description:"Kurzer Titel, z. B. 'Triest' oder 'Kreta: Chania & Süden'"},
+     sub:{type:"string",description:"Eine Zeile, z. B. '3 Tage · mit dem Zug · zu zweit'"},
+     start:{type:"string",description:"Erster Tag als JJJJ-MM-TT"},
+     tempo:{type:"string",enum:Object.keys(TEMPO)},
+     info:{type:"string",description:"Was du dir merken musst: Anreise, mit wem, Zeitzonen, Feiertage, Wünsche"},
+     tags:{type:"array",maxItems:3,items:{type:"string"},description:"Bis zu 3 kurze Schilder für die Übersicht, z. B. 'Zug', 'Uhr −1 h'"},
+     days:{type:"array",minItems:1,maxItems:21,items:{type:"object",properties:{
+       title:{type:"string",description:"z. B. 'Triest → Miramare' oder 'Altstadt Chania'"},
+       summary:{type:"string",description:"Ein Satz"},
+       travel:{type:"string",enum:["auto","zu_fuss","zug","fähre","flug","keine"]},
+       night:{type:"object",description:"Übernachtungsort am Ende des Tages; am letzten Tag weglassen",properties:{name:{type:"string"},query:{type:"string"},lat:{type:"number"},lng:{type:"number"}},required:["name","lat","lng"]},
+       stops:{type:"array",maxItems:8,items:{type:"object",properties:{name:{type:"string"},query:{type:"string",description:"Suchbegriff mit Ort"},category:{type:"string",enum:["kultur","natur","strand","essen","grenze"]},lat:{type:"number"},lng:{type:"number"},note:{type:"string"}},required:["name","category","lat","lng"]}}
+     },required:["title"]}}
+   },required:["title","days"]}},
   {name:"set_tempo",description:"Stellt das Tempo der Reise um: viel (5–6 Stopps am Tag), mittel (3–4), ruhig = gemäßigt (2–3). Nur auf Wunsch der Person. Gibt zurück, welche Tage danach zu voll sind.",
    input_schema:{type:"object",properties:{tempo:{type:"string",enum:Object.keys(TEMPO)}},required:["tempo"]}},
   {name:"remove_place",description:"Entfernt einen Ort aus dem Plan. Nur auf ausdrücklichen Wunsch.",input_schema:{type:"object",properties:{id:{type:"string"}},required:["id"]}},
-  {name:"move_place",description:"Verschiebt einen Ort auf einen anderen Tag oder an eine andere Stelle der Tagesroute.",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:1,maximum:7},after_id:{type:"string"}},required:["id","day"]}},
+  {name:"move_place",description:"Verschiebt einen Ort auf einen anderen Tag oder an eine andere Stelle der Tagesroute.",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:1},after_id:{type:"string"}},required:["id","day"]}},
   {name:"update_place",description:"Ändert Name, Notiz oder Kategorie eines Orts.",input_schema:{type:"object",properties:{id:{type:"string"},name:{type:"string"},note:{type:"string"},category:{type:"string",enum:Object.keys(CAT)}},required:["id"]}},
-  {name:"show_on_map",description:"Öffnet in der App einen Ort (id) oder einen Tag (day). day 0 = Übersicht der ganzen Reise.",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:0,maximum:7}}}}
+  {name:"show_on_map",description:"Öffnet in der App einen Ort (id) oder einen Tag (day). day 0 = Übersicht der ganzen Reise.",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:0}}}}
 ];
 
 function buildSystem(){
@@ -899,9 +991,10 @@ So arbeitest du:
 
 ${PROFILE_PROMPT}
 
-Tempo dieser Reise: „${tempo().name}“ (${tempo().pts}). Plane und schlag nur so viel vor, wie zu diesem Tempo passt; Highlights zählen trotzdem mit echter Zeit. Bei einer neuen Reise fragst du zuerst nach dem Tempo: viel (5–6 Stopps am Tag), mittel (3–4) oder gemäßigt (2–3). Wenn es hilft, darfst du die eigenen Reisen der Person als Beispiel nennen (viel wie allein in Galicien, mittel wie auf Sizilien, gemäßigt wie auf Ibiza). Will die Person es ändern, nutze set_tempo.
+Tempo dieser Reise: ${PLAN.tempo?`„${tempo().name}“ (${tempo().pts})`:"noch nicht gewählt"}. Plane und schlag nur so viel vor, wie zu diesem Tempo passt; Highlights zählen trotzdem mit echter Zeit. Bei einer neuen Reise fragst du zuerst nach dem Tempo: viel (5–6 Stopps am Tag), mittel (3–4) oder gemäßigt (2–3). Wenn es hilft, darfst du die eigenen Reisen der Person als Beispiel nennen (viel wie allein in Galicien, mittel wie auf Sizilien, gemäßigt wie auf Ibiza). Will die Person es ändern, nutze set_tempo.
 
-Die Reise: ${TRIP.title}, ${fmtD(dayDate(1))} bis ${fmtD(dayDate(PLAN.days.length))} ${dayDate(1).getFullYear()}, ${PLAN.days.length} Tage, Mietauto ab Sevilla. Die Person reist allein, Tempo „Viel“ passt dazu. Portugal liegt eine Stunde hinter Spanien. Gibraltar (UK) zahlt in Pfund.
+${PLAN.days.length?`Die Reise: ${PLAN.title}, ${fmtD(dayDate(1))} bis ${fmtD(dayDate(PLAN.days.length))} ${dayDate(1).getFullYear()}, ${PLAN.days.length} Tage. ${PLAN.info||""}
+Eine Reise komplett neu anlegen (set_trip) nur, wenn die Person ausdrücklich alles neu planen will.`:NEW_TRIP_PROMPT()}
 Kategorien: kultur, natur, strand, essen, bett (Übernachtung), park (Parken), grenze.
 Herkunft der Orte: „von dir“ = von der Person gewünscht, „Vorschlag von Lotse“ = übernommener Vorschlag, „Testdaten“ = Startdaten.
 
@@ -911,8 +1004,48 @@ ${days}
 Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}. Die Person sieht gerade: ${ctxLabel()}.`;
 }
 let lastCtx="Übersicht der Reise";
+function NEW_TRIP_PROMPT(){ return `NEUE REISE: Diese Reise ist noch leer. So gehst du vor:
+1. Frag in EINER kurzen Nachricht nach dem, was noch fehlt: wohin (Region oder Route), wann und wie lange, wie die Person anreist und unterwegs ist (Auto, Zug, zu Fuß), mit wem, und das Tempo. Was sie schon gesagt hat, fragst du nicht nochmal. Fehlt nur Kleines, triff eine vernünftige Annahme und sag sie dazu.
+2. Dann schlägst du in 2–4 Sätzen die Route vor: Übernachtungsorte und Idee je Tag. Frag: „Soll ich das so anlegen?“ Hier darfst du ausnahmsweise etwas länger antworten, aber ohne Liste.
+3. Sagt die Person ja (oder bittet sie ausdrücklich, gleich anzulegen), rufst du set_trip auf: Titel, Startdatum, Tempo, kurze Infos (Anreise, mit wem, Besonderheiten wie Zeitzonen oder Feiertage) und alle Tage mit Titel, Kurzbeschreibung, Fortbewegung, Übernachtung und den Stopps je Tag. Stopps passend zum Tempo und zum Reiseprofil, Highlights mit genug Zeit; keine Lokale und Parkplätze (die sucht ihr später mit search_places). Notizen je Stopp höchstens 8 Wörter.
+4. Danach sagst du in 1–2 Sätzen, was du angelegt hast, und dass die Person im Plan alles ändern oder dich fragen kann. Ruf show_on_map mit day 0 auf.
+Kein Startdatum bekannt: frag danach; ist nur der Monat bekannt, nimm einen sinnvollen Tag und sag es dazu.`; }
 function ctxLabel(){ return lastCtx; }
 
+async function setTrip(a){
+  if(!Array.isArray(a.days)||!a.days.length) return {error:"days fehlt"};
+  const D=a.days.slice(0,21);
+  const nf=await Promise.all(D.map(d=>d.night&&d.night.name?findPlace(d.night.query||d.night.name,d.night.lat,d.night.lng):null));
+  const sf=await Promise.all(D.map(d=>Promise.all((d.stops||[]).slice(0,8).map(x=>findPlace(x.query||x.name,x.lat,x.lng)))));
+  const places=[], days=[], beds={}, missing=[]; let prev=null;
+  D.forEach((d,i)=>{
+    const n=i+1, mode=d.travel==="auto"?"DRIVE":d.travel==="zu_fuss"?"WALK":undefined;
+    const st=[];
+    if(prev){ st.push(prev.id); if(!prev.days.includes(n)) prev.days.push(n); }
+    (d.stops||[]).slice(0,8).forEach((x,j)=>{ const f=sf[i][j]; if(!f||!isFinite(f.lat)||!isFinite(f.lng)){ missing.push(x.name); return; }
+      const p={id:newId(),name:x.name,q:x.query,cat:CAT[x.category]?x.category:"kultur",lat:f.lat,lng:f.lng,days:[n],note:x.note||"",src:"lotse",addr:f.address,loc:f.how}; places.push(p); st.push(p.id); });
+    let night=null;
+    if(d.night&&d.night.name&&nf[i]&&isFinite(nf[i].lat)&&isFinite(nf[i].lng)){
+      const k=d.night.name.trim().toLowerCase(); night=beds[k];
+      if(!night){ night=beds[k]={id:newId(),name:d.night.name,q:d.night.query,cat:"bett",lat:nf[i].lat,lng:nf[i].lng,days:[],note:"Übernachtung",src:"lotse",addr:nf[i].address,loc:nf[i].how}; places.push(night); }
+      if(!night.days.includes(n)) night.days.push(n);
+      if(st[st.length-1]!==night.id) st.push(night.id);
+    } else if(d.night&&d.night.name) missing.push(d.night.name);
+    const uniq=new Set(st.map(id=>{ const p=places.find(x=>x.id===id); return p.lat.toFixed(4)+","+p.lng.toFixed(4); })).size;
+    days.push({n,label:"Tag "+n,title:d.title||("Tag "+n),sum:d.summary||"",mode:uniq>=2?mode:undefined,stops:st});
+    if(night) prev=night;
+  });
+  if(!places.length) return {error:"Keinen einzigen Ort gefunden. Bitte Koordinaten und Suchbegriffe mit Stadt angeben."};
+  resetMapState();
+  PLAN.title=a.title||PLAN.title; PLAN.sub=a.sub||`${days.length} Tage`;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(a.start||"")) PLAN.start=a.start; else if(!PLAN.start) PLAN.start=new Date(Date.now()+30*864e5).toISOString().slice(0,10);
+  if(TEMPO[a.tempo]) PLAN.tempo=a.tempo; else if(!PLAN.tempo) PLAN.tempo="mittel";
+  PLAN.info=a.info||PLAN.info||""; PLAN.tags=(a.tags||[]).slice(0,3).map(t=>[String(t),""]);
+  PLAN.places=places; PLAN.days=days;
+  changed(); if(route.name==="chat") render(true);
+  const full=days.filter(dayTooFull).map(d=>d.n);
+  return {ok:true,titel:PLAN.title,tage:days.length,orte:places.length,nicht_gefunden:missing,zu_voll:full,hinweis:"Der Plan ist angelegt. Fahrzeiten berechnet die App gerade."};
+}
 async function runTool(name,a){
   if(name==="add_place"){
     const d=dayOf(a.day); if(!d) return {error:`Tag ${a.day} gibt es nicht.`};
@@ -957,6 +1090,7 @@ async function runTool(name,a){
     chatLog.push({who:"link",go:"tag/"+d.n,text:`Route Tag ${d.n} ansehen`});
     return {ok:true,neu:fmtDur(ri.s)+", "+fmtKm(ri.m),vorher:before?fmtDur(before):null,unterschied_min:before?Math.round((ri.s-before)/60):null};
   }
+  if(name==="set_trip") return await setTrip(a);
   if(name==="set_tempo"){ const full=setTempo(a.tempo,false); if(full===false) return {error:"Unbekanntes Tempo"}; return {ok:true,tempo:TEMPO[a.tempo].name,zu_voll:full}; }
   if(name==="remove_place"){ const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id}; removePlace(a.id); return {ok:true,entfernt:p.name}; }
   if(name==="move_place"){ const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id}; if(!dayOf(a.day)) return {error:`Tag ${a.day} gibt es nicht.`}; movePlace(a.id,a.day,a.after_id); return {ok:true,ort:p.name,tag:a.day}; }
@@ -1025,7 +1159,7 @@ async function send(text,opts={}){
   try{
     for(let round=0;round<5;round++){
       repairHistory();
-      const res=await api("/chat",{method:"POST",body:JSON.stringify({system:sys,tools:TOOLS,messages:convo})});
+      const res=await api("/chat",{method:"POST",body:JSON.stringify({system:sys,tools:TOOLS,messages:convo,max_tokens:PLAN.days.length?1500:4000})});
       convo.push({role:"assistant",content:res.content});
       const t=(res.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
       if(t){ chatLog.push({who:"lotse",text:t}); spoken+=(spoken?" ":"")+t; renderChat(); if(route.name!=="chat") $("chatb").classList.add("new"); }
@@ -1071,9 +1205,10 @@ async function checkDayFull(n,name){
 function dismissSuggestion(key){ const s=(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return; s.done=true; s.no=true; if(preview===key) preview=null; pendingNotes.push(`[Info: Den Vorschlag „${s.name}“ will ich nicht.]`); saveChat(); renderChat(); showSuggMarkers(); }
 
 function renderChat(){
-  const L=$("chatlog"); if(!L) return;
+  const L=$("chatlog"); if(!L) return; renderQuick();
   let h="";
-  if(!chatLog.length) h=`<div class="bub lotse">Hallo, ich bin Lotse. Sag mir, was du vorhast, oder frag mich nach Ideen für einen Tag. Du kannst auch aufs Mikrofon tippen und mit mir reden. Im Auto schaltest du mit dem Auto-Knopf den Gesprächsmodus ein: Dann lese ich vor und höre danach wieder zu.</div>`;
+  if(!chatLog.length&&!PLAN.days.length) h=`<div class="bub lotse">Schön, eine neue Reise! Erzähl mir einfach: Wohin soll es gehen, wann und wie lange, wie bist du unterwegs (Auto, Zug, zu Fuß), mit wem, und wie viel willst du pro Tag sehen: viel (5–6 Stopps), mittel (3–4) oder gemäßigt (2–3)? Du kannst auch aufs Mikrofon tippen und erzählen. Ich schlag dir dann eine Route vor und lege den Plan an.</div>`;
+  else if(!chatLog.length) h=`<div class="bub lotse">Hallo, ich bin Lotse. Sag mir, was du vorhast, oder frag mich nach Ideen für einen Tag. Du kannst auch aufs Mikrofon tippen und mit mir reden. Im Auto schaltest du mit dem Auto-Knopf den Gesprächsmodus ein: Dann lese ich vor und höre danach wieder zu.</div>`;
   else h=chatLog.map(m=>{
     if(m.who==="sugg"){
       const s=m.s, c=CAT[s.category]||CAT.kultur;
@@ -1122,7 +1257,8 @@ function miniMap(sg){
   return miniMaps[sg.key]={el,map:mm};
 }
 function renderQuick(){
-  const q=["Was passt an Tag 3 noch dazu?","Wo ist ein Tag zu voll?","Wie lange fahren wir an Tag 2?","Was sollte ich vorab buchen?"];
+  const q=!PLAN.days.length?(chatLog.length?["Passt so, leg es an","Lieber gemütlicher","Mehr Küste, weniger Stadt"]:["Ein Wochenende in Triest, mit dem Zug","Eine Woche Kreta mit fester Basis","Roadtrip durch Schottland, 10 Tage"])
+    :["Wo ist ein Tag zu voll?","Was passt an Tag 2 noch dazu?","Was sollte ich vorab buchen?"];
   const Q=$("quick"); if(!Q) return;
   Q.innerHTML=q.map(t=>`<button>${esc(t)}</button>`).join("");
   Q.querySelectorAll("button").forEach(b=>b.onclick=()=>send(b.textContent));
