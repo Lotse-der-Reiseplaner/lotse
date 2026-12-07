@@ -237,6 +237,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
+const VERSION = "7.12. 11:50";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -830,11 +831,11 @@ function render(keepScroll){
     setBar("z. B. „Ich mag Thermen“");
   }
   else if(r.name==="chat"){
-    hd=header("reise");
+    hd=header("reise",`<button class="pill" id="newchat" title="Lotse vergisst den bisherigen Gesprächsverlauf; der Plan bleibt">Neues Gespräch</button>`);
     h=`<div class="titlebox">${PLAN.days.length?`<div class="over">${esc(PLAN.title.toUpperCase())}</div><h1>Mit Lotse reden</h1>`:`<div class="over">NEUE REISE</div><h1>Wohin soll es gehen?</h1>`}</div>
       <div id="pwbox" style="display:none"><b>Lotse verbinden</b><br>Gib das Passwort ein, das du im Vermittler festgelegt hast. Es bleibt auf diesem Gerät.
         <input id="pwin" type="password" placeholder="Lotse-Passwort" autocomplete="current-password"><button class="btn pri" id="pwok" style="height:42px">Verbinden</button></div>
-      <div id="chatlog"></div><div id="quick"></div>`;
+      <div id="chatlog"></div><div id="quick"></div><div class="foot" style="margin-top:14px">Lotse-Version ${VERSION}</div>`;
     setBar("Frag Lotse …",true);
   }
   parkMap();
@@ -1191,6 +1192,7 @@ function bindView(){
   const alt=$("altb"), del=$("delb");
   if(alt){ const p=byId(route.id); alt.onclick=()=>{ const cat=CAT[p.cat]||CAT.kultur; go("chat"); setTimeout(()=>send(`Schlag mir 2–3 Alternativen zu „${p.name}“ (Tag ${p.days[0]}) vor, in derselben Kategorie (${cat.name}), in der Nähe und zeitlich passend.`),60); }; }
   if(del){ const p=byId(route.id); del.onclick=()=>{ if(!del.classList.contains("armed")){ del.classList.add("armed"); del.textContent="Wirklich entfernen?"; return; } const n=p.days[0]; removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst aus dem Plan entfernt.]`); toast(`„${p.name}“ entfernt`); go("tag/"+n); }; }
+  const nc=$("newchat"); if(nc) nc.onclick=()=>{ if(!nc.classList.contains("armed")){ nc.classList.add("armed"); nc.textContent="Wirklich? Tippen"; return; } convo=[]; pendingNotes=[]; chatLog.push({who:"note",text:"— Neues Gespräch. Lotse kennt den Plan, aber nicht mehr das bisherige Gespräch. —"}); saveChat(); render(true); };
   const ok=$("pwok"); if(ok) ok.onclick=async()=>{ const v=$("pwin").value.trim(); if(!v) return; pw=v; lsSet(LS_PW,pw); showPw(false); await loadPlan(); redraw(); toast("Lotse ist verbunden"); };
 }
 
@@ -1382,7 +1384,9 @@ ${days}
 
 Von der App geprüft (verlässlich, nimm das statt eigener Vermutungen): ${(()=>{ const gs=planDuplicates(); return gs.length?"Doppelt im Plan: "+gs.map(g=>dupText(g)+" – ids "+[g.keep,...g.dup].map(p=>p.id).join(", ")).join("; ")+". Zum Entfernen remove_place mit der id des späteren Eintrags; steht ein Eintrag an mehreren Tagen, mit move_place auf einen Tag setzen.":"Keine doppelten Orte im Plan."; })()} Stopps je Tag: ${PLAN.days.map(d=>`Tag ${d.n}: ${dayCount(d)}`).join(", ")}.
 
-Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}. Die Person sieht gerade: ${ctxLabel()}.`;
+Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}. Die Person sieht gerade: ${ctxLabel()}.
+
+WICHTIG: Der Plan oben und die Prüfung der App sind der aktuelle, vollständige Stand. Du kannst den Plan immer vollständig lesen. Fragt die Person, ob etwas doppelt ist, antworte klar mit dem Ergebnis der App-Prüfung (${planDuplicates().length?"es gibt Doppelte, siehe oben":"es ist nichts doppelt"}), ohne Vorbehalt. Hast du dich früher im Gespräch anders geäußert, gilt jetzt dieser Stand; sag das kurz.`;
 }
 let lastCtx="Übersicht der Reise";
 function NEW_TRIP_PROMPT(){ return `NEUE REISE: Diese Reise ist noch leer. So gehst du vor:
