@@ -1354,6 +1354,7 @@ Deine Antworten werden oft im Auto vorgelesen. Darum: höchstens 2–4 kurze Sä
 So arbeitest du:
 - Der Plan gehört der Person. Trag einen Ort mit add_place nur ein, wenn sie es ausdrücklich will („setz …“, „trag … ein“, „nimm … dazu“, „ich will zu …“).
 - Eigene Ideen zeigst du IMMER mit dem Werkzeug suggest_places (höchstens 3), nie nur im Text. Sobald du einen konkreten Ort empfiehlst, rufst du suggest_places auf, damit die Person ihn per Knopf übernehmen kann. Im Text sagst du dazu nur einen kurzen Satz.
+- Schlag nichts vor und trag nichts ein, was schon im Plan steht (auch nicht an einem anderen Tag); die App weist Doppeltes zurück.
 - Löschen und Verschieben nur auf ausdrücklichen Wunsch. Nach jeder Änderung kurz bestätigen, was du gemacht hast.
 - Ist unklar, welcher Tag oder welcher Ort gemeint ist, frag kurz nach.
 - Liefere bei add_place und suggest_places einen präzisen Suchbegriff mit Stadt und möglichst genaue Koordinaten.
@@ -1388,17 +1389,24 @@ Kommt ein Reise-Steckbrief mit der Bitte, die Route vorzuschlagen, rufst du SOFO
 Kein Startdatum bekannt: frag danach; ist nur der Monat bekannt, nimm einen sinnvollen Tag und sag es dazu.`; }
 function ctxLabel(){ return lastCtx; }
 
+// Doppelte Orte erkennen: gleicher Name oder (außer Übernachtung/Parken) näher als ca. 40 m
+const normName=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+function findDup(name,lat,lng,cat,list){
+  const n=normName(name);
+  return (list||PLAN.places).find(p=>p.cat!=="park"&&(cat!=="bett"||p.cat==="bett")&&cat!=="park"&&((n&&normName(p.name)===n)||(p.cat!=="bett"&&cat!=="bett"&&isFinite(lat)&&isFinite(lng)&&kmBetween(p,{lat,lng})<0.04)));
+}
 async function setTrip(a){
   if(!Array.isArray(a.days)||!a.days.length) return {error:"days fehlt"};
   const D=a.days.slice(0,21);
   const nf=await Promise.all(D.map(d=>d.night&&d.night.name?findPlace(d.night.query||d.night.name,d.night.lat,d.night.lng):null));
   const sf=await Promise.all(D.map(d=>Promise.all((d.stops||[]).slice(0,8).map(x=>findPlace(x.query||x.name,x.lat,x.lng)))));
-  const places=[], days=[], beds={}, missing=[]; let prev=null;
+  const places=[], days=[], beds={}, missing=[], dups=[]; let prev=null;
   D.forEach((d,i)=>{
     const n=i+1, mode=d.travel==="auto"?"DRIVE":d.travel==="zu_fuss"?"WALK":undefined;
     const st=[];
     if(prev){ st.push(prev.id); if(!prev.days.includes(n)) prev.days.push(n); }
     (d.stops||[]).slice(0,8).forEach((x,j)=>{ const f=sf[i][j]; if(!f||!isFinite(f.lat)||!isFinite(f.lng)){ missing.push(x.name); return; }
+      const du=findDup(x.name,f.lat,f.lng,x.category,places); if(du){ dups.push(`${x.name} (schon an Tag ${du.days[0]})`); return; }
       const p={id:newId(),name:x.name,q:x.query,cat:CAT[x.category]?x.category:"kultur",lat:f.lat,lng:f.lng,days:[n],note:x.note||"",src:"lotse",addr:f.address,loc:f.how}; places.push(p); st.push(p.id); });
     let night=null;
     if(d.night&&d.night.name&&nf[i]&&isFinite(nf[i].lat)&&isFinite(nf[i].lng)){
@@ -1420,19 +1428,21 @@ async function setTrip(a){
   PLAN.places=places; PLAN.days=days;
   changed(); if(route.name==="chat") render(true);
   const full=days.filter(dayTooFull).map(d=>d.n);
-  return {ok:true,titel:PLAN.title,tage:days.length,orte:places.length,nicht_gefunden:missing,zu_voll:full,hinweis:"Der Plan ist angelegt. Fahrzeiten berechnet die App gerade."};
+  return {ok:true,titel:PLAN.title,tage:days.length,orte:places.length,nicht_gefunden:missing,doppelt_weggelassen:dups,zu_voll:full,hinweis:"Der Plan ist angelegt. Fahrzeiten berechnet die App gerade."};
 }
 async function runTool(name,a){
   if(name==="add_place"){
     const d=dayOf(a.day); if(!d) return {error:`Tag ${a.day} gibt es nicht.`};
     const f=await findPlace(a.query||a.name,a.lat,a.lng);
     if(!isFinite(f.lat)||!isFinite(f.lng)) return {error:"Ort nicht gefunden. Bitte genaueren Suchbegriff oder Koordinaten angeben."};
+    const du=findDup(a.name,f.lat,f.lng,a.category); if(du) return {error:`„${du.name}“ steht schon im Plan (Tag ${du.days.join(", ")}, id ${du.id}). Nicht doppelt eintragen; zum Verschieben move_place nutzen.`};
     const p={id:newId(),name:a.name,q:a.query,cat:CAT[a.category]?a.category:"kultur",lat:f.lat,lng:f.lng,days:[a.day],note:a.note||"",src:"ich",addr:f.address,loc:f.how};
     addPlace(p,a.after_id);
     return {ok:true,id:p.id,lage:f.how==="google"?"von Google gefunden: "+f.address:"nur ungefähre Lage"};
   }
   if(name==="suggest_places"){
-    const list=(a.places||[]).slice(0,3).map(s=>({...s,key:newId(),done:false}));
+    const dupl=[]; const list=(a.places||[]).filter(x=>{ const du=findDup(x.name,x.lat,x.lng,x.category); if(du) dupl.push(`${x.name} (schon an Tag ${du.days[0]})`); return !du; }).slice(0,3).map(s=>({...s,key:newId(),done:false}));
+    if(!list.length) return {error:"Alle Vorschläge stehen schon im Plan: "+dupl.join(", ")+". Schlag etwas anderes vor."};
     suggestions=suggestions.filter(s=>!s.done).concat(list).slice(-6);
     list.forEach(s=>chatLog.push({who:"sugg",s}));
     if(list[0]) preview=list[0].key;
@@ -1558,6 +1568,7 @@ function acceptSuggestion(key,dayOverride){
   const s=suggestions.find(x=>x.key===key)||(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return;
   s.done=true; if(preview===s.key) preview=null; const day=dayOverride||s.day;
   findPlace(s.query||s.name,s.lat,s.lng).then(f=>{
+    const du=findDup(s.name,f.lat,f.lng,s.category); if(du){ chatLog.push({who:"note",text:`„${s.name}“ steht schon im Plan (Tag ${du.days[0]}), nicht doppelt eingetragen.`}); saveChat(); renderChat(); return; }
     const p={id:newId(),name:s.name,q:s.query,cat:CAT[s.category]?s.category:"kultur",lat:f.lat,lng:f.lng,days:[day],note:s.reason||"",src:"lotse",addr:f.address,loc:f.how};
     addPlace(p);
     pendingNotes.push(`[Info: Ich habe deinen Vorschlag „${s.name}“ auf Tag ${day} übernommen (id ${p.id}).]`);
