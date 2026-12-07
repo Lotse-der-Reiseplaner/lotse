@@ -270,7 +270,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 19:10";
+const VERSION = "7.12. 19:20";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -2189,12 +2189,17 @@ function movedCardHtml(){
   const t=L.to!==L.from?`„${esc(L.name)}“ ist jetzt an Tag ${L.to}.`:`„${esc(L.name)}“ verschoben. Zeiten sind neu gerechnet.`;
   return `<div class="card" id="movedcard" style="display:flex;align-items:center;gap:8px;padding:10px 12px;margin-top:8px;background:#EEF5EF"><div style="flex:1;font-size:14px;line-height:1.35">${t}</div>${L.to!==L.from?`<a class="btn" href="#/tag/${L.to}" id="mvgo" style="height:36px;font-size:13px;padding:0 10px">Tag ${L.to} ›</a>`:""}<button class="btn" id="mvundo" style="height:36px;font-size:13px;padding:0 10px">Rückgängig</button></div>`;
 }
+// Rückgängig-Zeile verschwindet nach 8 Sekunden oder beim nächsten Antippen woanders
+let movedT=null;
+function hideMoved(){ clearTimeout(movedT); if(!lastMoved) return; lastMoved=null; const c=$("movedcard"); if(c) c.remove(); }
+function armMovedHide(){ clearTimeout(movedT); movedT=setTimeout(hideMoved,8000);
+  setTimeout(()=>document.addEventListener("pointerdown",function h(e){ if(e.target.closest("#movedcard")) return; document.removeEventListener("pointerdown",h,true); hideMoved(); },true),300); }
 function snapStops(){ return PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]})); }
 function setDayOrder(d,ids){ // neue Reihenfolge der verschiebbaren Stopps; Übernachtungen bleiben an ihrem Platz
   let k=0; d.stops=d.stops.map(id=>{ const q=byId(id); return q&&q.cat!=="bett"?ids[k++]:id; });
 }
 function finishMove(p,from,to,snap,at,text){
-  lastMoved={id:p.id,name:p.name,from,to,snap,at,days:[...p.days]}; tkMenu=null;
+  lastMoved={id:p.id,name:p.name,from,to,snap,at,days:[...p.days]}; tkMenu=null; armMovedHide();
   pendingNotes.push(text); changed();
   checkDayFull(to,p.name);
 }
