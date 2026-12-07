@@ -534,9 +534,9 @@ const dayWarn={};
 const VISIT={kultur:75,natur:60,strand:90,essen:60,grenze:5,park:0,bett:0};
 // Tempo: wie viel pro Tag. Aus dem Reiseprofil-Training (Galicien allein, Sizilien zu zweit, Ibiza Gruppe)
 const TEMPO={
-  viel:{name:"Viel",wie:"wie allein in Galicien",pts:"5–6 Punkte am Tag",max:6,h:10.5},
-  mittel:{name:"Mittel",wie:"wie auf Sizilien",pts:"3–4 Punkte am Tag",max:4,h:8.5},
-  ruhig:{name:"Gemäßigt",wie:"wie auf Ibiza",pts:"2–3 Punkte, Zeit zum Liegen",max:3,h:6.5}};
+  viel:{name:"Viel",wie:"wie allein in Galicien",pts:"5–6 Stopps am Tag",max:6,h:10.5},
+  mittel:{name:"Mittel",wie:"wie auf Sizilien",pts:"3–4 Stopps am Tag",max:4,h:8.5},
+  ruhig:{name:"Gemäßigt",wie:"wie auf Ibiza",pts:"2–3 Stopps am Tag",max:3,h:6.5}};
 const tempo=()=>TEMPO[PLAN&&PLAN.tempo]||TEMPO.viel;
 const tempoKey=()=>TEMPO[PLAN&&PLAN.tempo]?PLAN.tempo:"viel";
 const dayCount=d=>orderedPlaces(d).filter(p=>!["park","bett","grenze"].includes(p.cat)).length;
@@ -609,7 +609,7 @@ function render(keepScroll){
     const d1=dayDate(1), dn=dayDate(PLAN.days.length);
     h=`<div class="titlebox"><div class="over">${d1.getDate()}.–${dn.getDate()}. ${dn.toLocaleDateString("de-AT",{month:"long",year:"numeric"}).toUpperCase()}</div><h1>${esc(TRIP.title)}</h1>
         <div class="stats"><span class="tag">${PLAN.days.length} Tage</span>${drive.length?`<span class="tag info">Fahrzeit ${fmtDur(s)} · ${fmtKm(m)}</span>`:""}<span class="tag">3 Länder</span><span class="tag warn">Portugal: Uhr −1 h</span></div></div>
-      <div class="tempo"><div class="over" style="font-size:11px">TEMPO · WIE VIEL PRO TAG?</div><div class="seg">${Object.entries(TEMPO).map(([k,t])=>`<button data-tempo="${k}" class="${tempoKey()===k?"on":""}"><b>${t.name}</b><span>${t.wie}</span></button>`).join("")}</div><div class="tsub">${tempo().pts} · Lotse plant und warnt danach</div></div>
+      <div class="tempo"><div class="over" style="font-size:11px">TEMPO · WIE VIEL PRO TAG?</div><div class="seg">${Object.entries(TEMPO).map(([k,t])=>`<button data-tempo="${k}" class="${tempoKey()===k?"on":""}"><b>${t.name}</b><span>ca. ${t.pts.replace(" am Tag","")}</span></button>`).join("")}</div><div class="tsub">Lotse plant ca. ${tempo().pts} und sagt dir, wenn ein Tag zu voll wird.</div></div>
       ${strip("all")}
       <div class="mapslot sticky" style="height:230px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
       <div class="label">DIE TAGE · ANTIPPEN FÜR DETAILS</div>
@@ -641,7 +641,7 @@ function render(keepScroll){
     h=`${strip(d.n)}${sb}${warn}
       <div class="titlebox" style="padding-top:12px"><div class="over">${dayDate(d.n).toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"}).toUpperCase()}</div><h1 style="font-size:26px">${esc(d.title)}</h1>
         <p class="lead">${esc(d.sum||"")}</p>
-        <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag ${dayCount(d)>tempo().max?"warn":""}">${dayCount(d)} Punkte · Tempo ${tempo().name.toLowerCase()}</span>${dayLoad(d)?`<span class="tag ${dayLoad(d)>tempo().h*60?"warn":""}">ca. ${fmtH(dayLoad(d))} h unterwegs</span>`:""}${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}${(d.via||[]).length?`<span class="tag info">über ${esc(d.via.map(v=>v.name).join(", "))}</span>`:""}</div>
+        <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag ${dayCount(d)>tempo().max?"warn":""}">${dayCount(d)} Stopps · Tempo ${tempo().name.toLowerCase()}</span>${dayLoad(d)?`<span class="tag ${dayLoad(d)>tempo().h*60?"warn":""}">ca. ${fmtH(dayLoad(d))} h unterwegs</span>`:""}${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}${(d.via||[]).length?`<span class="tag info">über ${esc(d.via.map(v=>v.name).join(", "))}</span>`:""}</div>
         ${d.mode==="DRIVE"?`<div class="acts" style="margin-top:10px"><button class="btn" id="hwb" style="height:38px;font-size:14px;${d.avoidHw?"background:var(--ink);color:var(--ticket)":""}">${d.avoidHw?"✓ Autobahn meiden":"Autobahn meiden"}</button>${(d.via||[]).length?`<button class="btn" id="viab" style="height:38px;font-size:14px">Wegpunkte entfernen</button>`:""}</div>`:""}</div>
       <div class="mapslot sticky" style="height:210px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
       ${list||'<div class="card">Für diesen Tag ist noch nichts eingetragen. Sag Lotse, was du vorhast.</div>'}
@@ -856,7 +856,7 @@ const TOOLS=[
    input_schema:{type:"object",properties:{query:{type:"string",description:"Suchbegriff mit Ort, z. B. 'Fish and Chips Main Street Gibraltar'"},lat:{type:"number"},lng:{type:"number"},radius_m:{type:"integer",description:"Suchradius in Metern, Standard 3000"},min_rating:{type:"number",description:"Standard 4.2"},min_reviews:{type:"integer",description:"Standard 100"}},required:["query"]}},
   {name:"set_route_options",description:"Ändert, WIE an einem Tag gefahren wird, ohne Stopps zu ändern: Autobahnen meiden und/oder Wegpunkte (nur Durchfahrt, kein Halt), um eine Route z. B. entlang der Küste oder um eine Stadt herum zu lenken. Gibt neue Fahrzeit und Unterschied zurück. Nur auf Wunsch der Person.",
    input_schema:{type:"object",properties:{day:{type:"integer",minimum:1,maximum:7},avoid_highways:{type:"boolean"},via:{type:"array",maxItems:4,items:{type:"object",properties:{name:{type:"string"},lat:{type:"number"},lng:{type:"number"}},required:["name","lat","lng"]},description:"Durchfahrtspunkte. Leere Liste entfernt alle."}},required:["day"]}},
-  {name:"set_tempo",description:"Stellt das Tempo der Reise um: viel (5–6 Punkte am Tag), mittel (3–4), ruhig (2–3, Zeit zum Liegen). Nur auf Wunsch der Person. Gibt zurück, welche Tage danach zu voll sind.",
+  {name:"set_tempo",description:"Stellt das Tempo der Reise um: viel (5–6 Stopps am Tag), mittel (3–4), ruhig = gemäßigt (2–3). Nur auf Wunsch der Person. Gibt zurück, welche Tage danach zu voll sind.",
    input_schema:{type:"object",properties:{tempo:{type:"string",enum:Object.keys(TEMPO)}},required:["tempo"]}},
   {name:"remove_place",description:"Entfernt einen Ort aus dem Plan. Nur auf ausdrücklichen Wunsch.",input_schema:{type:"object",properties:{id:{type:"string"}},required:["id"]}},
   {name:"move_place",description:"Verschiebt einen Ort auf einen anderen Tag oder an eine andere Stelle der Tagesroute.",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:1,maximum:7},after_id:{type:"string"}},required:["id","day"]}},
@@ -892,7 +892,7 @@ So arbeitest du:
 
 ${PROFILE_PROMPT}
 
-Tempo dieser Reise: „${tempo().name}“ (${tempo().pts}, ${tempo().wie}). Plane und schlag nur so viel vor, wie zu diesem Tempo passt; Highlights zählen trotzdem mit echter Zeit. Bei einer neuen Reise fragst du zuerst nach dem Tempo: viel wie allein in Galicien, mittel wie auf Sizilien, gemäßigt wie auf Ibiza. Will die Person es ändern, nutze set_tempo.
+Tempo dieser Reise: „${tempo().name}“ (${tempo().pts}). Plane und schlag nur so viel vor, wie zu diesem Tempo passt; Highlights zählen trotzdem mit echter Zeit. Bei einer neuen Reise fragst du zuerst nach dem Tempo: viel (5–6 Stopps am Tag), mittel (3–4) oder gemäßigt (2–3). Wenn es hilft, darfst du die eigenen Reisen der Person als Beispiel nennen (viel wie allein in Galicien, mittel wie auf Sizilien, gemäßigt wie auf Ibiza). Will die Person es ändern, nutze set_tempo.
 
 Die Reise: ${TRIP.title}, ${fmtD(dayDate(1))} bis ${fmtD(dayDate(PLAN.days.length))} ${dayDate(1).getFullYear()}, ${PLAN.days.length} Tage, Mietauto ab Sevilla. Die Person reist allein, Tempo „Viel“ passt dazu. Portugal liegt eine Stunde hinter Spanien. Gibraltar (UK) zahlt in Pfund.
 Kategorien: kultur, natur, strand, essen, bett (Übernachtung), park (Parken), grenze.
@@ -1056,9 +1056,9 @@ async function checkDayFull(n,name){
   for(let i=0;i<40&&d.mode;i++){ const st=(d.stops||[]).filter(byId); if(lines[n]&&lines[n].key===routeKey(d,st)&&routeInfo[n]) break; await new Promise(r=>setTimeout(r,150)); }
   if(!dayTooFull(d)) return;
   const m=dayLoad(d), T=tempo(), pts=dayCount(d);
-  const why=pts>T.max?`${pts} Punkte, bei Tempo „${T.name}“ sind ${T.pts.split(",")[0]} gedacht`:`ca. ${fmtH(m)} Stunden unterwegs inklusive Aufenthalte, bei Tempo „${T.name}“ sind etwa ${fmtH(T.h*60)} gedacht`;
+  const why=pts>T.max?`${pts} Stopps, bei Tempo „${T.name}“ sind ${T.pts} gedacht`:`ca. ${fmtH(m)} Stunden unterwegs inklusive Aufenthalte, bei Tempo „${T.name}“ sind etwa ${fmtH(T.h*60)} gedacht`;
   const t=`Mit „${name}“ wird Tag ${n} zu voll: ${why}. Sollen wir uns anschauen, was weichen kann?`;
-  dayWarn[n]=t; chatLog.push({who:"lotse",text:t}); pendingNotes.push(`[Info: Die App hat gewarnt, dass Tag ${n} für das Tempo „${T.name}“ zu voll ist (${pts} Punkte, ca. ${fmtH(m||0)} h).]`); saveChat(); renderChat();
+  dayWarn[n]=t; chatLog.push({who:"lotse",text:t}); pendingNotes.push(`[Info: Die App hat gewarnt, dass Tag ${n} für das Tempo „${T.name}“ zu voll ist (${pts} Stopps, ca. ${fmtH(m||0)} h).]`); saveChat(); renderChat();
   if(route.name==="tag"&&route.n===n) render(true); else if(route.name!=="chat") $("chatb").classList.add("new");
 }
 function dismissSuggestion(key){ const s=(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return; s.done=true; s.no=true; if(preview===key) preview=null; pendingNotes.push(`[Info: Den Vorschlag „${s.name}“ will ich nicht.]`); saveChat(); renderChat(); showSuggMarkers(); }
