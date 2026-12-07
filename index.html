@@ -893,17 +893,27 @@ function rangeText(b){
 }
 function busy2(on,t,sm){ $("busyov").style.display=on?"flex":"none"; if(t) $("busyt").textContent=t; $("busys").textContent=sm||""; }
 function needPw(){ toast("Bitte zuerst das Lotse-Passwort eingeben"); go("chat"); }
-// Sprechen in ein Feld oder an eine Funktion
+// Sprechen in ein Feld oder an eine Funktion. Die Spracherkennung am Handy hört bei jeder Pause auf;
+// darum startet Lotse sie neu und hört weiter zu, bis man nochmal tippt oder ca. 5 Sekunden still ist.
+let dict=null;
 function dictate(btn,onPart,onDone){
   if(!SR){ toast("Spracheingabe geht in diesem Browser nicht. Bitte tippen."); return; }
-  if(listening){ stopListen(); return; }
+  if(dict){ dict.stop(); return; }
+  if(listening) stopListen();
   if("speechSynthesis" in window) speechSynthesis.cancel();
-  rec=new SR(); rec.lang="de-DE"; rec.interimResults=true; rec.continuous=false;
-  let fin="", last="";
-  rec.onresult=e=>{ let t=""; for(let i=0;i<e.results.length;i++){ t+=e.results[i][0].transcript; if(e.results[i].isFinal) fin=t; } last=t; onPart&&onPart(t); };
-  rec.onerror=e=>{ if(e.error==="not-allowed") toast("Bitte erlaube Lotse den Zugriff aufs Mikrofon."); };
-  rec.onend=()=>{ listening=false; btn&&btn.classList.remove("on"); const t=(fin||last).trim(); if(t) onDone&&onDone(t); };
-  try{ rec.start(); listening=true; btn&&btn.classList.add("on"); }catch(e){ listening=false; }
+  let acc="", silent=0, stopped=false, r=null, done=false;
+  const finish=()=>{ if(done) return; done=true; dict=null; listening=false; btn&&btn.classList.remove("on"); const t=acc.trim(); if(t) onDone&&onDone(t); };
+  const start=()=>{
+    r=new SR(); r.lang="de-DE"; r.interimResults=true; r.continuous=false;
+    let got=false, fin="", last="";
+    r.onresult=e=>{ got=true; let t=""; for(let i=0;i<e.results.length;i++){ t+=e.results[i][0].transcript; if(e.results[i].isFinal) fin=t; } last=t; onPart&&onPart((acc+" "+t).trim()); };
+    r.onerror=e=>{ if(e.error==="not-allowed"){ toast("Bitte erlaube Lotse den Zugriff aufs Mikrofon."); stopped=true; } };
+    r.onend=()=>{ const t=(fin||last).trim(); if(t) acc=(acc+" "+t).trim(); silent=got?0:silent+1;
+      if(stopped||(acc?silent>=1:silent>=2)) finish(); else { try{ start(); }catch(e){ finish(); } } };
+    try{ r.start(); }catch(e){ finish(); }
+  };
+  dict={stop:()=>{ stopped=true; try{ r.stop(); }catch(e){ finish(); } }};
+  listening=true; btn&&btn.classList.add("on"); start();
 }
 const VERSTANDEN_TOOL={name:"verstanden",description:"Hält fest, was du von der geplanten Reise verstanden hast.",input_schema:{type:"object",properties:{
   ziel:{type:"object",properties:{wert:{type:"string"},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
@@ -988,7 +998,8 @@ function renderNeu(step){
       ${(fr.antworten||[]).length?`<div class="chips">${fr.antworten.map(a=>`<button class="chip" data-ans="${esc(a)}">${esc(a)}</button>`).join("")}</div>`:""}
       <div id="heard" class="bubble me" style="display:none"></div>
       ${!SR?`<div class="field"><input id="ansin" placeholder="Antwort schreiben …"><button class="micbtn" id="anssend" aria-label="Senden">›</button></div>`:""}
-      <div class="end">${SR?`<button class="micbtn lg" id="ansmic" aria-label="Antwort sprechen">${MIC_SVG(24)}</button>`:""}<button class="bigbtn" id="planbtn" ${ok?"":"disabled"}>Route vorschlagen</button></div></div>`;
+      <div class="end">${SR?`<button class="micbtn lg" id="ansmic" aria-label="Antwort sprechen">${MIC_SVG(24)}</button>`:""}<button class="bigbtn" id="planbtn" ${ok?"":"disabled"}>Route vorschlagen</button></div>
+      <div style="text-align:center;padding-bottom:calc(10px + env(safe-area-inset-bottom))"><button class="btn" id="deltrip" style="height:38px;font-size:14px;border:0;background:none;color:var(--muted);text-decoration:underline">Diese Reise verwerfen</button></div></div>`;
     return [back("neu"),h];
   }
   const n=+step, nav=stepNav(n);
@@ -1071,8 +1082,8 @@ function bindNeu(step){
   const t=draft();
   if(step===""){
     const mic=$("bigmic"), heard=$("heard"), lab=$("bigmicl");
-    if(mic) mic.onclick=()=>{ if(!SR){ neuTyping=true; render(true); return; } ensureDraft(true); neuText="";
-      dictate(mic,x=>{ heard.style.display="block"; heard.textContent=x; lab.textContent="Ich höre zu … tippen zum Beenden"; },x=>{ neuText=""; understand(x); }); };
+    if(mic) mic.onclick=()=>{ if(!SR){ neuTyping=true; render(true); return; } if(dict){ dict.stop(); return; } ensureDraft(true); neuText=""; lab.textContent="Ich höre zu … zum Beenden nochmal tippen";
+      dictate(mic,x=>{ heard.style.display="block"; heard.textContent=x; lab.textContent="Ich höre zu … zum Beenden nochmal tippen"; },x=>{ neuText=""; understand(x); }); };
     const ty=$("typeit"); if(ty) ty.onclick=e=>{ e.preventDefault(); neuTyping=!neuTyping; render(true); if(neuTyping) setTimeout(()=>$("neutext").focus(),50); };
     const ns=$("neusend"); if(ns) ns.onclick=()=>{ const v=$("neutext").value.trim(); if(!v) return; ensureDraft(true); neuTyping=false; understand(v); };
     const sb=$("stepbystep"); if(sb) sb.onclick=()=>{ ensureDraft(true); calMonth=null; go("neu/1"); };
@@ -1119,7 +1130,7 @@ function bindView(){
   document.querySelectorAll("[data-trip]").forEach(a=>a.onclick=e=>{ e.preventDefault(); switchTrip(a.dataset.trip); go(STORE.trips.find(t=>t.id===a.dataset.trip).days.length?"reise":"neu/verstanden"); });
   if(route.name==="neu") bindNeu(route.step);
   const nt=$("newtrip"); if(nt) nt.onclick=newTrip;
-  const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; return; } deleteTrip(PLAN.id); };
+  const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; dt.style.color="var(--acc)"; return; } deleteTrip(PLAN.id); };
   document.querySelectorAll("[data-tempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.tempo,true));
   const tog=$("sugtog"); if(tog) tog.onclick=()=>{ sugOpen=!sugOpen; render(true); };
   const wc=$("warnchat"), wo=$("warnok");
