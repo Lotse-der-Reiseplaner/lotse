@@ -165,11 +165,13 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .tk.lift{position:relative;z-index:5;box-shadow:0 10px 24px rgba(60,40,20,.28);transform:scale(1.02);transition:none;background:#FFF6EC}
 #view.dragging .leg,#view.dragging #movedcard,#view.dragging #tkmenu{display:none}
 #view.dragging .tk[data-mv]:not(.lift){transition:transform .15s}
+.tipcard{display:flex;gap:10px;align-items:flex-start;background:#FFF6EC;border:1.5px dashed var(--acc);border-radius:14px;padding:10px 6px 10px 12px;margin-top:10px;font-size:14px;line-height:1.4}
+.tipcard button{flex:none;width:28px;height:28px;border:0;background:none;font-size:18px;color:#A2927A;cursor:pointer}
 .swwrap{position:relative}
 .swbg{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;padding:0 18px;color:#fff;font-weight:700;font-size:15px;background:#E9DDC9}
 .swbg button{margin-left:auto;height:100%;border:0;background:none;color:#fff;font:700 15px Archivo,Arial,sans-serif;padding:0 6px;cursor:pointer}
 .swwrap>.swel{position:relative;z-index:1}
-#view.swdays{touch-action:pan-y}
+#view.swdays{touch-action:pan-y;-webkit-user-select:none;user-select:none}
 @keyframes slinL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}@keyframes slinR{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
 #view.slL>*:not(.mapslot){animation:slinL .22s ease-out}#view.slR>*:not(.mapslot){animation:slinR .22s ease-out}
 .leg{min-height:10px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -293,7 +295,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 20:15";
+const VERSION = "7.12. 21:00";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -855,7 +857,7 @@ function render(keepScroll){
   }
   else if(r.name==="tag"){
     const d=dayOf(r.n), ri=routeInfo[d.n], places=orderedPlaces(d), stops=(d.stops||[]).filter(byId);
-    hd=header("reise",bellBtn());
+    hd=header("reise",`${bellBtn()}<button class="back" data-go="reisen" aria-label="Meine Reisen und Einstellungen" style="margin:0">${I.menu}</button>`);
     let list="", idx=0;
     const rmInline=lastRemoved&&lastRemoved.day===d.n?`<div id="rmhere">${rmCardHtml()}</div>`:"";
     if(rmInline&&(!lastRemoved.after||!places.some(x=>x.id===lastRemoved.after))) list+=rmInline;
@@ -1836,11 +1838,13 @@ function renderEinstellungen(){
       <div class="setrow"><div style="flex:1"><div class="st1">Standort</div><div class="st2">Nur solange Lotse sichtbar ist; bleibt am Handy. Kommt mit „Unterwegs“.</div></div></div>
       <div class="setrow"><div style="flex:1"><div class="st1">Fotos</div><div class="st2">Nur Wikipedia und Wikimedia Commons, mit Urheber und Lizenz</div></div><span class="tag">fix</span></div></div>
     <div class="label">DIESES GERÄT</div>
+    <div class="setrow"><div style="flex:1"><div class="st1">Tipps für Gesten</div><div class="st2">Kurze Hinweise beim ersten Mal, z. B. für die Präsentation</div></div><button class="btn" id="tipsreset" style="height:36px;font-size:13px;padding:0 12px">Wieder zeigen</button></div>
     <div class="card"><div class="st1">${pw?"Mit Lotse verbunden":"Nicht verbunden"}</div><div class="st2">Abmelden löscht das Passwort und alle Reisen und Gespräche auf diesem Gerät. Beim Vermittler bleibt alles gespeichert; nach dem nächsten Anmelden ist es wieder da. Gut für fremde Rechner.</div>
       ${pw?`<button class="btn" id="logout" style="margin-top:10px;height:42px;font-size:15px;color:#8A2F1C">Abmelden</button>`:`<a class="btn pri" href="#/chat" style="margin-top:10px;height:42px;font-size:15px">Anmelden</a>`}</div>
     <div class="foot">Lotse-Version ${VERSION}</div>`;
 }
 function bindEinstellungen(){
+  const tr=$("tipsreset"); if(tr) tr.onclick=()=>{ lsSet("lotse:tips:v1","[]"); toast("Tipps kommen wieder"); };
   document.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{ const v=b.dataset.val; setSetting(b.dataset.set,isNaN(+v)?v:+v); render(true); });
   document.querySelectorAll("[data-tog]").forEach(b=>b.onclick=()=>{ if(b.disabled) return; const k=b.dataset.tog; setSetting(k,!settings()[k]); render(true); });
   const lo=$("logout"); if(lo) lo.onclick=()=>{ if(!lo.classList.contains("armed")){ lo.classList.add("armed"); lo.textContent="Wirklich abmelden? Nochmal tippen"; return; }
@@ -2210,6 +2214,7 @@ async function send(text,opts={}){
 // Wo passt ein Vorschlag am besten in die Stopps? Kleinster Umweg, bei Lokalen nahe Mittag oder Abend.
 let dayWarnAt={}, warnFresh=0, rmScroll=false;
 /* ---------- Gesten: wischen, lange drücken, große Karte ---------- */
+let swipedAt=0; document.addEventListener("click",e=>{ if(Date.now()-swipedAt<400){ e.preventDefault(); e.stopPropagation(); } },true);
 let mapGap=null, legMenu=null, gMenu=null, mapFull=false, mapPick=null, slideDir=0, dayStart=null;
 function longPress(el,cb,ms=480){
   let t=null,x0=0,y0=0,fired=false;
@@ -2248,14 +2253,15 @@ function swipeable(el,o){
   el.addEventListener("click",e=>{ if(el._sw&&Date.now()-el._sw<450){ e.preventDefault(); e.stopPropagation(); } },true);
 }
 const RM={label:"Entfernen",bg:"#B5462A",reveal:true};
+const onceTip=(k,f)=>()=>{ tipDone(k); f(); };
 function bindGestures(){
   const v=$("view"), r=route;
   // Vorschläge: rechts = übernehmen, links = nein danke
   v.querySelectorAll(".sugg, .tk.ghost").forEach(el=>{ const a=el.querySelector("[data-sacc]"), n=el.querySelector("[data-sno]");
-    if(a&&n) swipeable(el,{right:{label:"✓ Übernehmen",bg:"#3E7D5A",go:()=>a.click()},left:{label:"Nein danke ✕",bg:"#8C7B64",go:()=>n.click()}}); });
+    if(a&&n) swipeable(el,{right:{label:"✓ Übernehmen",bg:"#3E7D5A",go:onceTip("sugg",()=>a.click())},left:{label:"Nein danke ✕",bg:"#8C7B64",go:onceTip("sugg",()=>n.click())}}); });
   if(r.name==="tag"){
     // Ticket nach links: Entfernen-Knopf erscheint
-    v.querySelectorAll(".tk[data-mv]").forEach(tk=>{ const x=tk.querySelector("[data-del]"); if(x) swipeable(tk,{left:{...RM,go:()=>x.click()}}); });
+    v.querySelectorAll(".tk[data-mv]").forEach(tk=>{ const x=tk.querySelector("[data-del]"); if(x) swipeable(tk,{left:{...RM,go:onceTip("tag",()=>x.click())}}); });
     // Lücke zwischen zwei Stopps lange drücken: Pause, Zeit blockieren, etwas einfügen
     v.querySelectorAll(".leg[data-after]").forEach(lg=>longPress(lg,()=>{ legMenu=legMenu===lg.dataset.after?null:lg.dataset.after; tkMenu=null; render(true);
       setTimeout(()=>{ const m=$("legmenu"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },60); }));
@@ -2267,27 +2273,81 @@ function bindGestures(){
       setTimeout(()=>{ const c=$("cin"); c.value=`Tag ${r.n}, zwischen „${a?a.name:""}“ und „${b?b.name:""}“ möchte ich noch `; autoSize(); c.focus(); c.setSelectionRange(c.value.length,c.value.length); },80); };
     const lc=$("lgclose"); if(lc) lc.onclick=()=>{ legMenu=null; render(true); };
     // Zwischen Tagen wischen (nicht auf Tickets, Karte oder Menüs)
-    v.classList.add("swdays");
+    v.classList.add("swdays"); v.ondragstart=e=>e.preventDefault();
     v.onpointerdown=e=>{ dayStart=e.target.closest(".swwrap,.mapslot,.tkmenu,input,textarea,.strip,.pause")?null:{x:e.clientX,y:e.clientY,id:e.pointerId}; };
     v.onpointerup=e=>{ const s0=dayStart; dayStart=null; if(!s0||s0.id!==e.pointerId) return; const dx=e.clientX-s0.x, dy=e.clientY-s0.y;
-      if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*2){ const n=r.n+(dx<0?1:-1); if(dayOf(n)){ slideDir=dx<0?1:-1; go("tag/"+n); } } };
+      if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*2){ const n=r.n+(dx<0?1:-1); if(dayOf(n)){ swipedAt=Date.now(); slideDir=dx<0?1:-1; tipDone("tag"); go("tag/"+n); } else if(n===0){ swipedAt=Date.now(); slideDir=-1; go("reise"); } } };
     if(slideDir){ v.classList.remove("slL","slR"); void v.offsetWidth; const sd=slideDir; slideDir=0; v.classList.add(sd>0?"slL":"slR"); setTimeout(()=>v.classList.remove(sd>0?"slL":"slR"),260); }
   } else { v.classList.remove("swdays"); v.onpointerdown=v.onpointerup=null; }
   // Kosten: nach links = Löschen-Knopf, danach Rückgängig
   if(r.name==="kosten") v.querySelectorAll("[data-cedit]").forEach(a=>swipeable(a,{left:{label:"Löschen",bg:"#B5462A",reveal:true,go:()=>{
-    const c=costs().find(x=>x.id===a.dataset.cedit); if(!c) return; const i=costs().indexOf(c); PLAN.costs=costs().filter(x=>x!==c); savePlan(); render(true);
-    undoToast(`„${c.title}“ gelöscht`,()=>{ PLAN.costs.splice(i,0,c); savePlan(); render(true); }); }}}));
+    const c=costs().find(x=>x.id===a.dataset.cedit); if(!c) return; const i=costs().indexOf(c); tipDone("kosten");
+    inlineUndo={route:"kosten",near:nearOf(a,"data-cedit"),text:`„${c.title}“ gelöscht.`,undo:()=>{ PLAN.costs.splice(i,0,c); savePlan(); render(true); }};
+    PLAN.costs=costs().filter(x=>x!==c); savePlan(); render(true); armInlineUndo(); }}}));
   // Frühere Gespräche: lange drücken = Menü, alle löschen mit Rückfrage
   if(r.name==="gespraeche"){
-    v.querySelectorAll("[data-gid]").forEach(a=>longPress(a,()=>{ gMenu=gMenu===a.dataset.gid?null:a.dataset.gid; render(true); }));
-    const gd=$("gdel"); if(gd) gd.onclick=()=>{ const g=chatArchive.find(x=>x.id===gMenu), i=chatArchive.indexOf(g); chatArchive=chatArchive.filter(x=>x!==g); gMenu=null; saveChat(); render(true);
-      if(g) undoToast("Gespräch gelöscht",()=>{ chatArchive.splice(i,0,g); saveChat(); render(true); }); };
+    v.querySelectorAll("[data-gid]").forEach(a=>longPress(a,()=>{ tipDone("gespraeche"); gMenu=gMenu===a.dataset.gid?null:a.dataset.gid; render(true); }));
+    const gd=$("gdel"); if(gd) gd.onclick=()=>{ const g=chatArchive.find(x=>x.id===gMenu), i=chatArchive.indexOf(g); if(!g) return; const a=v.querySelector(`[data-gid="${g.id}"]`);
+      inlineUndo={route:"gespraeche",near:nearOf(a,"data-gid"),text:`„${g.title}“ gelöscht.`,undo:()=>{ chatArchive.splice(i,0,g); saveChat(); render(true); }};
+      chatArchive=chatArchive.filter(x=>x!==g); gMenu=null; saveChat(); render(true); armInlineUndo(); };
     const gc=$("gclose"); if(gc) gc.onclick=()=>{ gMenu=null; render(true); };
     const ga=$("gdelall"); if(ga) ga.onclick=()=>{ if(!ga.classList.contains("armed")){ ga.classList.add("armed"); ga.textContent=`Wirklich alle ${chatArchive.length} löschen? Nochmal tippen`; return; }
-      const old=chatArchive; chatArchive=[]; saveChat(); render(true); undoToast("Alle früheren Gespräche gelöscht",()=>{ chatArchive=old; saveChat(); render(true); }); };
+      const old=chatArchive; inlineUndo={route:"gespraeche",near:{},text:`${old.length} Gespräche gelöscht.`,undo:()=>{ chatArchive=old; saveChat(); render(true); }};
+      chatArchive=[]; saveChat(); render(true); armInlineUndo(); };
   }
   const mf=$("mapfull"); if(mf) mf.onclick=e=>{ e.stopPropagation(); openFull(); };
+  // Übersicht: wischen führt in Tag 1
+  if(r.name==="reise"&&PLAN.days.length){
+    v.classList.add("swdays"); v.ondragstart=e=>e.preventDefault();
+    v.onpointerdown=e=>{ dayStart=e.target.closest(".mapslot,input,textarea,.strip,.ichips")?null:{x:e.clientX,y:e.clientY,id:e.pointerId}; };
+    v.onpointerup=e=>{ const s0=dayStart; dayStart=null; if(!s0||s0.id!==e.pointerId) return; const dx=e.clientX-s0.x, dy=e.clientY-s0.y;
+      if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*2){ swipedAt=Date.now(); slideDir=dx<0?1:-1; tipDone("reise"); go("tag/1"); } };
+  }
+  // Rückgängig an Ort und Stelle
+  if(inlineUndo&&inlineUndo.route===r.name){
+    const U=inlineUndo, card=document.createElement("div"); card.className="card"; card.id="undocard";
+    card.style.cssText="display:flex;align-items:center;gap:8px;padding:10px 12px;margin-top:8px;background:#EEF5EF";
+    card.innerHTML=`<div style="flex:1;font-size:14px">${esc(U.text)}</div><button class="btn" style="height:36px;font-size:13px;padding:0 12px">Rückgängig</button>`;
+    card.querySelector("button").onclick=()=>{ inlineUndo=null; U.undo(); };
+    const f=sel=>{ const e=sel&&v.querySelector(sel); return e?(e.closest(".swwrap")||e):null; };
+    const pv=f(U.near.prev), nx=f(U.near.next);
+    if(pv) pv.insertAdjacentElement("afterend",card); else if(nx) nx.insertAdjacentElement("beforebegin",card);
+    else { const t=v.querySelector(".titlebox"); if(t) t.insertAdjacentElement("afterend",card); else v.prepend(card); }
+  }
+  showTips();
 }
+// Nachbarn eines Eintrags merken, damit „Rückgängig“ genau dort erscheint
+function nearOf(el,attr){
+  const box=el&&(el.closest(".swwrap")||el); const sib=(e,dir)=>{ let x=e&&e[dir]; while(x){ const t=x.matches&&x.matches(`[${attr}]`)?x:x.querySelector&&x.querySelector(`[${attr}]`); if(t) return `[${attr}="${t.getAttribute(attr)}"]`; x=x[dir]; } return null; };
+  return {prev:sib(box,"previousElementSibling"),next:sib(box,"nextElementSibling")};
+}
+let inlineUndo=null, iuT=null;
+function armInlineUndo(){ clearTimeout(iuT); const hide=()=>{ inlineUndo=null; const c=$("undocard"); if(c) c.remove(); };
+  iuT=setTimeout(hide,8000);
+  setTimeout(()=>document.addEventListener("pointerdown",function h(e){ if(e.target.closest("#undocard")) return; document.removeEventListener("pointerdown",h,true); clearTimeout(iuT); hide(); },true),300); }
+
+/* ---------- Einmalige Tipps für neue Nutzer ---------- */
+const TIPS={
+  reise:"Nach links wischen: zum ersten Tag. Doppelt auf die Karte tippen: große Karte.",
+  tag:"Ticket nach links wischen: weg. Griff ⠿ ziehen: Reihenfolge. Lange drücken: mehr, auch auf der Lücke zwischen Stopps. Seitlich wischen: nächster Tag.",
+  sugg:"Vorschlag nach rechts wischen: übernehmen. Nach links: nein danke.",
+  kosten:"Ausgabe antippen: ändern. Nach links wischen: löschen.",
+  karte:"Lange auf eine Stelle drücken: schauen, was dort ist, und es in einen Tag einfügen. Oben nach unten wischen: schließen.",
+  gespraeche:"Lange auf ein Gespräch drücken: löschen."
+};
+const tipsSeen=()=>{ try{ return JSON.parse(lsGet("lotse:tips:v1")||"[]"); }catch(e){ return []; } };
+function tipDone(k){ const t=tipsSeen(); if(!t.includes(k)){ t.push(k); lsSet("lotse:tips:v1",JSON.stringify(t)); } const e=document.querySelector(`.tipcard[data-tip="${k}"]`); if(e) e.remove(); }
+function tipHtml(k){ return `<div class="tipcard" data-tip="${k}"><span class="mono" style="font-size:11px;color:var(--acc);flex:none;padding-top:2px">TIPP</span><div style="flex:1">${TIPS[k]}</div><button aria-label="Tipp ausblenden">×</button></div>`; }
+function showTips(){
+  const v=$("view"), seen=tipsSeen(), r=route;
+  const put=(k,el,where)=>{ if(seen.includes(k)||!el||v.querySelector(".tipcard")) return; el.insertAdjacentHTML(where,tipHtml(k)); };
+  if(r.name==="reise") put("reise",v.querySelector(".strip"),"beforebegin");
+  if(r.name==="tag"){ const s=v.querySelector(".sugg, .tk.ghost"); if(s) put("sugg",s.closest(".swwrap")||s,"beforebegin"); const t=v.querySelector(".tk[data-pid]"); if(t) put("tag",t.closest(".swwrap")||t,"beforebegin"); }
+  if(r.name==="kosten"){ const c=v.querySelector("[data-cedit]"); if(c) put("kosten",c.closest(".swwrap")||c,"beforebegin"); }
+  if(r.name==="gespraeche"){ const g=v.querySelector("[data-gid]"); if(g) put("gespraeche",g,"beforebegin"); }
+  v.querySelectorAll(".tipcard button").forEach(b=>b.onclick=()=>tipDone(b.parentElement.dataset.tip));
+}
+function chatTips(){ const L=$("chatlog"); if(!L||tipsSeen().includes("sugg")||L.querySelector(".tipcard")) return; const s=[...L.querySelectorAll(".sugg:not(.done)")].pop(); if(s) (s.closest(".swwrap")||s).insertAdjacentHTML("beforebegin",tipHtml("sugg")); L.querySelectorAll(".tipcard button").forEach(b=>b.onclick=()=>tipDone("sugg")); }
 function undoToast(text,undo){
   const e=$("toast"); e.innerHTML=`${esc(text)} <a href="#" style="color:#FFD9B8;font-weight:700;margin-left:8px">Rückgängig</a>`; e.style.display="block";
   e.querySelector("a").onclick=ev=>{ ev.preventDefault(); e.style.display="none"; undo(); };
@@ -2302,7 +2362,7 @@ function legMenuHtml(d,a,b){
 }
 // --- Große Karte: Doppeltipp oder ⤢ öffnet, × oder nach unten wischen schließt, lange drücken = Menü an der Stelle
 let pickMarker=null, projOv=null, tapT=0, tapXY=null;
-function mapSmall(){ if(map&&map.setOptions) try{ map.setOptions({disableDoubleClickZoom:true,gestureHandling:"cooperative"}); }catch(_){} }
+function mapSmall(){ if(map&&map.setOptions) try{ map.setOptions({disableDoubleClickZoom:true,gestureHandling:"cooperative",zoomControl:false}); }catch(_){} }
 function openFull(){ if(!map) return; mapFull=true; const s=document.querySelector(".mapslot.sticky"); if(s) applyFull(s); }
 function gapPts(){ const d=dayOf(mapGap.day), st=(d.stops||[]).filter(byId), i=mapGap.after?st.indexOf(mapGap.after):-1;
   const pts=[{lat:mapGap.lat,lng:mapGap.lng}]; [st[i],st[i+1]].filter(Boolean).map(byId).forEach(q=>{ if(kmBetween(q,mapGap)<=15) pts.push({lat:q.lat,lng:q.lng}); });
@@ -2312,7 +2372,7 @@ function closeFull(){ mapFull=false; mapPick=null; mapGap=null; if(pickMarker){ 
   setTimeout(()=>fitTo(route.name==="tag"?dayPts(route.n):allPts()),60); }
 function applyFull(slot){
   slot.classList.add("full");
-  if(map&&map.setOptions) try{ map.setOptions({disableDoubleClickZoom:false,gestureHandling:"greedy"}); }catch(_){}
+  if(map&&map.setOptions) try{ map.setOptions({disableDoubleClickZoom:false,gestureHandling:"greedy",zoomControl:true}); }catch(_){}
   if(!slot.querySelector(".mapbar")){
     slot.insertAdjacentHTML("afterbegin",`<div class="mapbar"><span class="grab"></span><div style="flex:1;min-width:0"><b>${route.name==="tag"?"Tag "+route.n:esc(PLAN.title)}</b><div class="hint">${mapGap?`Lange drücken: Ersatz für „${esc(mapGap.name)}“`:"Lange drücken: hier etwas einfügen"}</div></div><button id="mapx" aria-label="Karte schließen">×</button></div>`);
     $("mapx").onclick=closeFull;
@@ -2324,6 +2384,7 @@ function applyFull(slot){
       else { slot.style.transform=""; setTimeout(()=>slot.style.transition="",220); } };
     bar.addEventListener("pointerup",up); bar.addEventListener("pointercancel",up);
   }
+  if(!tipsSeen().includes("karte")&&!slot.querySelector(".tipcard")){ slot.insertAdjacentHTML("beforeend",tipHtml("karte").replace('class="tipcard"','class="tipcard" style="position:absolute;left:10px;right:10px;top:62px;z-index:8;margin:0"')); slot.querySelector(".tipcard button").onclick=()=>tipDone("karte"); }
   setTimeout(()=>fitTo(mapGap&&route.name==="tag"?gapPts():route.name==="tag"?dayPts(route.n):allPts()),80);
   renderPick();
 }
@@ -2332,7 +2393,7 @@ function setupMapGestures(){
   try{ projOv=new google.maps.OverlayView(); projOv.onAdd=projOv.draw=projOv.onRemove=function(){}; projOv.setMap(map); }catch(_){ projOv=null; }
   let t=null,x0=0,y0=0,multi=0;
   MAPEL.addEventListener("pointerdown",e=>{ multi++; x0=e.clientX; y0=e.clientY; clearTimeout(t); t=null;
-    if(mapFull&&multi===1) t=setTimeout(()=>{ t=null; pickAt(x0,y0); },550); },true);
+    if(mapFull&&multi===1) t=setTimeout(()=>{ t=null; tipDone("karte"); pickAt(x0,y0); },550); },true);
   MAPEL.addEventListener("pointermove",e=>{ if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>10){ clearTimeout(t); t=null; } },true);
   const up=e=>{ multi=Math.max(0,multi-1); clearTimeout(t); t=null;
     if(!mapFull&&e.type==="pointerup"&&Math.hypot(e.clientX-x0,e.clientY-y0)<10){ // Doppeltipp auf der kleinen Karte
@@ -2444,7 +2505,7 @@ function bindMove(){
     let t=null, x0=0, y0=0, fired=false;
     tk.addEventListener("contextmenu",e=>e.preventDefault());
     tk.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; fired=false; x0=e.clientX; y0=e.clientY;
-      t=setTimeout(()=>{ fired=true; if(navigator.vibrate) try{navigator.vibrate(15)}catch(_){} tkMenu=tkMenu===tk.dataset.mv?null:tk.dataset.mv; lastMoved=null; render(true);
+      t=setTimeout(()=>{ fired=true; if(navigator.vibrate) try{navigator.vibrate(15)}catch(_){} tipDone("tag"); tkMenu=tkMenu===tk.dataset.mv?null:tk.dataset.mv; lastMoved=null; render(true);
         setTimeout(()=>{ const m=$("tkmenu"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },60); },480); });
     const stop=()=>{ clearTimeout(t); t=null; };
     tk.addEventListener("pointermove",e=>{ if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>8) stop(); });
@@ -2556,6 +2617,8 @@ function renderChat(){
   parkMap();
   Object.values(miniMaps).forEach(m=>$("maphome").appendChild(m.el));
   L.innerHTML=h;
+  L.querySelectorAll(".sugg:not(.done)").forEach(el=>{ const a=el.querySelector("[data-acc]"), n=el.querySelector("[data-no]"); if(a&&n) swipeable(el,{right:{label:"✓ Übernehmen",bg:"#3E7D5A",go:onceTip("sugg",()=>a.click())},left:{label:"Nein danke ✕",bg:"#8C7B64",go:onceTip("sugg",()=>n.click())}}); });
+  chatTips();
   L.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.acc));
   L.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>dismissSuggestion(b.dataset.no));
   L.querySelectorAll(".minimap").forEach(slot=>{
