@@ -153,6 +153,60 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 #toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--ticket);font-size:14px;padding:10px 16px;border-radius:10px;z-index:9;display:none;max-width:86%;line-height:1.4;text-align:center}
 .foot{font-size:12px;color:var(--muted);margin:18px 4px 4px;line-height:1.45}
 @media (min-width:481px){#app{box-shadow:0 0 0 1px rgba(0,0,0,.2)}}
+/* Neue Reise (Entwürfe 0, 0b, 1–3) */
+#app.nobar #bar{display:none}
+.neu{display:flex;flex-direction:column;gap:12px;padding:10px 4px 0;min-height:100%;box-sizing:border-box}
+.neu h1{font-size:30px}.neu h1.big{font-size:36px;margin-top:20px}
+.neu .lab{font-family:'DM Mono',monospace;font-size:13px;font-weight:500;letter-spacing:.06em;color:var(--muted)}
+.neu .sub{margin:0;font-size:16px;color:var(--muted);line-height:1.45}
+.neu .end{margin-top:auto;padding:12px 0 calc(18px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
+.bubble{align-self:flex-start;max-width:88%;background:var(--ticket);border:1px solid #E3D3B8;border-radius:18px 18px 18px 4px;padding:12px 15px;font-size:16px;line-height:1.45}
+.bubble .who{font-family:'DM Mono',monospace;font-size:12px;font-weight:500;letter-spacing:.08em;color:var(--acc);margin-bottom:3px}
+.bubble.me{align-self:flex-end;background:var(--ink);color:var(--ticket);border:0;border-radius:18px 18px 4px 18px}
+.bigmic{width:110px;height:110px;border-radius:55px;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 0 0 12px rgba(185,81,31,.14);border:0;cursor:pointer}
+.bigmic.on{background:#2F6B45;animation:lpulse 1.3s infinite}
+@keyframes lpulse{0%{box-shadow:0 0 0 6px rgba(47,107,69,.35)}100%{box-shadow:0 0 0 26px rgba(47,107,69,0)}}
+.example{border:1.5px dashed var(--line);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.5;background:rgba(255,248,238,.6)}
+.ghostbtn{display:block;width:100%;height:54px;border-radius:27px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font-size:17px;font-weight:700;cursor:pointer}
+.bigbtn{display:block;width:100%;height:58px;border-radius:29px;border:0;background:var(--acc);color:#fff;font-size:19px;font-weight:700;cursor:pointer}
+.bigbtn:disabled{opacity:.45;cursor:default}
+.roundbtn{width:46px;height:46px;border-radius:23px;background:var(--ticket);border:1.5px solid var(--line);display:grid;place-items:center;color:var(--ink);cursor:pointer}
+.vcard{display:flex;gap:12px;align-items:center;padding:11px 14px;background:var(--ticket);border:1px solid #E3D3B8;border-radius:12px;text-decoration:none;color:var(--ink)}
+.vcard.fehlt{border:2px dashed var(--acc)}
+.vcard .v{font-size:17px;font-weight:700;margin-top:1px}.vcard .h{font-size:14px;color:#6E3414;margin-top:2px}
+.st{flex:none;font-size:13px;font-weight:700;padding:4px 9px;border-radius:8px}
+.st.passt{background:#E6EBDB;color:#3F5A2E}.st.pruefen{background:var(--next);color:#6E3414}.st.fehlt{background:#F3D2C6;color:#8A2F1C}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:var(--ticket);color:var(--ink);font:500 16px Archivo,Arial,sans-serif;cursor:pointer}
+.chip.on{border-color:var(--ink);background:var(--ink);color:var(--ticket);font-weight:700}
+.field{display:flex;align-items:center;gap:8px;background:var(--ticket);border:1.5px solid var(--line);border-radius:18px;padding:6px 6px 6px 16px}
+.field input{flex:1;min-width:0;border:0;outline:none;font:500 18px Archivo,Arial,sans-serif;background:transparent}
+.micbtn{width:48px;height:48px;flex:none;border-radius:24px;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;cursor:pointer}
+.micbtn.on,.micbtn.listening{background:#2F6B45}
+.micbtn.lg{width:58px;height:58px;border-radius:29px}
+.area{position:relative;background:var(--ticket);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px 66px}
+.area textarea{width:100%;border:0;outline:none;resize:none;font:400 18px Archivo,Arial,sans-serif;line-height:1.5;background:transparent;padding:0;box-sizing:border-box}
+.area .micbtn{position:absolute;right:10px;bottom:10px;width:52px;height:52px;border-radius:26px}
+.progress{height:6px;border-radius:3px;background:#E5D5BA}.progress div{height:6px;border-radius:3px;background:var(--acc)}
+.cal{background:var(--ticket);border:1.5px solid var(--line);border-radius:18px;padding:8px 10px}
+.cal .hd{display:flex;align-items:center;justify-content:space-between}
+.cal .hd button{width:44px;height:40px;border:0;background:transparent;cursor:pointer;font-size:24px;color:var(--ink)}
+.cal .wd,.cal .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.cal .wd{font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);text-align:center;padding:2px 0 4px}
+.cal .grid{row-gap:2px}
+.cal .grid button{height:38px;border:0;background:transparent;font:400 16px Archivo,Arial,sans-serif;cursor:pointer;color:var(--ink);padding:0}
+.cal .grid button.edge{background:var(--acc);color:#fff;border-radius:19px;font-weight:700}
+.cal .grid button.mid{background:var(--next);font-weight:500}
+.cal .grid button:disabled{color:#C2B49C;cursor:default}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.timebox{background:var(--ticket);border:1.5px solid var(--line);border-radius:16px;padding:10px 16px}
+.timebox:focus-within{border:2px solid var(--acc)}
+.timebox label{display:block;font-family:'DM Mono',monospace;font-size:13px;font-weight:500;color:var(--muted)}
+.timebox input{width:100%;border:0;outline:none;font:500 30px 'DM Mono',monospace;background:transparent;padding:2px 0 0}
+#busyov{position:absolute;inset:0;z-index:50;background:rgba(243,225,199,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:30px;text-align:center;font-size:18px;font-weight:700}
+#busyov .sm{font-size:15px;font-weight:400;color:var(--muted);max-width:280px;line-height:1.45}
+.loader{width:56px;height:56px;border-radius:50%;border:5px solid #E5D5BA;border-top-color:var(--acc);animation:lspin 1s linear infinite}
+@keyframes lspin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -168,6 +222,7 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
   </div>
   <div id="maphome"><div id="map"></div></div>
   <div id="toast"></div>
+  <div id="busyov"><div class="loader"></div><div id="busyt">Lotse denkt nach …</div><div class="sm" id="busys"></div></div>
 </div>
 
 <script>
@@ -617,13 +672,14 @@ function parseRoute(){
   const h=(location.hash||"").replace(/^#\/?/,"").split("/");
   if(h[0]==="tag"&&dayOf(+h[1])) return {name:"tag",n:+h[1]};
   if(h[0]==="ort"&&h[1]&&PLAN&&byId(h[1])) return {name:"ort",id:h[1]};
-  if(["reise","chat","profil"].includes(h[0])) return {name:h[0]};
-  return {name:"reisen"};
+  if(["reise","chat","profil","reisen"].includes(h[0])) return {name:h[0]};
+  if(h[0]==="neu"&&["","verstanden","1","2","3"].includes(h[1]||"")) return {name:"neu",step:h[1]||""};
+  return {name:"neu",step:""};
 }
 function go(path){ location.hash="#/"+path; }
-const navStack=[location.hash||"#/reisen"];
+const navStack=[location.hash||"#/neu"];
 window.addEventListener("hashchange",()=>{
-  const h=location.hash||"#/reisen";
+  const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
   route=parseRoute(); render(); if(route.name!=="chat") $("view").scrollTop=0;
 });
@@ -652,8 +708,10 @@ function render(keepScroll){
   const st=$("view").scrollTop;
   route=parseRoute();
   const r=route; let h="", hd="", fit=null;
-  if(r.name==="reisen"){
-    hd=header("");
+  $("app").classList.toggle("nobar",r.name==="neu");
+  if(r.name==="neu"){ [hd,h]=renderNeu(r.step); }
+  else if(r.name==="reisen"){
+    hd=header("neu");
     const trips=[...STORE.trips].sort((x,y)=>(x.start||"9999")<(y.start||"9999")?-1:1);
     const card=t=>{
       const st=t.start?new Date(t.start+"T12:00:00"):null, n=t.days.length;
@@ -663,7 +721,7 @@ function render(keepScroll){
         <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(t.title)}</div><div class="n">${esc(t.sub||(n?n+" Tage":"Lotse plant sie gerade mit dir"))}</div><div class="tags"><span class="tag cheap">${status}</span>${TEMPO[t.tempo]?`<span class="tag">Tempo ${TEMPO[t.tempo].name.toLowerCase()}</span>`:""}</div></div></a>`;
     };
     h=`<div class="titlebox"><h1>Meine Reisen</h1></div>
-      <button class="btn pri" id="newtrip" style="width:100%;height:54px;font-size:17px;margin-top:4px">+ Neue Reise planen</button>
+      <button class="btn pri" data-go="neu" style="width:100%;height:54px;font-size:17px;margin-top:4px">+ Neue Reise planen</button>
       <div class="label">GEPLANT</div>
       ${trips.map(card).join("")}
       <div class="label">VERGANGEN · IM REISEPROFIL AUSGEWERTET</div>
@@ -677,7 +735,7 @@ function render(keepScroll){
     hd=header("reisen");
     h=`<div class="titlebox"><div class="over">IN PLANUNG</div><h1>${esc(PLAN.title)}</h1></div>
       <div class="card" style="background:var(--sea)"><b style="font-size:17px">Diese Reise ist noch leer.</b><div style="font-size:15px;margin-top:4px;line-height:1.45">Erzähl Lotse, wohin du willst, wann, wie du unterwegs bist und wie viel du pro Tag sehen willst. Er schlägt eine Route vor und legt den Plan an.</div>
-        <button class="btn pri" data-go="chat" style="margin-top:10px;height:44px;font-size:16px">Mit Lotse planen</button></div>
+        <button class="btn pri" data-go="neu/verstanden" style="margin-top:10px;height:44px;font-size:16px">Weiter planen</button></div>
       <div class="foot">${PLAN.id!==TRIP.id?`<button class="btn" id="deltrip" style="height:40px;font-size:15px">Diese Reise löschen</button>`:""}</div>`;
     setBar("Wohin soll es gehen?");
   }
@@ -794,13 +852,244 @@ function setTempo(k,byUser){
   if(byUser){ pendingNotes.push(`[Info: Ich habe das Tempo auf „${TEMPO[k].name}“ gestellt (${TEMPO[k].pts}).]`); toast(`Tempo „${TEMPO[k].name}“${full.length?" · zu voll: Tag "+full.join(", "):""}`); }
   render(true); return full;
 }
+/* ---------- Neue Reise: Start, „Das habe ich verstanden“, Schritt 1–3 ---------- */
+const MIC_SVG=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
+const MONTHS=["Jänner","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const UNTERWEGS={mietauto:"Mietauto",auto:"Eigenes Auto",oeffis:"Öffis",zu_fuss:"Zu Fuß",fahrrad:"Fahrrad"};
+const WISH_CHIPS=["Aussichtspunkte","Gutes Essen","Zeitgeschichte","Strände","Günstig parken"];
+const isoD=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const parseD=s=>s?new Date(s+"T12:00:00"):null;
+let calMonth=null, neuText="", neuTyping=false;
+function draft(){ return PLAN&&!PLAN.days.length?PLAN:null; }
+function brief(){ const t=draft(); if(!t) return {}; if(!t.brief) t.brief={}; return t.brief; }
+function ensureDraft(fresh){
+  let t=STORE.trips.find(x=>!x.days.length);
+  if(!t){ t={id:"r"+Date.now().toString(36),title:"Neue Reise",sub:"",start:null,tempo:null,info:"",tags:[],places:[],days:[],brief:{},updated:0}; STORE.trips.push(t); }
+  if(fresh){ t.brief={}; t.title="Neue Reise"; lsSet(chatKeyOf(t.id),""); }
+  if(!t.brief) t.brief={};
+  if(PLAN.id!==t.id) switchTrip(t.id); else if(fresh) loadChat();
+  return t;
+}
+function rangeText(b){
+  const a=parseD(b.zeitraum&&b.zeitraum.start), e=parseD(b.zeitraum&&b.zeitraum.ende); if(!a) return "";
+  if(!e) return `ab ${fmtD(a)}`;
+  const n=Math.round((e-a)/864e5)+1;
+  return `${WD[a.getDay()]} ${a.getDate()}.${a.getMonth()!==e.getMonth()?" "+MONTHS[a.getMonth()]:""} bis ${WD[e.getDay()]} ${e.getDate()}. ${MONTHS[e.getMonth()]} · ${n} Tag${n>1?"e":""}`;
+}
+function busy2(on,t,sm){ $("busyov").style.display=on?"flex":"none"; if(t) $("busyt").textContent=t; $("busys").textContent=sm||""; }
+function needPw(){ toast("Bitte zuerst das Lotse-Passwort eingeben"); go("chat"); }
+// Sprechen in ein Feld oder an eine Funktion
+function dictate(btn,onPart,onDone){
+  if(!SR){ toast("Spracheingabe geht in diesem Browser nicht. Bitte tippen."); return; }
+  if(listening){ stopListen(); return; }
+  if("speechSynthesis" in window) speechSynthesis.cancel();
+  rec=new SR(); rec.lang="de-DE"; rec.interimResults=true; rec.continuous=false;
+  let fin="", last="";
+  rec.onresult=e=>{ let t=""; for(let i=0;i<e.results.length;i++){ t+=e.results[i][0].transcript; if(e.results[i].isFinal) fin=t; } last=t; onPart&&onPart(t); };
+  rec.onerror=e=>{ if(e.error==="not-allowed") toast("Bitte erlaube Lotse den Zugriff aufs Mikrofon."); };
+  rec.onend=()=>{ listening=false; btn&&btn.classList.remove("on"); const t=(fin||last).trim(); if(t) onDone&&onDone(t); };
+  try{ rec.start(); listening=true; btn&&btn.classList.add("on"); }catch(e){ listening=false; }
+}
+const VERSTANDEN_TOOL={name:"verstanden",description:"Hält fest, was du von der geplanten Reise verstanden hast.",input_schema:{type:"object",properties:{
+  ziel:{type:"object",properties:{wert:{type:"string"},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
+  zeitraum:{type:"object",properties:{wert:{type:"string",description:"z. B. 'Mitte Mai 2027 · 7 Tage'"},start:{type:"string",description:"JJJJ-MM-TT"},ende:{type:"string",description:"JJJJ-MM-TT"},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string",description:"Rückfrage bei prüfen, z. B. 'Meinst du 15. bis 21. Mai?'"}},required:["status"]},
+  unterwegs:{type:"object",properties:{wert:{type:"string",description:"z. B. 'Mietauto ab Sevilla'"},art:{type:"string",enum:Object.keys(UNTERWEGS)},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
+  tempo:{type:"object",properties:{wert:{type:"string",enum:["viel","mittel","ruhig"]},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
+  uhrzeit:{type:"object",properties:{ab:{type:"string",description:"HH:MM"},bis:{type:"string",description:"HH:MM"},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
+  wuensche:{type:"object",properties:{wert:{type:"string",description:"Stichworte, z. B. 'Küste, Leuchttürme, Hafenorte'"},text:{type:"string",description:"Wünsche ausführlicher in einem Satz"},status:{type:"string",enum:["passt","prüfen","fehlt"]}},required:["status"]},
+  frage:{type:"object",properties:{text:{type:"string"},antworten:{type:"array",maxItems:3,items:{type:"string"}}},required:["text"]}
+},required:["ziel","zeitraum","unterwegs","tempo","uhrzeit","wuensche","frage"]}};
+async function understand(text){
+  if(!LOTSE_SERVER||!pw){ needPw(); return; }
+  const b=brief(); const t=draft(); if(!t) return;
+  busy2(true,"Lotse hört zu …","Gleich siehst du, was ich verstanden habe.");
+  const now=new Date();
+  const sys=`Du bist Lotse, ein Reiseplaner. Die Person erzählt von einer geplanten Reise. Halte fest, was du verstanden hast, und rufe IMMER das Werkzeug verstanden auf, ohne weiteren Text.
+Heute ist ${now.toLocaleDateString("de-AT")}. Datumsangaben ohne Jahr meinen das nächste Vorkommen in der Zukunft.
+- status passt: klar gesagt. prüfen: du hast etwas angenommen oder ausgelegt (z. B. „Mitte Mai, eine Woche“ → 15. bis 21. Mai); dann in hinweis eine kurze Rückfrage („Meinst du 15. bis 21. Mai?“). fehlt: nichts dazu gesagt.
+- Zeitraum: start und ende immer als konkrete Daten, sobald du sie ableiten kannst. wert kurz in Worten der Person, z. B. „Mitte Mai 2027 · 7 Tage“.
+- Werte kurz wie auf einer Karteikarte (höchstens 6 Wörter), in den Worten der Person.
+- Tempo: viel = 5–6 Stopps am Tag, mittel = 3–4, ruhig = gemäßigt 2–3. Leite es ab, wenn es klar ist („gemütlich“ → ruhig, „ich will viel sehen“ → viel), sonst fehlt.
+- Uhrzeit: ab wann sie morgens los will und bis wann am Abend. Sonst fehlt.
+- frage: die EINE wichtigste offene Sache als kurze, freundliche Frage, mit bis zu 3 kurzen Antworten zum Antippen. Reihenfolge: Ziel, Zeitraum, Unterwegs, Tempo, Uhrzeit, Wünsche; „fehlt“ vor „prüfen“. Ist alles klar: frage.text = „Passt alles? Dann schlage ich dir die Route vor.“ ohne antworten.
+- Behalte, was bisher verstanden wurde, außer die Person ändert es. Eine Antwort auf deine letzte Frage bezieht sich auf diese Frage.`;
+  const prev=Object.keys(b).length?`Bisher verstanden: ${JSON.stringify({ziel:b.ziel,zeitraum:b.zeitraum,unterwegs:b.unterwegs,tempo:b.tempo,uhrzeit:b.uhrzeit,wuensche:b.wuensche,frage:b.frage&&b.frage.text})}\n\n`:"";
+  try{
+    const res=await api("/chat",{method:"POST",body:JSON.stringify({system:sys,tools:[VERSTANDEN_TOOL],messages:[{role:"user",content:prev+"Die Person sagt: "+text}],max_tokens:1500})});
+    const u=(res.content||[]).find(x=>x.type==="tool_use"&&x.name==="verstanden");
+    if(!u) throw new Error("Lotse hat keine Zusammenfassung geliefert. Bitte nochmal versuchen.");
+    const keep=b.said||[]; t.brief={...b,...u.input,said:keep.concat(text).slice(-8)};
+    const nb=t.brief;
+    if(nb.ziel&&nb.ziel.wert) t.title=nb.ziel.wert;
+    if(nb.tempo&&TEMPO[nb.tempo.wert]) t.tempo=nb.tempo.wert;
+    if(nb.zeitraum&&/^\d{4}-\d{2}-\d{2}$/.test(nb.zeitraum.start||"")) t.start=nb.zeitraum.start;
+    savePlan();
+    busy2(false);
+    if(route.name==="neu"&&route.step==="verstanden") render(true); else go("neu/verstanden");
+  }catch(e){ busy2(false); if(e.status===401){ pw=""; lsSet(LS_PW,""); needPw(); } else toast("Lotse ist gerade nicht erreichbar: "+e.message); }
+}
+function stepNav(n,label){ const b=brief(); return (b.said&&b.said.length)?{label:"Übernehmen",go:"back"}:{label:n<3?"Weiter":"Route vorschlagen",go:n<3?"neu/"+(n+1):"plan"}; }
+function renderNeu(step){
+  const b=brief(), back=(n)=>`<div style="display:flex;align-items:center;width:100%"><button class="back" data-back="${n}" aria-label="Zurück">${I.back}</button>${I.logo}</div>`;
+  if(step===""){
+    const next=STORE.trips.filter(t=>t.days.length&&t.start&&parseD(t.start)>=new Date(new Date().setHours(0,0,0,0))).sort((x,y)=>x.start<y.start?-1:1)[0];
+    const open=STORE.trips.find(t=>!t.days.length&&t.brief&&t.brief.said&&t.brief.said.length);
+    const hd=`<button class="logo" aria-label="lotse" style="cursor:default">${I.logo}</button><div class="right"><button class="roundbtn" data-go="reisen" aria-label="Meine Reisen" title="Meine Reisen">${I.menu}</button></div>`;
+    const h=`<div class="neu"><h1 class="big">Wohin soll’s gehen?</h1>
+      <div class="bubble"><div class="who">LOTSE</div>Erzähl mir von deiner Reise: wohin, wann, wie du unterwegs bist und was dir wichtig ist. Den Rest fülle ich aus.</div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:10px">
+        <button class="bigmic" id="bigmic" aria-label="Tippen und erzählen">${MIC_SVG(44)}</button>
+        <span style="font-size:18px;font-weight:700;margin-top:8px" id="bigmicl">Tippen und erzählen</span>
+        <a href="#" id="typeit" style="font-size:15px;color:var(--acc);font-weight:700">oder lieber schreiben</a></div>
+      <div id="heard" class="bubble me" style="display:${neuText?"block":"none"}">${esc(neuText)}</div>
+      <div id="typebox" style="display:${neuTyping?"block":"none"}"><div class="area" style="padding-bottom:14px"><textarea id="neutext" rows="3" placeholder="z. B. Mitte Mai eine Woche Andalusien, Mietauto ab Sevilla …"></textarea></div><button class="bigbtn" id="neusend" style="margin-top:10px;height:50px;font-size:17px">Los</button></div>
+      <div class="example"><div class="lab" style="font-size:12px;margin-bottom:4px">ZUM BEISPIEL</div>„Mitte Mai eine Woche Andalusien und Algarve, Mietauto ab Sevilla. Lieber Küste, gern Leuchttürme und kleine Hafenorte.“</div>
+      ${open?`<a class="vcard" href="#/neu/verstanden" data-trip2="${esc(open.id)}"><div style="flex:1"><div class="lab" style="font-size:12px">ANGEFANGEN</div><div class="v">${esc(open.title)}</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>`:""}
+      ${next?`<a class="vcard" href="#/reise" data-trip="${esc(next.id)}"><div style="flex:1"><div class="lab" style="font-size:12px">NÄCHSTE REISE</div><div class="v">${esc(next.title)}</div><div style="font-size:14px;color:var(--muted)">in ${Math.round((parseD(next.start)-new Date().setHours(12,0,0,0))/864e5)} Tagen</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>`:""}
+      <div class="end"><button class="ghostbtn" id="stepbystep">Lieber Schritt für Schritt</button></div></div>`;
+    return [hd,h];
+  }
+  if(step==="verstanden"){
+    const st=x=>x&&x.status==="passt"?"passt":x&&x.status==="prüfen"?"pruefen":"fehlt";
+    const lbl={passt:"passt",pruefen:"prüfen",fehlt:"fehlt"};
+    const card=(k,go,x,val)=>{ const c=st(x); return `<a class="vcard ${c==="fehlt"?"fehlt":""}" href="#/${go}"><div style="flex:1;min-width:0"><div class="lab" style="font-size:12px">${k}</div><div class="v">${esc(val||"noch offen")}</div>${x&&x.hinweis&&c!=="passt"?`<div class="h">${esc(x.hinweis)}</div>`:""}</div><span class="st ${c}">${lbl[c]}</span></a>`; };
+    const z=b.zeitraum||{}, u=b.unterwegs||{}, tp=b.tempo||{}, uz=b.uhrzeit||{}, w=b.wuensche||{};
+    const ok=b.ziel&&b.ziel.wert&&z.start;
+    const fr=b.frage||{text:"Erzähl mir von deiner Reise, dann fülle ich das hier aus."};
+    const h=`<div class="neu" style="gap:9px"><h1 style="margin:0 0 4px">Das habe ich verstanden</h1>
+      ${card("REISEZIEL","neu/1",b.ziel,b.ziel&&b.ziel.wert)}
+      ${card("ZEITRAUM","neu/1",z,z.wert||rangeText(b))}
+      ${card("UNTERWEGS MIT","neu/2",u,u.wert||UNTERWEGS[u.art])}
+      ${card("TEMPO","neu/2",tp,TEMPO[tp.wert]?`${TEMPO[tp.wert].name} · ca. ${TEMPO[tp.wert].pts}`:"")}
+      ${card("UHRZEIT","neu/2",uz,uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}`:"")}
+      ${card("WÜNSCHE","neu/3",w,w.wert)}
+      <div class="bubble" style="margin-top:6px"><div class="who">LOTSE</div>${esc(fr.text)}</div>
+      ${(fr.antworten||[]).length?`<div class="chips">${fr.antworten.map(a=>`<button class="chip" data-ans="${esc(a)}">${esc(a)}</button>`).join("")}</div>`:""}
+      <div id="heard" class="bubble me" style="display:none"></div>
+      ${!SR?`<div class="field"><input id="ansin" placeholder="Antwort schreiben …"><button class="micbtn" id="anssend" aria-label="Senden">›</button></div>`:""}
+      <div class="end">${SR?`<button class="micbtn lg" id="ansmic" aria-label="Antwort sprechen">${MIC_SVG(24)}</button>`:""}<button class="bigbtn" id="planbtn" ${ok?"":"disabled"}>Route vorschlagen</button></div></div>`;
+    return [back("neu"),h];
+  }
+  const n=+step, nav=stepNav(n);
+  const top=`<div style="display:flex;align-items:center;width:100%"><button class="back" data-back="neu/verstanden" aria-label="Zurück">${I.back}</button>${I.logo}<span class="mono" style="margin-left:auto;font-size:14px;font-weight:500">SCHRITT ${n}/3</span></div>`;
+  const prog=`<div class="progress"><div style="width:${Math.round(n/3*100)}%"></div></div>`;
+  const end=`<div class="end"><button class="bigbtn" id="stepgo">${nav.label}</button></div>`;
+  if(n===1){
+    const z=b.zeitraum||{}, a=parseD(z.start), e=parseD(z.ende);
+    if(!calMonth) calMonth=a?new Date(a.getFullYear(),a.getMonth(),1):new Date(new Date().getFullYear(),new Date().getMonth()+1,1);
+    const y=calMonth.getFullYear(), m=calMonth.getMonth(), first=new Date(y,m,1), off=(first.getDay()+6)%7, dim=new Date(y,m+1,0).getDate();
+    const today=new Date(); today.setHours(0,0,0,0);
+    let g=""; for(let i=0;i<off;i++) g+="<span></span>";
+    for(let d=1;d<=dim;d++){ const dt=new Date(y,m,d,12); const iso=isoD(dt);
+      const edge=(z.start===iso)||(z.ende===iso), mid=a&&e&&dt>a&&dt<e;
+      g+=`<button data-cal="${iso}" class="${edge?"edge":mid?"mid":""}" ${dt<today?"disabled":""}>${d}</button>`; }
+    const h=`<div class="neu" style="gap:10px">${prog}<h1 style="margin:4px 0 0">Wohin und wann?</h1>
+      <label class="lab" for="ziel">REISEZIEL</label>
+      <div class="field"><input id="ziel" value="${esc(b.ziel&&b.ziel.wert||"")}" placeholder="z. B. Andalusien & Algarve"><button class="micbtn" id="zielmic" aria-label="Reiseziel sprechen">${MIC_SVG(22)}</button></div>
+      <div class="lab" style="margin-top:8px">ZEITRAUM</div>
+      <div class="cal"><div class="hd"><button data-mon="-1" aria-label="Voriger Monat">‹</button><span style="font-size:17px;font-weight:700">${MONTHS[m]} ${y}</span><button data-mon="1" aria-label="Nächster Monat">›</button></div>
+        <div class="wd"><span>MO</span><span>DI</span><span>MI</span><span>DO</span><span>FR</span><span>SA</span><span>SO</span></div><div class="grid">${g}</div></div>
+      <div style="font-size:17px;font-weight:700">${a?esc(rangeText(b))+(e?"":" · Enddatum antippen"):"Ersten Tag antippen, dann den letzten"}</div>${end}</div>`;
+    return [top,h];
+  }
+  if(n===2){
+    const u=b.unterwegs||{}, uz=b.uhrzeit||{}, tp=(b.tempo&&b.tempo.wert)||"";
+    const h=`<div class="neu">${prog}<h1 style="margin:4px 0 0">Wann und womit?</h1>
+      <p class="sub">So lange plant Lotse deine Tage. Einzelne Tage kannst du später ändern.</p>
+      <div class="times"><div class="timebox"><label for="ab">AB</label><input id="ab" type="text" inputmode="numeric" value="${esc(uz.ab||"08:30")}"></div><div class="timebox"><label for="bis">BIS</label><input id="bis" type="text" inputmode="numeric" value="${esc(uz.bis||"20:00")}"></div></div>
+      <div class="lab" style="margin-top:10px">UNTERWEGS MIT</div>
+      <div class="chips">${Object.entries(UNTERWEGS).map(([k,v])=>`<button class="chip ${u.art===k?"on":""}" data-art="${k}">${v}</button>`).join("")}</div>
+      <label class="lab" for="mittel">ODER IN EIGENEN WORTEN</label>
+      <div class="area"><textarea id="mittel" rows="2" placeholder="z. B. Mietauto ab Flughafen Sevilla, in Gibraltar zu Fuß über die Grenze.">${esc(u.wert&&u.wert!==UNTERWEGS[u.art]?u.wert:"")}</textarea><button class="micbtn" id="mittelmic" aria-label="Verkehrsmittel sprechen">${MIC_SVG(22)}</button></div>
+      <div class="lab" style="margin-top:10px">TEMPO · WIE VIEL PRO TAG?</div>
+      <div class="seg" style="margin-top:0">${Object.entries(TEMPO).map(([k,t])=>`<button data-btempo="${k}" class="${tp===k?"on":""}"><b>${t.name}</b><span>ca. ${t.pts.replace(" am Tag","")}</span></button>`).join("")}</div>${end}</div>`;
+    return [top,h];
+  }
+  const w=b.wuensche||{};
+  const h=`<div class="neu">${prog}<h1 style="margin:4px 0 0">Was ist dir wichtig?</h1>
+    <p class="sub">Und wann soll Lotse dich unterwegs ansprechen?</p>
+    <label class="lab" for="wunsch">DEINE WÜNSCHE</label>
+    <div class="area"><textarea id="wunsch" rows="6" placeholder="z. B. Warne mich, wenn ein schöner Aussichtspunkt kommt. Lieber Küste als Landesinneres, gern Leuchttürme und kleine Hafenorte.">${esc(w.text||w.wert||"")}</textarea><button class="micbtn" id="wunschmic" aria-label="Wünsche sprechen">${MIC_SVG(22)}</button></div>
+    <div class="lab" style="margin-top:4px">ZUM ANTIPPEN</div>
+    <div class="chips">${WISH_CHIPS.map(c=>`<button class="chip" data-wish="${c}" style="height:40px">+ ${c}</button>`).join("")}</div>${end}</div>`;
+  return [top,h];
+}
+function saveStep(n){
+  const t=draft(); if(!t) return; const b=brief();
+  if(n===1){ const v=$("ziel").value.trim(); if(v){ b.ziel={wert:v,status:"passt"}; t.title=v; } else b.ziel={status:"fehlt"};
+    if(b.zeitraum&&b.zeitraum.start){ b.zeitraum.status=b.zeitraum.ende?"passt":"prüfen"; b.zeitraum.wert=rangeText(b); b.zeitraum.hinweis=b.zeitraum.ende?"":"Bis wann?"; t.start=b.zeitraum.start; } }
+  if(n===2){ const tm=x=>{ const m=String(x||"").match(/(\d{1,2})[:.h ]?(\d{2})?/); return m?String(Math.min(23,+m[1])).padStart(2,"0")+":"+(m[2]||"00"):""; };
+    b.uhrzeit={ab:tm($("ab").value),bis:tm($("bis").value),status:"passt"};
+    const own=$("mittel").value.trim(), art=(b.unterwegs||{}).art;
+    b.unterwegs={art,wert:own||UNTERWEGS[art]||"",status:own||art?"passt":"fehlt"};
+    if(b.tempo&&TEMPO[b.tempo.wert]){ b.tempo.status="passt"; t.tempo=b.tempo.wert; } }
+  if(n===3){ const v=$("wunsch").value.trim(); b.wuensche=v?{wert:v.length>60?v.slice(0,57)+" …":v,text:v,status:"passt"}:{status:"fehlt"}; }
+  savePlan();
+}
+async function planFromBrief(){
+  const t=draft(); if(!t) return; const b=brief(), z=b.zeitraum||{};
+  if(!(b.ziel&&b.ziel.wert)||!z.start){ toast("Mir fehlen noch Reiseziel und Zeitraum"); go("neu/1"); return; }
+  if(!LOTSE_SERVER||!pw){ needPw(); return; }
+  const a=parseD(z.start), e=parseD(z.ende||z.start), n=Math.round((e-a)/864e5)+1;
+  const lines=[`Ziel: ${b.ziel.wert}`,`Zeitraum: ${z.start} bis ${z.ende||z.start} (${n} Tage, Tag 1 = ${z.start})`,
+    b.unterwegs&&b.unterwegs.wert?`Unterwegs: ${b.unterwegs.wert}`:"",TEMPO[(b.tempo||{}).wert]?`Tempo: ${TEMPO[b.tempo.wert].name} (${TEMPO[b.tempo.wert].pts})`:"Tempo: nicht gesagt, nimm Mittel",
+    b.uhrzeit&&b.uhrzeit.ab?`Tagesprogramm von ${b.uhrzeit.ab} bis ${b.uhrzeit.bis||"20:00"}`:"",b.wuensche&&(b.wuensche.text||b.wuensche.wert)?`Wünsche: ${b.wuensche.text||b.wuensche.wert}`:"",
+    b.said&&b.said.length?`So hat die Person es erzählt: „${b.said.join(" … ")}“`:""].filter(Boolean);
+  busy2(true,"Lotse plant deine Route …",`${n} Tage, Übernachtungen und Stopps. Das dauert etwa eine halbe Minute.`);
+  await send("Reise-Steckbrief:\n"+lines.join("\n")+"\n\nBitte schlag mir jetzt die Route vor und leg sie mit set_trip an.",{stay:true,label:"Route vorschlagen für "+b.ziel.wert});
+  busy2(false);
+  if(PLAN.days.length){ go("reise"); toast("Dein Routenvorschlag. Alles lässt sich ändern."); }
+  else { toast("Das hat nicht geklappt. Schau im Gespräch, was Lotse sagt."); go("chat"); }
+}
+function bindNeu(step){
+  const t=draft();
+  if(step===""){
+    const mic=$("bigmic"), heard=$("heard"), lab=$("bigmicl");
+    if(mic) mic.onclick=()=>{ if(!SR){ neuTyping=true; render(true); return; } ensureDraft(true); neuText="";
+      dictate(mic,x=>{ heard.style.display="block"; heard.textContent=x; lab.textContent="Ich höre zu … tippen zum Beenden"; },x=>{ neuText=""; understand(x); }); };
+    const ty=$("typeit"); if(ty) ty.onclick=e=>{ e.preventDefault(); neuTyping=!neuTyping; render(true); if(neuTyping) setTimeout(()=>$("neutext").focus(),50); };
+    const ns=$("neusend"); if(ns) ns.onclick=()=>{ const v=$("neutext").value.trim(); if(!v) return; ensureDraft(true); neuTyping=false; understand(v); };
+    const sb=$("stepbystep"); if(sb) sb.onclick=()=>{ ensureDraft(true); calMonth=null; go("neu/1"); };
+    document.querySelectorAll("[data-trip2]").forEach(a=>a.onclick=e=>{ e.preventDefault(); switchTrip(a.dataset.trip2); go("neu/verstanden"); });
+    return;
+  }
+  if(!t){ if($("busyov").style.display!=="flex") go("neu"); return; }
+  if(step==="verstanden"){
+    document.querySelectorAll("[data-ans]").forEach(c=>c.onclick=()=>understand(c.dataset.ans));
+    const am=$("ansmic"), heard=$("heard");
+    if(am) am.onclick=()=>dictate(am,x=>{ heard.style.display="block"; heard.textContent=x; },x=>understand(x));
+    const as=$("anssend"); if(as) as.onclick=()=>{ const v=$("ansin").value.trim(); if(v) understand(v); };
+    const pb=$("planbtn"); if(pb) pb.onclick=planFromBrief;
+    return;
+  }
+  const n=+step, b=brief(), nav=stepNav(n);
+  const goNext=()=>{ saveStep(n); if(nav.go==="back") goBack("neu/verstanden"); else if(nav.go==="plan") planFromBrief(); else go(nav.go); };
+  $("stepgo").onclick=goNext;
+  if(n===1){
+    $("zielmic").onclick=()=>dictate($("zielmic"),x=>$("ziel").value=x,()=>{});
+    document.querySelectorAll("[data-mon]").forEach(x=>x.onclick=()=>{ saveStep(1); calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+(+x.dataset.mon),1); render(true); });
+    document.querySelectorAll("[data-cal]").forEach(x=>x.onclick=()=>{ const v=$("ziel").value; const z=b.zeitraum=b.zeitraum||{}; const d=x.dataset.cal;
+      if(!z.start||z.ende||d<z.start){ z.start=d; z.ende=""; } else z.ende=d;
+      saveStep(1); render(true); $("ziel").value=v; });
+  }
+  if(n===2){
+    document.querySelectorAll("[data-art]").forEach(x=>x.onclick=()=>{ b.unterwegs=b.unterwegs||{}; b.unterwegs.art=x.dataset.art; document.querySelectorAll("[data-art]").forEach(y=>y.classList.toggle("on",y===x)); });
+    document.querySelectorAll("[data-btempo]").forEach(x=>x.onclick=()=>{ b.tempo={wert:x.dataset.btempo,status:"passt"}; document.querySelectorAll("[data-btempo]").forEach(y=>y.classList.toggle("on",y===x)); });
+    $("mittelmic").onclick=()=>dictate($("mittelmic"),x=>$("mittel").value=x,()=>{});
+  }
+  if(n===3){
+    $("wunschmic").onclick=()=>{ const pre=$("wunsch").value.trim(); dictate($("wunschmic"),x=>$("wunsch").value=(pre?pre+" ":"")+x,()=>{}); };
+    document.querySelectorAll("[data-wish]").forEach(x=>x.onclick=()=>{ const ta=$("wunsch"); const v=ta.value.trim(); if(!v.includes(x.dataset.wish)) ta.value=(v?v.replace(/[.\s]*$/,"")+", ":"")+x.dataset.wish; x.classList.add("on"); });
+  }
+}
 function bindView(){
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
   document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>goBack(b.dataset.back));
   document.querySelectorAll("#view [data-sacc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.sacc));
   document.querySelectorAll("#view [data-sno]").forEach(b=>b.onclick=()=>{ dismissSuggestion(b.dataset.sno); render(true); });
   document.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>{ go("chat"); setTimeout(()=>{ $("cin").value=b.dataset.say; autoSize(); $("cin").focus(); },50); });
-  document.querySelectorAll("[data-trip]").forEach(a=>a.onclick=e=>{ e.preventDefault(); switchTrip(a.dataset.trip); go(STORE.trips.find(t=>t.id===a.dataset.trip).days.length?"reise":"chat"); });
+  document.querySelectorAll("[data-trip]").forEach(a=>a.onclick=e=>{ e.preventDefault(); switchTrip(a.dataset.trip); go(STORE.trips.find(t=>t.id===a.dataset.trip).days.length?"reise":"neu/verstanden"); });
+  if(route.name==="neu") bindNeu(route.step);
   const nt=$("newtrip"); if(nt) nt.onclick=newTrip;
   const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; return; } deleteTrip(PLAN.id); };
   document.querySelectorAll("[data-tempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.tempo,true));
@@ -1009,6 +1298,7 @@ function NEW_TRIP_PROMPT(){ return `NEUE REISE: Diese Reise ist noch leer. So ge
 2. Dann schlägst du in 2–4 Sätzen die Route vor: Übernachtungsorte und Idee je Tag. Frag: „Soll ich das so anlegen?“ Hier darfst du ausnahmsweise etwas länger antworten, aber ohne Liste.
 3. Sagt die Person ja (oder bittet sie ausdrücklich, gleich anzulegen), rufst du set_trip auf: Titel, Startdatum, Tempo, kurze Infos (Anreise, mit wem, Besonderheiten wie Zeitzonen oder Feiertage) und alle Tage mit Titel, Kurzbeschreibung, Fortbewegung, Übernachtung und den Stopps je Tag. Stopps passend zum Tempo und zum Reiseprofil, Highlights mit genug Zeit; keine Lokale und Parkplätze (die sucht ihr später mit search_places). Notizen je Stopp höchstens 8 Wörter.
 4. Danach sagst du in 1–2 Sätzen, was du angelegt hast, und dass die Person im Plan alles ändern oder dich fragen kann. Ruf show_on_map mit day 0 auf.
+Kommt ein Reise-Steckbrief mit der Bitte, die Route vorzuschlagen, rufst du SOFORT set_trip auf, ohne Rückfrage: so viele Tage wie der Zeitraum, Startdatum aus dem Steckbrief, Tempo und Uhrzeiten beachten. Danach 1–2 Sätze, was du angelegt hast.
 Kein Startdatum bekannt: frag danach; ist nur der Monat bekannt, nimm einen sinnvollen Tag und sag es dazu.`; }
 function ctxLabel(){ return lastCtx; }
 
@@ -1142,13 +1432,13 @@ function pushUser(text){ const last=convo[convo.length-1]; if(last&&last.role===
 
 async function send(text,opts={}){
   text=(text||"").trim(); if(!text||busy) return;
-  if(route.name!=="chat"){ go("chat"); await new Promise(r=>setTimeout(r,30)); }
+  if(route.name!=="chat"&&!opts.stay){ go("chat"); await new Promise(r=>setTimeout(r,30)); }
   if(!LOTSE_SERVER){
     chatLog.push({who:"me",text}); chatLog.push({who:"note",text:"Lotse ist noch nicht mit der KI verbunden. Im Code bei LOTSE_SERVER die Adresse deines Vermittlers eintragen (Anleitung im Lotse-Dokument)."});
     saveChat(); renderChat(); return;
   }
-  if(!pw){ showPw(true); toast("Bitte zuerst das Lotse-Passwort eingeben"); $("cin").value=text; return; }
-  chatLog.push({who:"me",text}); renderChat();
+  if(!pw){ if(opts.stay){ needPw(); return; } showPw(true); toast("Bitte zuerst das Lotse-Passwort eingeben"); $("cin").value=text; return; }
+  chatLog.push({who:"me",text:opts.label||text}); renderChat();
   const beforeJSON=JSON.stringify(convo), notes=pendingNotes;
   stripThinking();
   repairHistory();
