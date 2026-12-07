@@ -751,6 +751,7 @@ function render(keepScroll){
     h=`<div class="titlebox"><div class="over">${d1.getDate()}.–${dn.getDate()}. ${dn.toLocaleDateString("de-AT",{month:"long",year:"numeric"}).toUpperCase()}</div><h1>${esc(PLAN.title)}</h1>
         <div class="stats"><span class="tag">${PLAN.days.length} Tage</span>${drive.length?`<span class="tag info">Fahrzeit ${fmtDur(s)} · ${fmtKm(m)}</span>`:""}${(PLAN.tags||[]).map(([t,c])=>`<span class="tag ${c||""}">${esc(t)}</span>`).join("")}</div></div>
       <div class="tempo"><div class="over" style="font-size:11px">TEMPO · WIE VIEL PRO TAG?</div><div class="seg">${Object.entries(TEMPO).map(([k,t])=>`<button data-tempo="${k}" class="${tempoKey()===k?"on":""}"><b>${t.name}</b><span>ca. ${t.pts.replace(" am Tag","")}</span></button>`).join("")}</div><div class="tsub">Lotse plant ca. ${tempo().pts} und sagt dir, wenn ein Tag zu voll wird.</div>${PLAN.days.some(d=>d.tempo)?`<div class="tsub">Eigenes Tempo: ${PLAN.days.filter(d=>d.tempo).map(d=>`Tag ${d.n} ${TEMPO[d.tempo].name.toLowerCase()}`).join(", ")}. Hier tippen gilt für alle Tage.</div>`:""}</div>
+      ${(()=>{ const gs=planDuplicates(); return gs.length?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">DOPPELT IM PLAN</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${esc(gs.map(dupText).join(", "))}. Ich behalte jeweils den ersten Eintrag.</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="dedup" style="height:42px;font-size:15px">Doppelte entfernen</button></div></div>`:""; })()}
       ${strip("all")}
       <div class="mapslot sticky" style="height:230px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
       <div class="label">DIE TAGE · ANTIPPEN FÜR DETAILS</div>
@@ -1178,6 +1179,7 @@ function bindView(){
   const nt=$("newtrip"); if(nt) nt.onclick=newTrip;
   const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; dt.style.color="var(--acc)"; return; } deleteTrip(PLAN.id); };
   document.querySelectorAll("[data-tempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.tempo,true));
+  const dd=$("dedup"); if(dd) dd.onclick=()=>{ const n=removeDuplicates(); toast(`${n} doppelte${n>1?"":"r"} Eintr${n>1?"äge":"ag"} entfernt`); };
   document.querySelectorAll("[data-dtempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.dtempo,true,route.n));
   const tog=$("sugtog"); if(tog) tog.onclick=()=>{ sugOpen=!sugOpen; render(true); };
   const wc=$("warnchat"), wo=$("warnok");
@@ -1377,6 +1379,8 @@ Herkunft der Orte: „von dir“ = von der Person gewünscht, „Vorschlag von L
 Aktueller Plan (id · Name · Kategorie · Herkunft · Notiz), je Tag in Reihenfolge der Route:
 ${days}
 
+Von der App geprüft (verlässlich, nimm das statt eigener Vermutungen): ${(()=>{ const gs=planDuplicates(); return gs.length?"Doppelt im Plan: "+gs.map(g=>dupText(g)+" – ids "+[g.keep,...g.dup].map(p=>p.id).join(", ")).join("; ")+". Zum Entfernen remove_place mit der id des späteren Eintrags.":"Keine doppelten Orte im Plan."; })()} Stopps je Tag: ${PLAN.days.map(d=>`Tag ${d.n}: ${dayCount(d)}`).join(", ")}.
+
 Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}. Die Person sieht gerade: ${ctxLabel()}.`;
 }
 let lastCtx="Übersicht der Reise";
@@ -1394,6 +1398,24 @@ const normName=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").
 function findDup(name,lat,lng,cat,list){
   const n=normName(name);
   return (list||PLAN.places).find(p=>p.cat!=="park"&&(cat!=="bett"||p.cat==="bett")&&cat!=="park"&&((n&&normName(p.name)===n)||(p.cat!=="bett"&&cat!=="bett"&&isFinite(lat)&&isFinite(lng)&&kmBetween(p,{lat,lng})<0.04)));
+}
+function planDuplicates(){
+  const out=[], seen=[];
+  const order=[]; PLAN.days.forEach(d=>orderedPlaces(d).forEach(p=>{ if(!order.includes(p)) order.push(p); }));
+  PLAN.places.forEach(p=>{ if(!order.includes(p)) order.push(p); });
+  order.filter(p=>p.cat!=="bett"&&p.cat!=="park").forEach(p=>{
+    const first=findDup(p.name,p.lat,p.lng,p.cat,seen);
+    if(first){ let g=out.find(x=>x.keep===first); if(!g) out.push(g={keep:first,dup:[]}); g.dup.push(p); } else seen.push(p);
+  });
+  return out;
+}
+const dupText=g=>`„${g.keep.name}“ (Tag ${[...new Set([g.keep,...g.dup].flatMap(p=>p.days))].sort((a,b)=>a-b).join(" und ")})`;
+function removeDuplicates(){
+  const gs=planDuplicates(); if(!gs.length) return 0;
+  const ids=new Set(gs.flatMap(g=>g.dup.map(p=>p.id)));
+  PLAN.places=PLAN.places.filter(p=>!ids.has(p.id)); PLAN.days.forEach(d=>{ if(d.stops) d.stops=d.stops.filter(id=>!ids.has(id)); });
+  pendingNotes.push(`[Info: Die App hat doppelte Orte entfernt: ${gs.map(dupText).join(", ")}. Die erste Nennung bleibt.]`);
+  changed(); return ids.size;
 }
 async function setTrip(a){
   if(!Array.isArray(a.days)||!a.days.length) return {error:"days fehlt"};
@@ -1545,9 +1567,10 @@ async function send(text,opts={}){
   try{
     for(let round=0;round<5;round++){
       repairHistory();
-      const res=await api("/chat",{method:"POST",body:JSON.stringify({system:sys,tools:TOOLS,messages:convo,max_tokens:opts.maxTok||(PLAN.days.length?1500:4000)})});
+      const res=await api("/chat",{method:"POST",body:JSON.stringify({system:sys,tools:TOOLS,messages:convo,max_tokens:opts.maxTok||(PLAN.days.length?3000:4000)})});
       convo.push({role:"assistant",content:res.content});
-      const t=(res.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
+      let t=(res.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
+      if(res.stop_reason==="max_tokens") t=t?t+" … [Antwort abgeschnitten. Ist die neue worker.js in Cloudflare eingespielt?]":"[Lotse ist mit dem Nachdenken nicht fertig geworden und hat keine Antwort geschickt. Bitte nochmal fragen. Ist die neue worker.js in Cloudflare eingespielt?]";
       if(t){ chatLog.push({who:"lotse",text:t}); spoken+=(spoken?" ":"")+t; renderChat(); if(route.name!=="chat") $("chatb").classList.add("new"); }
       const uses=(res.content||[]).filter(b=>b.type==="tool_use");
       if(!uses.length) break;
