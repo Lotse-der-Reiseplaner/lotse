@@ -1364,6 +1364,7 @@ So arbeitest du:
 - Mit show_on_map öffnest du einen Tag oder Ort in der App, wenn die Person etwas sehen will.
 - Erfinde keine Fakten. Öffnungszeiten, Preise und Eintritt nennst du nur, wenn du dir sicher bist, sonst sagst du, dass man es prüfen sollte.
 - Wünscht die Person eine andere Strecke (Küste, keine Autobahn, nicht über eine bestimmte Stadt), nutze set_route_options mit Autobahn meiden und/oder Wegpunkten. Sag danach, was es an Zeit kostet. Ist eine Küstenstraße geografisch nicht möglich (z. B. Nationalpark Doñana zwischen Huelva und Cádiz), sag das ehrlich und biete die beste Alternative an.
+- Behalte immer ALLE Tage im Blick, auch wenn die Person gerade einen Tag ansieht: nichts doppelt, Wege in sinnvoller Reihenfolge, kein Tag zu voll, keiner leer. Nach jeder Änderung bekommst du in plan_jetzt den aktuellen Stand; plane damit weiter.
 - Beachte die Fahrzeiten. Schlag nichts vor, was sich am Tag zeitlich nicht ausgeht, oder sag offen, was es kostet.
 - Antworte nur zur Reise. Bei anderen Themen lenkst du freundlich zurück.
 
@@ -1455,6 +1456,13 @@ async function setTrip(a){
   changed(); if(route.name==="chat") render(true);
   const full=days.filter(dayTooFull).map(d=>d.n);
   return {ok:true,titel:PLAN.title,tage:days.length,orte:places.length,nicht_gefunden:missing,doppelt_weggelassen:dups,zu_voll:full,hinweis:"Der Plan ist angelegt. Fahrzeiten berechnet die App gerade."};
+}
+// Nach jeder Änderung bekommt Lotse den aktuellen Stand aller Tage zurück, damit er in derselben Antwort nicht mit altem Stand weiterplant
+const CHANGING=["add_place","remove_place","move_place","update_place","set_trip","set_tempo","set_route_options"];
+function compactPlan(){
+  const gs=planDuplicates();
+  return {tage:PLAN.days.map(d=>`Tag ${d.n}${d.tempo?" ("+TEMPO[d.tempo].name+")":""}: `+orderedPlaces(d).filter(p=>p.cat!=="park").map(p=>`${p.name} [${p.id}${p.cat==="bett"?", Übernachtung":""}]`).join(" → ")+` · ${dayCount(d)} Stopps${dayTooFull(d)?" · ZU VOLL":""}`),
+          doppelt:gs.length?gs.map(dupText).join("; "):"keine"};
 }
 async function runTool(name,a){
   if(name==="add_place"){
@@ -1579,7 +1587,8 @@ async function send(text,opts={}){
       const uses=(res.content||[]).filter(b=>b.type==="tool_use");
       if(!uses.length) break;
       const results=[];
-      for(const u of uses){ let out; try{ out=await runTool(u.name,u.input||{}); }catch(e){ out={error:e.message}; } results.push({type:"tool_result",tool_use_id:u.id,content:JSON.stringify(out),...(out&&out.error?{is_error:true}:{})}); }
+      for(const u of uses){ let out; try{ out=await runTool(u.name,u.input||{}); }catch(e){ out={error:e.message}; }
+        if(CHANGING.includes(u.name)&&out&&!out.error) out={...out,plan_jetzt:compactPlan()}; results.push({type:"tool_result",tool_use_id:u.id,content:JSON.stringify(out),...(out&&out.error?{is_error:true}:{})}); }
       convo.push({role:"user",content:results});
     }
     stripThinking(); trimHistory();
