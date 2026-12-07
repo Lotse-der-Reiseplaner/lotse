@@ -1356,7 +1356,7 @@ Deine Antworten werden oft im Auto vorgelesen. Darum: höchstens 2–4 kurze Sä
 So arbeitest du:
 - Der Plan gehört der Person. Trag einen Ort mit add_place nur ein, wenn sie es ausdrücklich will („setz …“, „trag … ein“, „nimm … dazu“, „ich will zu …“).
 - Eigene Ideen zeigst du IMMER mit dem Werkzeug suggest_places (höchstens 3), nie nur im Text. Sobald du einen konkreten Ort empfiehlst, rufst du suggest_places auf, damit die Person ihn per Knopf übernehmen kann. Im Text sagst du dazu nur einen kurzen Satz.
-- Schlag nichts vor und trag nichts ein, was schon im Plan steht (auch nicht an einem anderen Tag); die App weist Doppeltes zurück.
+- Schlag nichts vor und trag nichts ein, was schon im Plan steht (auch nicht an einem anderen Tag); die App weist Doppeltes zurück. Ein Übernachtungsort darf mehrmals vorkommen (z. B. Start und Ende in derselben Stadt), die Programmpunkte dort sind aber an jedem Tag andere.
 - Löschen und Verschieben nur auf ausdrücklichen Wunsch. Nach jeder Änderung kurz bestätigen, was du gemacht hast.
 - Ist unklar, welcher Tag oder welcher Ort gemeint ist, frag kurz nach.
 - Liefere bei add_place und suggest_places einen präzisen Suchbegriff mit Stadt und möglichst genaue Koordinaten.
@@ -1379,7 +1379,7 @@ Herkunft der Orte: „von dir“ = von der Person gewünscht, „Vorschlag von L
 Aktueller Plan (id · Name · Kategorie · Herkunft · Notiz), je Tag in Reihenfolge der Route:
 ${days}
 
-Von der App geprüft (verlässlich, nimm das statt eigener Vermutungen): ${(()=>{ const gs=planDuplicates(); return gs.length?"Doppelt im Plan: "+gs.map(g=>dupText(g)+" – ids "+[g.keep,...g.dup].map(p=>p.id).join(", ")).join("; ")+". Zum Entfernen remove_place mit der id des späteren Eintrags.":"Keine doppelten Orte im Plan."; })()} Stopps je Tag: ${PLAN.days.map(d=>`Tag ${d.n}: ${dayCount(d)}`).join(", ")}.
+Von der App geprüft (verlässlich, nimm das statt eigener Vermutungen): ${(()=>{ const gs=planDuplicates(); return gs.length?"Doppelt im Plan: "+gs.map(g=>dupText(g)+" – ids "+[g.keep,...g.dup].map(p=>p.id).join(", ")).join("; ")+". Zum Entfernen remove_place mit der id des späteren Eintrags; steht ein Eintrag an mehreren Tagen, mit move_place auf einen Tag setzen.":"Keine doppelten Orte im Plan."; })()} Stopps je Tag: ${PLAN.days.map(d=>`Tag ${d.n}: ${dayCount(d)}`).join(", ")}.
 
 Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}. Die Person sieht gerade: ${ctxLabel()}.`;
 }
@@ -1407,6 +1407,9 @@ function planDuplicates(){
     const first=findDup(p.name,p.lat,p.lng,p.cat,seen);
     if(first){ let g=out.find(x=>x.keep===first); if(!g) out.push(g={keep:first,dup:[]}); g.dup.push(p); } else seen.push(p);
   });
+  // ein Programmpunkt, der als ein Eintrag an mehreren Tagen steht (Übernachtung und Parken dürfen das)
+  seen.filter(p=>p.days.length>1&&!out.some(g=>g.keep===p)).forEach(p=>out.push({keep:p,dup:[],multi:true}));
+  out.forEach(g=>{ if(g.keep.days.length>1) g.multi=true; });
   return out;
 }
 const dupText=g=>`„${g.keep.name}“ (Tag ${[...new Set([g.keep,...g.dup].flatMap(p=>p.days))].sort((a,b)=>a-b).join(" und ")})`;
@@ -1414,6 +1417,7 @@ function removeDuplicates(){
   const gs=planDuplicates(); if(!gs.length) return 0;
   const ids=new Set(gs.flatMap(g=>g.dup.map(p=>p.id)));
   PLAN.places=PLAN.places.filter(p=>!ids.has(p.id)); PLAN.days.forEach(d=>{ if(d.stops) d.stops=d.stops.filter(id=>!ids.has(id)); });
+  gs.filter(g=>g.multi).forEach(g=>{ const p=g.keep, keepDay=Math.min(...p.days); p.days=[keepDay]; PLAN.days.forEach(d=>{ if(d.n!==keepDay&&d.stops) d.stops=d.stops.filter(id=>id!==p.id); }); ids.add(p.id+"@"); });
   pendingNotes.push(`[Info: Die App hat doppelte Orte entfernt: ${gs.map(dupText).join(", ")}. Die erste Nennung bleibt.]`);
   changed(); return ids.size;
 }
