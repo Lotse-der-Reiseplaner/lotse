@@ -164,6 +164,10 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .seg2{display:flex;gap:6px;margin-top:12px}.seg2 a{flex:1;height:40px;display:grid;place-items:center;border-radius:20px;border:1.5px solid var(--ink);text-decoration:none;color:var(--ink);font-weight:700;font-size:15px}.seg2 a.on{background:var(--ink);color:var(--ticket)}
 .lab2{font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);letter-spacing:.05em;margin:12px 0 6px}
 .ctab{width:100%;border-collapse:collapse;font-size:15px}.ctab th{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);text-align:right;font-weight:500}.ctab td{padding:6px 0;text-align:right}.ctab td:first-child,.ctab th:first-child{text-align:left}
+.setrow{display:flex;align-items:center;gap:10px;padding:8px 0}.setrow+.setrow{border-top:1px dashed var(--line)}.setrow.dis{opacity:.5}
+.st1{font-size:16px;font-weight:700}.st2{font-size:13px;color:var(--muted);font-weight:400;line-height:1.35}
+.tog{width:50px;height:30px;border-radius:15px;border:0;background:#D3BF9E;position:relative;cursor:pointer;flex:none;padding:0}.tog span{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:12px;background:#fff;transition:left .15s}
+.tog.on{background:#2F6B45}.tog.on span{left:23px}
 .lbadge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:11px;background:var(--acc);color:#fff;font:800 13px Archivo,Arial,sans-serif;margin-right:6px;vertical-align:2px}
 
 #toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--ticket);font-size:14px;padding:10px 16px;border-radius:10px;z-index:9;display:none;max-width:86%;line-height:1.4;text-align:center}
@@ -251,7 +255,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 16:20";
+const VERSION = "7.12. 16:40";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -706,6 +710,7 @@ function parseRoute(){
   if(h[0]==="gespraech"&&h[1]) return {name:"gespraech",id:h[1]};
   if(h[0]==="leute") return {name:"leute"};
   if(h[0]==="wuensche") return {name:"wuensche"};
+  if(h[0]==="einstellungen") return {name:"einstellungen"};
   if(h[0]==="eckdaten") return PLAN&&PLAN.days.length?{name:"eckdaten"}:{name:"neu",step:"verstanden"};
   if(h[0]==="kosten") return h[1]==="abrechnung"?{name:"kosten",tab:"abr"}:h[1]==="k"&&COSTCAT[h[2]]?{name:"kosten",cat:h[2]}:{name:"kosten"};
   if(h[0]==="neu"&&["","verstanden","1","2","3"].includes(h[1]||"")) return {name:"neu",step:h[1]||""};
@@ -737,7 +742,7 @@ function strip(active){
   return `<div class="strip"><a class="ov${active==="all"?" on":""}" href="#/reise">${I.grid} Übersicht</a><div class="days">${ds}</div></div>`;
 }
 function setBar(ph,chat){
-  $("cin").placeholder=ph; $("talk").style.display=chat&&SR?"grid":"none"; $("chatb").style.display=chat?"none":"grid";
+  $("cin").placeholder=ph; $("talk").style.display=chat&&SR&&(!STORE||settings().autoKnopf)?"grid":"none"; $("chatb").style.display=chat?"none":"grid";
 }
 
 function render(keepScroll){
@@ -766,6 +771,7 @@ function render(keepScroll){
       ${PROFILE.trips.map(t=>`<a class="tk trip" href="#/profil"><div class="l"><div class="big">${t.d}</div><div class="sm">${t.y}</div></div><div class="r"><div class="t">${esc(t.name)}</div><div class="n">${esc(t.note)}</div><div class="tags"><span class="tag">vergangen</span>${t.tempo?`<span class="tag">Tempo ${t.tempo}</span>`:""}</div></div></a>`).join("")}
       <div class="label">MEHR</div>
       <a class="card" href="#/profil" style="display:flex;align-items:center;text-decoration:none"><div style="flex:1"><div style="font-size:17px;font-weight:700">Mein Reiseprofil</div><div class="n" style="font-size:14px;color:var(--muted)">Was Lotse über dich gelernt hat</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>
+      <a class="card" href="#/einstellungen" style="display:flex;align-items:center;text-decoration:none"><div style="flex:1"><div style="font-size:17px;font-weight:700">Einstellungen</div><div class="n" style="font-size:14px;color:var(--muted)">Stimme, Lokale, Daten, Abmelden</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>
       `;
     setBar("Frag Lotse …");
   }
@@ -886,6 +892,7 @@ function render(keepScroll){
     setBar("z. B. „Ich mag Thermen“");
   }
   else if(r.name==="kosten"){ hd=header(r.cat||r.tab?"kosten":"reise"); h=renderKosten(r); setBar("z. B. „Ana: 34 € Frühstück“"); }
+  else if(r.name==="einstellungen"){ hd=header("reisen"); h=renderEinstellungen(); setBar("Frag Lotse …"); }
   else if(r.name==="eckdaten"){ hd=header("reise"); h=renderEckdaten(); setBar("z. B. „Wir fahren erst am 24.“"); }
   else if(r.name==="wuensche"){ hd=header("reise"); h=renderWuensche(); setBar("z. B. „Louvre ist für beide“"); }
   else if(r.name==="leute"){ hd=header("reise"); h=renderLeute(); setBar("z. B. „Ich reise mit Ana“"); }
@@ -1347,6 +1354,7 @@ function bindView(){
   if(route.name==="neu") bindNeu(route.step);
   if(route.name==="kosten") bindKosten();
   if(route.name==="eckdaten") bindEckdaten();
+  if(route.name==="einstellungen") bindEinstellungen();
   if(route.name==="leute") bindLeute();
   const nt=$("newtrip"); if(nt) nt.onclick=newTrip;
   const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; dt.style.color="var(--acc)"; return; } deleteTrip(PLAN.id); };
@@ -1602,6 +1610,7 @@ So arbeitest du:
 - Wünscht die Person eine andere Strecke (Küste, keine Autobahn, nicht über eine bestimmte Stadt), nutze set_route_options mit Autobahn meiden und/oder Wegpunkten. Sag danach, was es an Zeit kostet. Ist eine Küstenstraße geografisch nicht möglich (z. B. Nationalpark Doñana zwischen Huelva und Cádiz), sag das ehrlich und biete die beste Alternative an.
 - Mitreisende: ${people().map(x=>x.name).join(", ")}. Orte ohne „Wunsch von“ sind gemeinsam. Nur wo sich die Mitreisenden nicht einig sind, gehört ein Ort einer Person. Sagt jemand „das ist mein/Anas Wunsch“ oder „das interessiert Ana nicht“, nutze set_wish. Achte auf Ausgleich: Kippt die Waage deutlich, schlag vor, dass die andere Person als Nächstes einen Wunsch bekommt, oder dass man sich für eine Weile aufteilt (jede Person macht ihr Programm, Treffpunkt danach).${(()=>{ const wb=wishBalance(); return wb?" Waage jetzt: "+people().map(x=>x.name+" "+fmtH(wb[x.id]||0)+" h").join(", ")+".":""; })()}
 - Kosten: gemeinsame Ausgaben trägst du mit add_cost ein, wenn die Person sie nennt („Ana hat 34 € fürs Frühstück bezahlt“). Bisher ${fmtEur(costTotal())}${people().length>1&&transfers().length?", "+transfers().map(t=>owesText(t)).join("; "):""}. Ändern oder löschen geht in der App unter Kosten.
+- Einstellungen der Person: Lokale nur ab ${String(settings().minRating).replace(".",",")} Sternen und ${settings().minReviews} Bewertungen (gilt statt der Angabe im Reiseprofil). ${settings().essen?"Essen darfst du von dir aus vorschlagen, passend zur Tageszeit (mit search_places).":"Lokale und Essen nur auf Nachfrage."}
 - Tagesgrenzen der App sind verbindlich: Steht bei einem Tag „verfügbar …, höchstens N Stopps“, plane dort nicht mehr. Die Angaben „zu voll“ und „Platz für mehr“ in der Prüfung der App stimmen, rechne nicht selbst anders.
 - Behalte immer ALLE Tage im Blick, auch wenn die Person gerade einen Tag ansieht: nichts doppelt, Wege in sinnvoller Reihenfolge, kein Tag zu voll, keiner leer. Nach jeder Änderung bekommst du in plan_jetzt den aktuellen Stand; plane damit weiter.
 - Beachte die Fahrzeiten. Schlag nichts vor, was sich am Tag zeitlich nicht ausgeht, oder sag offen, was es kostet.
@@ -1641,6 +1650,44 @@ const normName=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").
 function findDup(name,lat,lng,cat,list){
   const n=normName(name);
   return (list||PLAN.places).find(p=>p.cat!=="park"&&(cat!=="bett"||p.cat==="bett")&&cat!=="park"&&((n&&normName(p.name)===n)||(p.cat!=="bett"&&cat!=="bett"&&isFinite(lat)&&isFinite(lng)&&kmBetween(p,{lat,lng})<0.04)));
+}
+/* ---------- Einstellungen (für alle Geräte gleich, liegen beim Plan) ---------- */
+const SET_DEFAULT={vorlesen:"stimme",autoKnopf:true,minRating:4.2,minReviews:100,essen:false,stau:20,regen:60,tipps:true,push:false};
+const settings=()=>{ if(!STORE.settings) STORE.settings={}; return {...SET_DEFAULT,...STORE.settings}; };
+function setSetting(k,v){ STORE.settings={...(STORE.settings||{}),[k]:v}; savePlan(); }
+function renderEinstellungen(){
+  const S=settings();
+  const seg=(k,opts)=>`<div class="seg" style="margin-top:8px">${opts.map(([v,l,sub])=>`<button data-set="${k}" data-val="${v}" class="${String(S[k])===String(v)?"on":""}"><b>${l}</b>${sub?`<span>${sub}</span>`:""}</button>`).join("")}</div>`;
+  const tog=(k,title,sub,dis)=>`<div class="setrow${dis?" dis":""}"><div style="flex:1"><div class="st1">${title}</div><div class="st2">${sub}</div></div><button class="tog${S[k]?" on":""}" data-tog="${k}" ${dis?"disabled":""} aria-label="${title}"><span></span></button></div>`;
+  return `<div class="titlebox"><h1>Einstellungen</h1></div>
+    <div class="label">STIMME</div>
+    <div class="card"><div class="st1">Antworten vorlesen</div>${seg("vorlesen",[["immer","Immer"],["stimme","Wenn ich spreche"],["nie","Nie"]])}<div class="st2" style="margin-top:6px">Im Gesprächsmodus liest Lotse immer vor.</div></div>
+    <div class="card">${tog("autoKnopf","Gesprächsmodus fürs Auto","Auto-Knopf im Gespräch: vorlesen und danach wieder zuhören")}</div>
+    <div class="label">WANN SICH LOTSE MELDET · KOMMT MIT „UNTERWEGS“</div>
+    <div class="card">
+      <div class="setrow dis"><div style="flex:1"><div class="st1">Stau</div><div class="st2">Ab so viel Verspätung</div></div><b class="mono">${S.stau} min</b></div>
+      <div class="setrow dis"><div style="flex:1"><div class="st1">Regen</div><div class="st2">Ab dieser Wahrscheinlichkeit</div></div><b class="mono">${S.regen} %</b></div>
+      ${tog("tipps","Unterwegs-Tipps","Aussichtspunkt oder Lokal in der Nähe",true)}
+      ${tog("push","Push-Nachrichten","Wenn Lotse nicht offen ist",true)}</div>
+    <div class="label">LOKALE</div>
+    <div class="card"><div class="st1">Mindestbewertung <span class="st2">laut Google</span></div>${seg("minRating",[[4.0,"4,0 ★"],[4.2,"4,2 ★"],[4.5,"4,5 ★"]])}${seg("minReviews",[[50,"50","Bewertungen"],[100,"100","Bewertungen"],[300,"300","Bewertungen"]])}</div>
+    <div class="card">${tog("essen","Essen vorschlagen","Lotse schlägt von sich aus Lokale vor; sonst nur auf Nachfrage")}</div>
+    <div class="label">DATEN</div>
+    <div class="card">
+      <div class="setrow"><div style="flex:1"><div class="st1">Speicher</div><div class="st2">${syncLabel()}</div></div></div>
+      <div class="setrow"><div style="flex:1"><div class="st1">Standort</div><div class="st2">Nur solange Lotse sichtbar ist; bleibt am Handy. Kommt mit „Unterwegs“.</div></div></div>
+      <div class="setrow"><div style="flex:1"><div class="st1">Fotos</div><div class="st2">Nur Wikipedia und Wikimedia Commons, mit Urheber und Lizenz</div></div><span class="tag">fix</span></div></div>
+    <div class="label">DIESES GERÄT</div>
+    <div class="card"><div class="st1">${pw?"Mit Lotse verbunden":"Nicht verbunden"}</div><div class="st2">Abmelden löscht das Passwort und alle Reisen und Gespräche auf diesem Gerät. Beim Vermittler bleibt alles gespeichert; nach dem nächsten Anmelden ist es wieder da. Gut für fremde Rechner.</div>
+      ${pw?`<button class="btn" id="logout" style="margin-top:10px;height:42px;font-size:15px;color:#8A2F1C">Abmelden</button>`:`<a class="btn pri" href="#/chat" style="margin-top:10px;height:42px;font-size:15px">Anmelden</a>`}</div>
+    <div class="foot">Lotse-Version ${VERSION}</div>`;
+}
+function bindEinstellungen(){
+  document.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{ const v=b.dataset.val; setSetting(b.dataset.set,isNaN(+v)?v:+v); render(true); });
+  document.querySelectorAll("[data-tog]").forEach(b=>b.onclick=()=>{ if(b.disabled) return; const k=b.dataset.tog; setSetting(k,!settings()[k]); render(true); });
+  const lo=$("logout"); if(lo) lo.onclick=()=>{ if(!lo.classList.contains("armed")){ lo.classList.add("armed"); lo.textContent="Wirklich abmelden? Nochmal tippen"; return; }
+    try{ Object.keys(localStorage).filter(k=>k.startsWith("lotse:")).forEach(k=>localStorage.removeItem(k)); }catch(e){}
+    location.hash="#/neu"; location.reload(); };
 }
 /* ---------- Kosten: alles wird zu gleichen Teilen geteilt ---------- */
 const COSTCAT={unterkunft:"Unterkünfte",auto:"Mietauto",benzin:"Benzin",maut:"Maut",parken:"Parken",eintritte:"Eintritte",essen:"Essen gemeinsam",sonst:"Sonstiges"};
@@ -1881,7 +1928,7 @@ async function runTool(name,a){
       "X-Goog-FieldMask":"places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount,places.priceLevel,places.currentOpeningHours.openNow,places.businessStatus,places.primaryTypeDisplayName"},body:JSON.stringify(body)});
     const j=await r.json().catch(()=>({}));
     if(!r.ok) return {error:"Ortssuche fehlgeschlagen: "+((j.error&&j.error.message)||r.status)};
-    const minR=a.min_rating||4.2, minN=a.min_reviews||100;
+    const minR=a.min_rating||settings().minRating, minN=a.min_reviews||settings().minReviews;
     const all=(j.places||[]).filter(p=>p.businessStatus!=="CLOSED_PERMANENTLY");
     const ok=all.filter(p=>(p.rating||0)>=minR&&(p.userRatingCount||0)>=minN).slice(0,6).map(p=>({
       name:p.displayName&&p.displayName.text, art:p.primaryTypeDisplayName&&p.primaryTypeDisplayName.text, adresse:p.formattedAddress,
@@ -1998,7 +2045,8 @@ async function send(text,opts={}){
     else chatLog.push({who:"err",text:"Lotse ist gerade nicht erreichbar: "+e.message});
   }
   busy=false; saveChat(true); renderChat();
-  if(spoken&&(opts.voice||talkMode)) speak(spoken,()=>{ if(talkMode) listen(); });
+  const vm=settings().vorlesen;
+  if(spoken&&(talkMode||vm==="immer"||(vm==="stimme"&&opts.voice))) speak(spoken,()=>{ if(talkMode) listen(); });
 }
 // Wo passt ein Vorschlag am besten in die Stopps? Kleinster Umweg, bei Lokalen nahe Mittag oder Abend.
 let previewSugg=null, ghostScroll=false, lastRemoved=null, blockForm=null, blockAll=false;
