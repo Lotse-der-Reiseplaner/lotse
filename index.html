@@ -160,6 +160,16 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .wc.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .tkx{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:15px;border:0;background:none;color:#A2927A;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
 .tk .r{padding-right:34px}
+.tkg{position:absolute;bottom:4px;right:4px;width:34px;height:40px;border:0;background:none;color:#A2927A;font-size:20px;line-height:1;cursor:grab;display:grid;place-items:center;touch-action:none}
+.tk[data-mv]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.tk.lift{position:relative;z-index:5;box-shadow:0 10px 24px rgba(60,40,20,.28);transform:scale(1.02);transition:none;background:#FFF6EC}
+#view.dragging .leg,#view.dragging #movedcard,#view.dragging #tkmenu{display:none}
+#view.dragging .tk[data-mv]:not(.lift){transition:transform .15s}
+.tkmenu{background:var(--ticket);border:2px solid var(--ink);border-radius:14px;padding:12px;margin-top:8px}
+.tkmenu .dd{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.tkmenu .dd button{width:36px;height:36px;border-radius:18px;border:1.5px solid var(--ink);background:none;font:700 15px Archivo,Arial,sans-serif;color:var(--ink);cursor:pointer}
+.tkmenu .dd button.cur{opacity:.3;pointer-events:none}
+.tkmenu .row{display:flex;gap:6px;flex-wrap:wrap}.tkmenu .row button{flex:1;min-width:90px;height:40px;border-radius:20px;border:1.5px solid var(--ink);background:none;font-weight:700;font-size:14px;color:var(--ink);cursor:pointer}
 .pdot{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font:800 13px Archivo,Arial,sans-serif;flex:none}
 .crow{display:flex;align-items:center;gap:10px;padding:12px;background:var(--ticket);border-radius:12px;margin-top:8px;text-decoration:none;color:var(--ink)}
 .seg2{display:flex;gap:6px;margin-top:12px}.seg2 a{flex:1;height:40px;display:grid;place-items:center;border-radius:20px;border:1.5px solid var(--ink);text-decoration:none;color:var(--ink);font-weight:700;font-size:15px}.seg2 a.on{background:var(--ink);color:var(--ticket)}
@@ -260,7 +270,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 18:40";
+const VERSION = "7.12. 19:10";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -730,7 +740,7 @@ const navStack=[location.hash||"#/neu"];
 window.addEventListener("hashchange",()=>{
   const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
-  route=parseRoute(); if(route.name!=="tagedit") blockForm=null; if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
+  route=parseRoute(); if(route.name!=="tagedit") blockForm=null; if(route.name!=="tag"||(lastMoved&&route.n!==lastMoved.from)) lastMoved=null; if(route.name!=="tag") tkMenu=null; if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
 });
 function goBack(parent){ if(navStack.length>1) history.back(); else go(parent); }
 
@@ -830,9 +840,14 @@ function render(keepScroll){
     places.forEach(p=>{
       const c=CAT[p.cat]||CAT.kultur, src=p.src||"testdaten", i=stops.indexOf(p.id);
       const left=p.cat==="bett"?`<div class="big">${i===0?"Start":"Nacht"}</div><div class="sm">${c.short}</div>`:(i>=0?`<div class="big">${++idx}</div><div class="sm">${c.short}</div>`:`<div class="big"><span class="catdot" style="background:${c.color}">${c.icon}</span></div><div class="sm">${c.short}</div>`);
-      list+=`<div class="tk" data-pid="${p.id}"><div class="l">${left}</div><div class="r"><a class="t" href="#/ort/${p.id}">${esc(p.name)}</a>${p.note?`<div class="n">${esc(p.note)}</div>`:""}
+      const mv=p.cat!=="bett"&&i>=0;
+      if(lastMoved&&lastMoved.from===d.n&&lastMoved.to!==d.n&&!lastMoved.at&&!list.includes('id="movedcard"')) list+=movedCardHtml();
+      list+=`<div class="tk" data-pid="${p.id}"${mv?` data-mv="${p.id}"`:""}><div class="l">${left}</div><div class="r"><a class="t" href="#/ort/${p.id}">${esc(p.name)}</a>${p.note?`<div class="n">${esc(p.note)}</div>`:""}
         ${p.cat!=="bett"?`<button class="tkx" data-del="${p.id}" aria-label="„${esc(p.name)}“ entfernen" title="Entfernen">×</button>`:""}
+        ${mv?`<button class="tkg" data-grip="${p.id}" aria-label="„${esc(p.name)}“ verschieben" title="Ziehen zum Verschieben">⠿</button>`:""}
         <div class="tags">${whoCircles(p)}${p.cost?`<span class="tag ${p.cls||""}">${esc(p.cost)}</span>`:""}</div></div></div>`;
+      if(tkMenu===p.id) list+=tkMenuHtml(p,d);
+      if(lastMoved&&lastMoved.from===d.n&&lastMoved.at===p.id) list+=movedCardHtml();
       if(rmInline&&lastRemoved.after===p.id) list+=rmInline;
       if(pvs&&pvs.after===p.id){ list+=ghost; return; }
       if(ri&&i>=0&&i<stops.length-1&&ri.legs[i]) list+=`<div class="leg">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}</div>`;
@@ -1422,6 +1437,7 @@ function bindView(){
   document.querySelectorAll("[data-trip]").forEach(a=>a.onclick=e=>{ e.preventDefault(); switchTrip(a.dataset.trip); go(STORE.trips.find(t=>t.id===a.dataset.trip).days.length?"reise":"neu/verstanden"); });
   if(route.name==="neu") bindNeu(route.step);
   if(route.name==="kosten") bindKosten();
+  if(route.name==="tag") bindMove();
   if(route.name==="eckdaten") bindEckdaten();
   if(route.name==="einstellungen") bindEinstellungen();
   if(route.name==="leute") bindLeute();
@@ -1686,7 +1702,7 @@ const TOOLS=[
   {name:"set_tempo",description:"Stellt das Tempo der Reise um: viel (5–6 Stopps am Tag), mittel (3–4), ruhig = gemäßigt (2–3). Nur auf Wunsch der Person. Gibt zurück, welche Tage danach zu voll sind.",
    input_schema:{type:"object",properties:{tempo:{type:"string",enum:Object.keys(TEMPO)}},required:["tempo"]}},
   {name:"remove_place",description:"Entfernt einen Ort aus dem Plan. Nur auf ausdrücklichen Wunsch.",input_schema:{type:"object",properties:{id:{type:"string"}},required:["id"]}},
-  {name:"move_place",description:"Verschiebt einen Ort auf einen anderen Tag oder an eine andere Stelle der Tagesroute.",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:1},after_id:{type:"string"}},required:["id","day"]}},
+  {name:"move_place",description:"Verschiebt einen Ort auf einen anderen Tag oder an eine andere Stelle der Tagesroute. Sagt die Person ausdrücklich, was wohin soll (z. B. „Kastell auf Tag 4“, „Strand vor dem Mittagessen“, auch per Sprache im Auto), sofort ausführen, ohne Rückfrage, danach in einem Satz bestätigen und nur auf echte Probleme hinweisen (Öffnungszeit, Umweg, Tag zu voll).",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:1},after_id:{type:"string",description:"id des Stopps davor; für ganz an den Anfang die id des Startorts bzw. der Übernachtung vom Vortag"}},required:["id","day"]}},
   {name:"update_place",description:"Ändert Name, Notiz oder Kategorie eines Orts.",input_schema:{type:"object",properties:{id:{type:"string"},name:{type:"string"},note:{type:"string"},category:{type:"string",enum:Object.keys(CAT)}},required:["id"]}},
   {name:"show_on_map",description:"Öffnet in der App einen Ort (id) oder einen Tag (day). day 0 = Übersicht der ganzen Reise.",input_schema:{type:"object",properties:{id:{type:"string"},day:{type:"integer",minimum:0}}}}
 ];
@@ -2160,6 +2176,98 @@ async function send(text,opts={}){
 }
 // Wo passt ein Vorschlag am besten in die Stopps? Kleinster Umweg, bei Lokalen nahe Mittag oder Abend.
 let dayWarnAt={}, warnFresh=0, rmScroll=false;
+// Verschieben mit dem Finger: Griff ziehen (Reihenfolge) oder lange drücken (Menü, auch auf andere Tage)
+let tkMenu=null, lastMoved=null;
+function tkMenuHtml(p,d){
+  const st=(d.stops||[]).filter(byId), mv=st.filter(id=>byId(id).cat!=="bett"), k=mv.indexOf(p.id);
+  return `<div class="tkmenu" id="tkmenu"><div class="over">„${esc(p.name)}“ AUF ANDEREN TAG</div>
+    <div class="dd">${PLAN.days.map(x=>`<button data-mvday="${x.n}"${x.n===d.n?' class="cur"':""} aria-label="Auf Tag ${x.n}">${x.n}</button>`).join("")}</div>
+    <div class="row">${k>0?`<button data-mvstep="-1">▲ Früher</button>`:""}${k>=0&&k<mv.length-1?`<button data-mvstep="1">▼ Später</button>`:""}<button id="mvrm">Entfernen</button><button id="mvclose" style="border-color:var(--line)">Schließen</button></div></div>`;
+}
+function movedCardHtml(){
+  const L=lastMoved; if(!L) return "";
+  const t=L.to!==L.from?`„${esc(L.name)}“ ist jetzt an Tag ${L.to}.`:`„${esc(L.name)}“ verschoben. Zeiten sind neu gerechnet.`;
+  return `<div class="card" id="movedcard" style="display:flex;align-items:center;gap:8px;padding:10px 12px;margin-top:8px;background:#EEF5EF"><div style="flex:1;font-size:14px;line-height:1.35">${t}</div>${L.to!==L.from?`<a class="btn" href="#/tag/${L.to}" id="mvgo" style="height:36px;font-size:13px;padding:0 10px">Tag ${L.to} ›</a>`:""}<button class="btn" id="mvundo" style="height:36px;font-size:13px;padding:0 10px">Rückgängig</button></div>`;
+}
+function snapStops(){ return PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]})); }
+function setDayOrder(d,ids){ // neue Reihenfolge der verschiebbaren Stopps; Übernachtungen bleiben an ihrem Platz
+  let k=0; d.stops=d.stops.map(id=>{ const q=byId(id); return q&&q.cat!=="bett"?ids[k++]:id; });
+}
+function finishMove(p,from,to,snap,at,text){
+  lastMoved={id:p.id,name:p.name,from,to,snap,at,days:[...p.days]}; tkMenu=null;
+  pendingNotes.push(text); changed();
+  checkDayFull(to,p.name);
+}
+function moveStep(id,dir){
+  const d=dayOf(route.n), mv=(d.stops||[]).filter(x=>byId(x)&&byId(x).cat!=="bett"), k=mv.indexOf(id), j=k+dir; if(k<0||j<0||j>=mv.length) return;
+  const snap=snapStops(), p=byId(id); [mv[k],mv[j]]=[mv[j],mv[k]]; setDayOrder(d,mv);
+  finishMove(p,d.n,d.n,snap,id,`[Info: Ich habe an Tag ${d.n} die Reihenfolge selbst geändert: ${mv.map(x=>byId(x).name).join(" → ")}.]`);
+}
+function moveToDay(id,from,to){
+  const p=byId(id), fd=dayOf(from), td=dayOf(to); if(!p||!fd||!td||from===to) return;
+  const snap=snapStops(), op=orderedPlaces(fd), oi=op.findIndex(x=>x.id===id), at=oi>0?op[oi-1].id:null;
+  fd.stops=(fd.stops||[]).filter(x=>x!==id);
+  p.days=[...new Set(p.days.map(n=>n===from?to:n))];
+  td.stops=(td.stops||[]).filter(x=>x!==id); const last=td.stops.length?byId(td.stops[td.stops.length-1]):null;
+  td.stops.splice(last&&last.cat==="bett"&&td.stops.length>1?td.stops.length-1:td.stops.length,0,id);
+  finishMove(p,from,to,snap,at,`[Info: Ich habe „${p.name}“ selbst von Tag ${from} auf Tag ${to} verschoben (ans Ende vor der Übernachtung). Prüf nur, ob Reihenfolge oder Zeiten an Tag ${to} so passen, und sag es kurz, falls nicht.]`);
+}
+function undoMove(){
+  const L=lastMoved; if(!L) return; lastMoved=null; const p=byId(L.id);
+  L.snap.forEach(x=>{ const d=dayOf(x.n); if(d) d.stops=x.stops; });
+  if(p&&L.to!==L.from) p.days=p.days.map(n=>n===L.to?L.from:n);
+  if(L.to!==L.from&&dayWarnAt[L.to]===L.name){ delete dayWarn[L.to]; delete dayWarnAt[L.to]; }
+  pendingNotes.push(`[Info: Verschieben von „${L.name}“ rückgängig gemacht.]`); changed(); toast("Rückgängig gemacht");
+}
+function bindMove(){
+  const view=$("view");
+  view.querySelectorAll("[data-mvday]").forEach(b=>b.onclick=()=>moveToDay(tkMenu,route.n,+b.dataset.mvday));
+  view.querySelectorAll("[data-mvstep]").forEach(b=>b.onclick=()=>moveStep(tkMenu,+b.dataset.mvstep));
+  const mc=$("mvclose"); if(mc) mc.onclick=()=>{ tkMenu=null; render(true); };
+  const mr=$("mvrm"); if(mr) mr.onclick=()=>{ const x=view.querySelector(`[data-del="${tkMenu}"]`); tkMenu=null; if(x) x.click(); };
+  const mu=$("mvundo"); if(mu) mu.onclick=undoMove;
+  const mg=$("mvgo"); if(mg) mg.onclick=()=>{ lastMoved=null; };
+  // Langes Drücken -> Menü direkt am Ticket
+  view.querySelectorAll(".tk[data-mv]").forEach(tk=>{
+    let t=null, x0=0, y0=0, fired=false;
+    tk.addEventListener("contextmenu",e=>e.preventDefault());
+    tk.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; fired=false; x0=e.clientX; y0=e.clientY;
+      t=setTimeout(()=>{ fired=true; if(navigator.vibrate) try{navigator.vibrate(15)}catch(_){} tkMenu=tkMenu===tk.dataset.mv?null:tk.dataset.mv; lastMoved=null; render(true);
+        setTimeout(()=>{ const m=$("tkmenu"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },60); },480); });
+    const stop=()=>{ clearTimeout(t); t=null; };
+    tk.addEventListener("pointermove",e=>{ if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>8) stop(); });
+    tk.addEventListener("pointerup",stop); tk.addEventListener("pointercancel",stop); tk.addEventListener("pointerleave",stop);
+    tk.addEventListener("click",e=>{ if(fired){ e.preventDefault(); e.stopPropagation(); fired=false; } },true);
+  });
+  // Ziehen am Griff -> Reihenfolge im Tag
+  view.querySelectorAll("[data-grip]").forEach(g=>g.addEventListener("pointerdown",e=>{
+    e.preventDefault(); const tk=g.closest(".tk"); const d=dayOf(route.n); if(!tk||!d) return;
+    try{ g.setPointerCapture(e.pointerId); }catch(_){}
+    tkMenu=null; lastMoved=null; const m0=$("tkmenu"); if(m0) m0.remove(); const c0=$("movedcard"); if(c0) c0.remove();
+    view.classList.add("dragging"); tk.classList.add("lift");
+    const others=[...view.querySelectorAll(".tk[data-mv]")]; let order=others.map(x=>x.dataset.mv);
+    const startY=e.clientY, st0=view.scrollTop; let lastY=e.clientY, raf=null;
+    const k0=others.indexOf(tk), mids=others.map(x=>{ const r=x.getBoundingClientRect(); return r.top+r.height/2; }), gap=tk.getBoundingClientRect().height+8;
+    const place=()=>{
+      raf=null; const vr=view.getBoundingClientRect(), edge=lastY<vr.top+50?-8:lastY>vr.bottom-50?8:0; if(edge) view.scrollTop+=edge;
+      const dy=lastY-startY+(view.scrollTop-st0); tk.style.transform=`translateY(${dy}px) scale(1.02)`;
+      const myMid=mids[k0]+dy-(view.scrollTop-st0)+(view.scrollTop-st0); // in Startkoordinaten
+      let k=0; mids.forEach((m,i)=>{ if(i!==k0&&myMid>m) k++; });
+      others.forEach((x,i)=>{ if(x===tk) return; let sh=0; if(k0<k&&i>k0&&i<=k) sh=-gap; if(k0>k&&i<k0&&i>=k) sh=gap; x.style.transform=sh?`translateY(${sh}px)`:""; });
+      order=others.map(x=>x.dataset.mv).filter(x=>x!==tk.dataset.mv); order.splice(k,0,tk.dataset.mv);
+      if(edge) raf=requestAnimationFrame(place);
+    };
+    const mv=ev=>{ lastY=ev.clientY; if(!raf) raf=requestAnimationFrame(place); };
+    const up=()=>{ g.removeEventListener("pointermove",mv); g.removeEventListener("pointerup",up); g.removeEventListener("pointercancel",up); if(raf) cancelAnimationFrame(raf);
+      view.classList.remove("dragging"); others.forEach(x=>x.style.transform=""); tk.classList.remove("lift"); tk.style.transform="";
+      const before=(d.stops||[]).filter(x=>byId(x)&&byId(x).cat!=="bett");
+      if(order.join()===before.join()){ render(true); return; }
+      const snap=snapStops(), p=byId(tk.dataset.mv); setDayOrder(d,order);
+      finishMove(p,d.n,d.n,snap,p.id,`[Info: Ich habe an Tag ${d.n} die Reihenfolge selbst geändert: ${order.map(x=>byId(x).name).join(" → ")}. Prüf nur, ob Öffnungszeiten oder Wege so noch passen, und sag es kurz, falls nicht.]`);
+    };
+    g.addEventListener("pointermove",mv); g.addEventListener("pointerup",up); g.addEventListener("pointercancel",up);
+  }));
+}
 let previewSugg=null, ghostScroll=false, lastRemoved=null, blockForm=null, blockAll=false;
 // Vorschau: den gestrichelten Vorschlag direkt unter die Karte holen und die Karte darauf richten
 function scrollToGhost(){ const g=document.querySelector(".tk.ghost"), sl=document.querySelector(".mapslot.sticky"), v=$("view"); if(!g||!sl||route.name!=="tag") return; const dy=g.getBoundingClientRect().top-(sl.getBoundingClientRect().bottom+12); if(Math.abs(dy)<6) return; v.scrollTop+=dy; setTimeout(()=>focusMapOn(g),200); }
