@@ -293,7 +293,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 20:00";
+const VERSION = "7.12. 20:15";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -1484,6 +1484,8 @@ function bindView(){
     removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); render(true); });
   const ra=$("rmalt"), rn=$("rmno"), ru=$("rmundo");
   if(rn) rn.onclick=()=>{ lastRemoved=null; render(true); };
+  const rmm=$("rmmap"); if(rmm) rmm.onclick=()=>{ const L=lastRemoved; mapGap={day:L.day,after:L.after||null,name:L.p.name,lat:L.p.lat,lng:L.p.lng}; mapFull=true;
+    if(route.name==="tag"&&route.n===L.day) openFull(); else go("tag/"+L.day); };
   const ro=$("rmown"); if(ro) ro.onclick=()=>{ const L=lastRemoved; lastRemoved=null; go("chat"); setTimeout(()=>{ $("cin").value=`Statt „${L.p.name}“ an Tag ${L.day} möchte ich lieber `; autoSize(); const c=$("cin"); c.focus(); c.setSelectionRange(c.value.length,c.value.length); },80); };
   if(ru) ru.onclick=()=>{ const L=lastRemoved; lastRemoved=null; PLAN.places.push(L.p); L.stops.forEach(x=>{ const d=dayOf(x.n); if(d&&d.stops) d.stops=x.stops; }); pendingNotes.push(`[Info: „${L.p.name}“ ist doch wieder im Plan.]`); changed(); toast(`„${L.p.name}“ ist wieder da`); };
   if(ra) ra.onclick=()=>{ const L=lastRemoved; lastRemoved=null; const c=CAT[L.p.cat]||CAT.kultur, w=(L.p.who||[]).map(pById).filter(Boolean);
@@ -1947,7 +1949,7 @@ function rmCardHtml(){
   const empty=dayTooEmpty(d)?` Tag ${L.day} hat jetzt nur noch ${dayCount(d)} Stopp${dayCount(d)===1?"":"s"}, für „${T.name}“ sind ${T.pts} gedacht.`:"";
   const t=wishTilt(), lo=t?t.lo:w;
   const q=lo&&people().length>1?` ${t?"Die Wünsche sind ungleich verteilt. ":""}Soll ich ${lo.id==="du"?"dir":"für "+esc(lo.name)} etwas vorschlagen${empty?", das die Lücke füllt":""}?`:people().length>1?" Soll ich etwas für euch beide vorschlagen?":" Soll ich dir eine Alternative vorschlagen?";
-  return `<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">„${esc(L.p.name)}“ (Tag ${L.day}) ist raus.${empty}${q}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="rmalt" style="height:40px;font-size:15px">Ja, bitte</button><button class="btn" id="rmown" style="height:40px;font-size:15px">Eigener Vorschlag</button><button class="btn" id="rmno" style="height:40px;font-size:15px">Nein</button><button class="btn" id="rmundo" style="height:40px;font-size:15px">Rückgängig</button></div></div>`;
+  return `<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">„${esc(L.p.name)}“ (Tag ${L.day}) ist raus.${empty}${q}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="rmalt" style="height:40px;font-size:15px">Ja, bitte</button><button class="btn" id="rmown" style="height:40px;font-size:15px">Eigener Vorschlag</button><button class="btn" id="rmmap" style="height:40px;font-size:15px">Auf der Karte</button><button class="btn" id="rmno" style="height:40px;font-size:15px">Nein</button><button class="btn" id="rmundo" style="height:40px;font-size:15px;border-color:transparent;text-decoration:underline;padding:0 6px">Rückgängig</button></div></div>`;
 }
 function renderWuensche(){
   const ps=people(), wb=wishBalance()||{}, tilt=wishTilt();
@@ -2208,7 +2210,7 @@ async function send(text,opts={}){
 // Wo passt ein Vorschlag am besten in die Stopps? Kleinster Umweg, bei Lokalen nahe Mittag oder Abend.
 let dayWarnAt={}, warnFresh=0, rmScroll=false;
 /* ---------- Gesten: wischen, lange drücken, große Karte ---------- */
-let legMenu=null, gMenu=null, mapFull=false, mapPick=null, slideDir=0, dayStart=null;
+let mapGap=null, legMenu=null, gMenu=null, mapFull=false, mapPick=null, slideDir=0, dayStart=null;
 function longPress(el,cb,ms=480){
   let t=null,x0=0,y0=0,fired=false;
   el.addEventListener("contextmenu",e=>e.preventDefault());
@@ -2302,14 +2304,17 @@ function legMenuHtml(d,a,b){
 let pickMarker=null, projOv=null, tapT=0, tapXY=null;
 function mapSmall(){ if(map&&map.setOptions) try{ map.setOptions({disableDoubleClickZoom:true,gestureHandling:"cooperative"}); }catch(_){} }
 function openFull(){ if(!map) return; mapFull=true; const s=document.querySelector(".mapslot.sticky"); if(s) applyFull(s); }
-function closeFull(){ mapFull=false; mapPick=null; if(pickMarker){ pickMarker.map=null; pickMarker=null; }
+function gapPts(){ const d=dayOf(mapGap.day), st=(d.stops||[]).filter(byId), i=mapGap.after?st.indexOf(mapGap.after):-1;
+  const pts=[{lat:mapGap.lat,lng:mapGap.lng}]; [st[i],st[i+1]].filter(Boolean).map(byId).forEach(q=>{ if(kmBetween(q,mapGap)<=15) pts.push({lat:q.lat,lng:q.lng}); });
+  if(pts.length===1) pts.push({lat:mapGap.lat+0.004,lng:mapGap.lng+0.004},{lat:mapGap.lat-0.004,lng:mapGap.lng-0.004}); return pts; }
+function closeFull(){ mapFull=false; mapPick=null; mapGap=null; if(pickMarker){ pickMarker.map=null; pickMarker=null; }
   const s=document.querySelector(".mapslot.full"); if(s){ s.classList.remove("full"); s.style.transform=""; s.querySelectorAll(".mapbar,.mappick").forEach(x=>x.remove()); } mapSmall();
   setTimeout(()=>fitTo(route.name==="tag"?dayPts(route.n):allPts()),60); }
 function applyFull(slot){
   slot.classList.add("full");
   if(map&&map.setOptions) try{ map.setOptions({disableDoubleClickZoom:false,gestureHandling:"greedy"}); }catch(_){}
   if(!slot.querySelector(".mapbar")){
-    slot.insertAdjacentHTML("afterbegin",`<div class="mapbar"><span class="grab"></span><div style="flex:1;min-width:0"><b>${route.name==="tag"?"Tag "+route.n:esc(PLAN.title)}</b><div class="hint">Lange drücken: hier etwas einfügen</div></div><button id="mapx" aria-label="Karte schließen">×</button></div>`);
+    slot.insertAdjacentHTML("afterbegin",`<div class="mapbar"><span class="grab"></span><div style="flex:1;min-width:0"><b>${route.name==="tag"?"Tag "+route.n:esc(PLAN.title)}</b><div class="hint">${mapGap?`Lange drücken: Ersatz für „${esc(mapGap.name)}“`:"Lange drücken: hier etwas einfügen"}</div></div><button id="mapx" aria-label="Karte schließen">×</button></div>`);
     $("mapx").onclick=closeFull;
     const bar=slot.querySelector(".mapbar"); let y0=null;
     bar.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; y0=e.clientY; try{ bar.setPointerCapture(e.pointerId); }catch(_){} });
@@ -2319,7 +2324,7 @@ function applyFull(slot){
       else { slot.style.transform=""; setTimeout(()=>slot.style.transition="",220); } };
     bar.addEventListener("pointerup",up); bar.addEventListener("pointercancel",up);
   }
-  setTimeout(()=>fitTo(route.name==="tag"?dayPts(route.n):allPts()),80);
+  setTimeout(()=>fitTo(mapGap&&route.name==="tag"?gapPts():route.name==="tag"?dayPts(route.n):allPts()),80);
   renderPick();
 }
 function setupMapGestures(){
@@ -2358,8 +2363,9 @@ function renderPick(){
   const s=document.querySelector(".mapslot.full"); if(!s) return; s.querySelectorAll(".mappick").forEach(x=>x.remove()); const pk=mapPick; if(!pk) return;
   if(pk.loading){ s.insertAdjacentHTML("beforeend",`<div class="mappick">Schaue nach, was hier ist …</div>`); return; }
   const cur=route.name==="tag"?route.n:0, c=CAT[pk.cat]||CAT.kultur;
-  const sl=cur?bestSlot({day:cur,lat:pk.lat,lng:pk.lng,category:pk.cat}):null;
-  s.insertAdjacentHTML("beforeend",`<div class="mappick"><div style="display:flex;gap:10px;align-items:flex-start"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">${esc(pk.name)}</div><div style="font-size:13px;color:var(--muted)">${esc([pk.kind,pk.addr].filter(Boolean).join(" · "))}</div>${sl?`<div style="font-size:13px;margin-top:2px">${esc(slotText(sl))}</div>`:""}</div><button id="pkx" aria-label="Schließen" style="border:0;background:none;font-size:20px;color:#A2927A;cursor:pointer">×</button></div>
+  const gap=mapGap&&mapGap.day===cur;
+  const sl=cur&&!gap?bestSlot({day:cur,lat:pk.lat,lng:pk.lng,category:pk.cat}):null;
+  s.insertAdjacentHTML("beforeend",`<div class="mappick"><div style="display:flex;gap:10px;align-items:flex-start"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">${esc(pk.name)}</div><div style="font-size:13px;color:var(--muted)">${esc([pk.kind,pk.addr].filter(Boolean).join(" · "))}</div>${gap?`<div style="font-size:13px;margin-top:2px">kommt an die Stelle von „${esc(mapGap.name)}“</div>`:sl?`<div style="font-size:13px;margin-top:2px">${esc(slotText(sl))}</div>`:""}</div><button id="pkx" aria-label="Schließen" style="border:0;background:none;font-size:20px;color:#A2927A;cursor:pointer">×</button></div>
     <div class="over" style="margin-top:10px">IN TAG EINFÜGEN</div><div class="dd">${PLAN.days.map(d=>`<button data-pkday="${d.n}"${d.n===cur?' class="cur"':""}>${d.n}</button>`).join("")}</div>
     <button class="btn" id="pkask" style="width:100%;height:40px;font-size:14px">Lotse fragen, was es hier gibt</button></div>`);
   $("pkx").onclick=()=>{ mapPick=null; if(pickMarker){ pickMarker.map=null; pickMarker=null; } renderPick(); };
@@ -2368,10 +2374,11 @@ function renderPick(){
 }
 function insertPicked(pk,n){
   const du=findDup(pk.name,pk.lat,pk.lng,pk.cat); if(du){ toast(`„${du.name}“ ist schon im Plan (Tag ${du.days.join(", ")}).`); return; }
-  const d=dayOf(n), b=bestSlot({day:n,lat:pk.lat,lng:pk.lng,category:pk.cat});
+  const d=dayOf(n), gap=mapGap&&mapGap.day===n?mapGap:null, b=gap?{after:gap.after||(d.stops||[])[0]}:bestSlot({day:n,lat:pk.lat,lng:pk.lng,category:pk.cat});
   const p={id:newId(),name:pk.name,q:pk.name,cat:pk.cat==="park"?"kultur":pk.cat,lat:pk.lat,lng:pk.lng,days:[n],note:pk.kind||"",src:"ich",addr:pk.addr};
   PLAN.places.push(p); insertStop(d,p.id,b&&b.after);
-  pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst auf der Karte gewählt und in Tag ${n} eingefügt (id ${p.id}). Prüf kurz, ob Reihenfolge und Zeiten passen.]`);
+  pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst auf der Karte gewählt und in Tag ${n} eingefügt (id ${p.id})${gap?` als Ersatz für „${gap.name}“`:""}. Prüf kurz, ob Reihenfolge und Zeiten passen.]`);
+  if(gap){ mapGap=null; lastRemoved=null; const h=document.querySelector(".mapbar .hint"); if(h) h.textContent="Lange drücken: hier etwas einfügen"; }
   mapPick=null; if(pickMarker){ pickMarker.map=null; pickMarker=null; }
   changed(); toast(`„${p.name}“ ist jetzt in Tag ${n}`); checkDayFull(n,p.name);
 }
