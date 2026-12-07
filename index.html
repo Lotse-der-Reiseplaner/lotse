@@ -289,7 +289,7 @@ const dayOf=n=>PLAN.days.find(d=>d.n===n);
 const serverOn=()=>!!LOTSE_SERVER&&!!pw;
 
 function defaultPlan(){
-  return {v:1,updated:0,start:TRIP.start,
+  return {v:1,updated:0,start:TRIP.start,tempo:"viel",
     places:DEFAULT_PLACES.map(p=>({src:"testdaten",...p,days:[...p.days]})),
     days:DEFAULT_DAYS.map(d=>({...d,stops:d.stops?[...d.stops]:undefined}))};
 }
@@ -894,7 +894,7 @@ ${PROFILE_PROMPT}
 
 Tempo dieser Reise: „${tempo().name}“ (${tempo().pts}, ${tempo().wie}). Plane und schlag nur so viel vor, wie zu diesem Tempo passt; Highlights zählen trotzdem mit echter Zeit. Bei einer neuen Reise fragst du zuerst nach dem Tempo: viel wie allein in Galicien, mittel wie auf Sizilien, gemäßigt wie auf Ibiza. Will die Person es ändern, nutze set_tempo.
 
-Die Reise: ${TRIP.title}, ${fmtD(dayDate(1))} bis ${fmtD(dayDate(PLAN.days.length))} ${dayDate(1).getFullYear()}, ${PLAN.days.length} Tage, Mietauto ab Sevilla. Portugal liegt eine Stunde hinter Spanien. Gibraltar (UK) zahlt in Pfund.
+Die Reise: ${TRIP.title}, ${fmtD(dayDate(1))} bis ${fmtD(dayDate(PLAN.days.length))} ${dayDate(1).getFullYear()}, ${PLAN.days.length} Tage, Mietauto ab Sevilla. Die Person reist allein, Tempo „Viel“ passt dazu. Portugal liegt eine Stunde hinter Spanien. Gibraltar (UK) zahlt in Pfund.
 Kategorien: kultur, natur, strand, essen, bett (Übernachtung), park (Parken), grenze.
 Herkunft der Orte: „von dir“ = von der Person gewünscht, „Vorschlag von Lotse“ = übernommener Vorschlag, „Testdaten“ = Startdaten.
 
