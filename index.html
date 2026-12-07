@@ -259,7 +259,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 17:15";
+const VERSION = "7.12. 17:25";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -1060,7 +1060,7 @@ const VERSTANDEN_TOOL={name:"verstanden",description:"Hält fest, was du von der
   mitwem:{type:"object",properties:{namen:{type:"array",items:{type:"string"},description:"Vornamen der Mitreisenden, falls genannt (ohne die Person selbst)"},wert:{type:"string",enum:Object.keys(MITWEM)},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
   unterwegs:{type:"object",description:"Wie die Person VOR ORT unterwegs ist (nicht die Anreise)",properties:{wert:{type:"string",description:"z. B. 'Mietauto ab Sevilla'"},art:{type:"string",enum:Object.keys(UNTERWEGS)},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
   tempo:{type:"object",properties:{wert:{type:"string",enum:["viel","mittel","ruhig"]},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
-  uhrzeit:{type:"object",properties:{ab:{type:"string",description:"HH:MM"},bis:{type:"string",description:"HH:MM"},anAb:{type:"string",description:"Am Anreisetag verfügbar ab HH:MM, falls gesagt (z. B. Landung 13 Uhr → 14:30)"},abBis:{type:"string",description:"Am Abreisetag verfügbar bis HH:MM, falls gesagt (z. B. Abflug 18 Uhr → 15:30)"},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
+  uhrzeit:{type:"object",properties:{ab:{type:"string",description:"HH:MM"},bis:{type:"string",description:"HH:MM"},anAb:{type:"string",description:"Am Anreisetag verfügbar ab HH:MM, falls gesagt (z. B. Landung 13 Uhr → 14:30)"},abBis:{type:"string",description:"Am Abreisetag Aufbruch zum Flughafen/Bahnhof um HH:MM, falls gesagt. Nennt die Person nur die Abflugzeit, rechne Puffer ab (Flug ca. 2,5 h, Zug ca. 45 min) und sag es im hinweis."},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
   wuensche:{type:"object",properties:{wert:{type:"string",description:"Stichworte, z. B. 'Küste, Leuchttürme, Hafenorte'"},text:{type:"string",description:"Wünsche ausführlicher in einem Satz"},status:{type:"string",enum:["passt","prüfen","fehlt"]}},required:["status"]},
   frage:{type:"object",properties:{thema:{type:"string",enum:["ziel","zeitraum","anreise","unterwegs","mitwem","tempo","uhrzeit","wuensche","fertig"]},text:{type:"string"},antworten:{type:"array",maxItems:3,items:{type:"string"}}},required:["thema","text"]}
 },required:["ziel","zeitraum","anreise","unterwegs","mitwem","tempo","uhrzeit","wuensche","frage"]}};
@@ -1130,7 +1130,7 @@ function renderNeu(step){
       ${card("VOR ORT UNTERWEGS","neu/2",u,u.wert||UNTERWEGS[u.art])}
       ${card("MIT WEM","neu/3",mw,(MITWEM[mw.wert]||mw.wert||"")+((mw.namen||[]).length?": "+mw.namen.join(", "):""))}
       ${card("TEMPO","neu/2",tp,TEMPO[tp.wert]?`${TEMPO[tp.wert].name} · ${TEMPO[tp.wert].pts.replace(" am Tag","")}`:"")}
-      ${card("UHRZEIT","neu/2",uz,uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}${uz.anAb?` · Anreisetag ab ${uz.anAb}`:""}${uz.abBis?` · Abreisetag bis ${uz.abBis}`:""}`:"")}
+      ${card("UHRZEIT","neu/2",uz,uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}${uz.anAb?` · Anreisetag ab ${uz.anAb}`:""}${uz.abBis?` · Abreisetag Aufbruch ${uz.abBis}`:""}`:"")}
       ${card("WÜNSCHE","neu/3",w,w.wert)}
       <div class="bubble" style="margin-top:6px"><div class="who">LOTSE</div>${esc(fr.text)}</div>
       ${(fr.antworten||[]).length?`<div class="chips">${fr.antworten.map(a=>`<button class="chip" data-ans="${esc(a)}">${esc(a)}</button>`).join("")}</div>`:""}
@@ -1167,7 +1167,7 @@ function renderNeu(step){
     const h=`<div class="neu">${prog}<h1 style="margin:4px 0 0">Wann und womit?</h1>
       <p class="sub">So lange plant Lotse deine Tage. Einzelne Tage kannst du später ändern.</p>
       <div class="times"><div class="timebox"><label for="ab">AB</label><input id="ab" type="text" data-time maxlength="5" inputmode="numeric" value="${esc(uz.ab||"08:30")}"></div><div class="timebox"><label for="bis">BIS</label><input id="bis" type="text" data-time maxlength="5" inputmode="numeric" value="${esc(uz.bis||"20:00")}"></div></div>
-      <div class="times"><div class="timebox"><label for="anab">ANREISETAG AB</label><input id="anab" type="text" data-time maxlength="5" inputmode="numeric" placeholder="z. B. 14:00" value="${esc(uz.anAb||"")}"></div><div class="timebox"><label for="abbis">ABREISETAG BIS</label><input id="abbis" type="text" data-time maxlength="5" inputmode="numeric" placeholder="z. B. 16:00" value="${esc(uz.abBis||"")}"></div></div>
+      <div class="times"><div class="timebox"><label for="anab">ANREISETAG: LOS AB</label><input id="anab" type="text" data-time maxlength="5" inputmode="numeric" placeholder="nach Ankunft" value="${esc(uz.anAb||"")}"></div><div class="timebox"><label for="abbis">ABREISETAG: AUFBRUCH</label><input id="abbis" type="text" data-time maxlength="5" inputmode="numeric" placeholder="zum Flughafen" value="${esc(uz.abBis||"")}"></div></div>
       <div class="lab" style="margin-top:10px">ANREISE</div>
       <div class="chips">${Object.entries(ANREISE).map(([k,v])=>`<button class="chip ${(b.anreise||{}).art===k?"on":""}" data-anr="${k}">${v}</button>`).join("")}</div>
       <div class="lab" style="margin-top:10px">VOR ORT UNTERWEGS MIT</div>
@@ -1300,7 +1300,7 @@ function renderEckdaten(){
     ${card("ANREISE","neu/2",an.wert||ANREISE[an.art])}
     ${card("VOR ORT UNTERWEGS","neu/2",u.wert||UNTERWEGS[u.art])}
     ${card("TEMPO","neu/2",`${tempo().name} · ${tempo().pts.replace(" am Tag","")}${PLAN.days.some(d=>d.tempo)?" (einzelne Tage anders)":""}`)}
-    ${card("UHRZEIT","neu/2",uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}${uz.anAb?` · Anreisetag ab ${uz.anAb}`:""}${uz.abBis?` · Abreisetag bis ${uz.abBis}`:""}`:"")}
+    ${card("UHRZEIT","neu/2",uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}${uz.anAb?` · Anreisetag ab ${uz.anAb}`:""}${uz.abBis?` · Abreisetag Aufbruch ${uz.abBis}`:""}`:"")}
     ${card("MIT WEM","leute",people().map(x=>x.name).join(", "))}
     ${card("WÜNSCHE","neu/3",w.text||w.wert)}
     <div class="foot">Ändert sich der Zeitraum, wandert der Plan mit. Wird die Reise kürzer oder länger, fragt Lotse nach.</div></div>`;
@@ -1311,7 +1311,7 @@ function bindEckdaten(){
   const ok=$("eckok"); if(ok) ok.onclick=()=>{ eckNote=null; render(true); };
   const ask=$("eckask"); if(ask) ask.onclick=()=>{ const k=ask.dataset.kind, n=eckNote; eckNote=null; const b=PLAN.brief||{};
     const u=b.uhrzeit||{}, pr=eckProblems();
-    const ed=`Eckdaten jetzt: ${PLAN.title}, ${rangeText(b)}, Anreise ${(b.anreise||{}).wert||"offen"}, vor Ort ${(b.unterwegs||{}).wert||"offen"}, Tagesprogramm ${u.ab||"?"}–${u.bis||"?"}${u.anAb?`, Anreisetag erst ab ${u.anAb}`:""}${u.abBis?`, Abreisetag nur bis ${u.abBis}`:""}, Wünsche: ${(b.wuensche||{}).text||(b.wuensche||{}).wert||"keine besonderen"}.`;
+    const ed=`Eckdaten jetzt: ${PLAN.title}, ${rangeText(b)}, Anreise ${(b.anreise||{}).wert||"offen"}, vor Ort ${(b.unterwegs||{}).wert||"offen"}, Tagesprogramm ${u.ab||"?"}–${u.bis||"?"}${u.anAb?`, Anreisetag erst ab ${u.anAb}`:""}${u.abBis?`, Abreisetag Aufbruch zum Flughafen/Bahnhof um ${u.abBis}`:""}, Wünsche: ${(b.wuensche||{}).text||(b.wuensche||{}).wert||"keine besonderen"}.`;
     const must=pr.length?` ZUERST, von der App nachgerechnet: ${pr.map(x=>x.text).join("; ")}. Löse das: streich das Unwichtigste oder verschieb Stopps mit move_place auf Tage mit Platz; sag, was du vorschlägst, und frag vor dem Streichen.`:"";
     const msg=k==="shorter"?`Die Reise wird um ${n.need} Tag${n.need>1?"e":""} kürzer (${ed}). Schlag mir vor, welche Tage man streicht oder zusammenlegt und was dabei wegfällt. Noch nichts ändern, erst fragen; Tage streichst du dann mit remove_day.`
       :k==="longer"?`Die Reise ist länger geworden, Tag ${n.added.join(", ")} ist neu und leer (${ed}). Füll ${n.added.length>1?"diese Tage":"diesen Tag"} jetzt mit add_place passend zu Route, Tempo und Reiseprofil, ohne Rückfrage, und sag danach kurz, was du geplant hast.`
@@ -1339,7 +1339,7 @@ async function planFromBrief(){
   const a=parseD(z.start), e=parseD(z.ende||z.start), n=Math.round((e-a)/864e5)+1;
   const lines=[`Ziel: ${b.ziel.wert}`,`Zeitraum: ${z.start} bis ${z.ende||z.start} (${n} Tage, Tag 1 = ${z.start})`,
     b.anreise&&b.anreise.wert?`Anreise: ${b.anreise.wert}`:"",b.unterwegs&&b.unterwegs.wert?`Vor Ort unterwegs: ${b.unterwegs.wert}`:"",b.mitwem&&b.mitwem.wert?`Mit wem: ${MITWEM[b.mitwem.wert]||b.mitwem.wert}${(b.mitwem.namen||[]).length?" ("+b.mitwem.namen.join(", ")+")":""}`:"",TEMPO[(b.tempo||{}).wert]?`Tempo: ${TEMPO[b.tempo.wert].name} (${TEMPO[b.tempo.wert].pts})`:"Tempo: nicht gesagt, nimm Mittel",
-    b.uhrzeit&&b.uhrzeit.ab?`Tagesprogramm von ${b.uhrzeit.ab} bis ${b.uhrzeit.bis||"20:00"}${b.uhrzeit.anAb?`, am Anreisetag erst ab ${b.uhrzeit.anAb}`:""}${b.uhrzeit.abBis?`, am Abreisetag nur bis ${b.uhrzeit.abBis}`:""}`:"",b.wuensche&&(b.wuensche.text||b.wuensche.wert)?`Wünsche: ${b.wuensche.text||b.wuensche.wert}`:"",
+    b.uhrzeit&&b.uhrzeit.ab?`Tagesprogramm von ${b.uhrzeit.ab} bis ${b.uhrzeit.bis||"20:00"}${b.uhrzeit.anAb?`, am Anreisetag erst ab ${b.uhrzeit.anAb}`:""}${b.uhrzeit.abBis?`, am Abreisetag Aufbruch zum Flughafen/Bahnhof um ${b.uhrzeit.abBis} (letzte Stopps nahe der Unterkunft oder auf dem Weg dorthin)`:""}`:"",b.wuensche&&(b.wuensche.text||b.wuensche.wert)?`Wünsche: ${b.wuensche.text||b.wuensche.wert}`:"",
     b.said&&b.said.length?`So hat die Person es erzählt: „${b.said.join(" … ")}“`:""].filter(Boolean);
   if(b.mitwem&&(b.mitwem.namen||[]).length) setPeopleFromNames(b.mitwem.namen);
   busy2(true,"Lotse plant deine Route …",`${n} Tage, Übernachtungen und Stopps. Das dauert etwa eine halbe Minute.`);
