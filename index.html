@@ -237,7 +237,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 11:50";
+const VERSION = "7.12. 12:05";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -677,7 +677,8 @@ function parseRoute(){
   const h=(location.hash||"").replace(/^#\/?/,"").split("/");
   if(h[0]==="tag"&&dayOf(+h[1])) return {name:"tag",n:+h[1]};
   if(h[0]==="ort"&&h[1]&&PLAN&&byId(h[1])) return {name:"ort",id:h[1]};
-  if(["reise","chat","profil","reisen"].includes(h[0])) return {name:h[0]};
+  if(["reise","chat","profil","reisen","gespraeche"].includes(h[0])) return {name:h[0]};
+  if(h[0]==="gespraech"&&h[1]) return {name:"gespraech",id:h[1]};
   if(h[0]==="neu"&&["","verstanden","1","2","3"].includes(h[1]||"")) return {name:"neu",step:h[1]||""};
   return {name:"neu",step:""};
 }
@@ -830,9 +831,25 @@ function render(keepScroll){
       <div style="font-size:13px;color:var(--muted);margin-top:8px">Auf Ibiza und Sizilien hat Lotse zu viel geplant: Dort bestimmten andere mit, oder Feiertage bremsten. Darum fragt Lotse jetzt nach dem Tempo.</div>`;
     setBar("z. B. „Ich mag Thermen“");
   }
+  else if(r.name==="gespraeche"){
+    hd=header("chat");
+    h=`<div class="titlebox"><div class="over">${esc(PLAN.title.toUpperCase())}</div><h1>Frühere Gespräche</h1></div>
+      ${chatArchive.length?chatArchive.map(g=>`<a class="card" href="#/gespraech/${g.id}" style="display:flex;align-items:center;gap:10px;text-decoration:none"><div style="flex:1;min-width:0"><div class="over" style="font-size:12px">${esc(fmtWhen(g.t))}</div><div style="font-size:16px;font-weight:700;margin-top:2px">${esc(g.title)}</div><div style="font-size:13px;color:var(--muted)">${g.log.filter(m=>m.who==="me"||m.who==="lotse").length} Nachrichten</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>`).join(""):`<div class="card">Noch keine früheren Gespräche.</div>`}
+      <div class="foot">Ein neues Gespräch beginnt automatisch nach 30 Minuten Pause. Lotse kennt den Plan immer, auch in einem neuen Gespräch.</div>`;
+    setBar("Frag Lotse …");
+  }
+  else if(r.name==="gespraech"){
+    const g=chatArchive.find(x=>x.id===r.id);
+    hd=header("gespraeche");
+    h=g?`<div class="titlebox"><div class="over">${esc(fmtWhen(g.t).toUpperCase())}</div><h1 style="font-size:24px">${esc(g.title)}</h1>
+      <button class="btn pri" id="contchat" style="margin-top:10px;height:42px;font-size:15px">Hier weitermachen</button></div>
+      <div id="oldlog" style="display:flex;flex-direction:column;gap:10px;margin-top:12px">${g.log.filter(m=>["me","lotse","note"].includes(m.who)).map(m=>`<div class="bub ${m.who}">${md(m.text)}</div>`).join("")}</div>`:`<div class="card">Gespräch nicht gefunden.</div>`;
+    setBar("Frag Lotse …");
+  }
   else if(r.name==="chat"){
-    hd=header("reise",`<button class="pill" id="newchat" title="Lotse vergisst den bisherigen Gesprächsverlauf; der Plan bleibt">Neues Gespräch</button>`);
-    h=`<div class="titlebox">${PLAN.days.length?`<div class="over">${esc(PLAN.title.toUpperCase())}</div><h1>Mit Lotse reden</h1>`:`<div class="over">NEUE REISE</div><h1>Wohin soll es gehen?</h1>`}</div>
+    maybeNewChat();
+    hd=header("reise",`<button class="pill" id="newchat" title="Neues Gespräch beginnen; dieses wird abgelegt">+ Neu</button>`);
+    h=`<div class="titlebox">${PLAN.days.length?`<div class="over">${esc(PLAN.title.toUpperCase())}</div><h1>Mit Lotse reden</h1>${chatArchive.length?`<a href="#/gespraeche" style="display:inline-block;margin-top:6px;font-size:15px;font-weight:700;color:var(--acc)">Frühere Gespräche (${chatArchive.length}) ›</a>`:""}`:`<div class="over">NEUE REISE</div><h1>Wohin soll es gehen?</h1>`}</div>
       <div id="pwbox" style="display:none"><b>Lotse verbinden</b><br>Gib das Passwort ein, das du im Vermittler festgelegt hast. Es bleibt auf diesem Gerät.
         <input id="pwin" type="password" placeholder="Lotse-Passwort" autocomplete="current-password"><button class="btn pri" id="pwok" style="height:42px">Verbinden</button></div>
       <div id="chatlog"></div><div id="quick"></div><div class="foot" style="margin-top:14px">Lotse-Version ${VERSION}</div>`;
@@ -1192,7 +1209,8 @@ function bindView(){
   const alt=$("altb"), del=$("delb");
   if(alt){ const p=byId(route.id); alt.onclick=()=>{ const cat=CAT[p.cat]||CAT.kultur; go("chat"); setTimeout(()=>send(`Schlag mir 2–3 Alternativen zu „${p.name}“ (Tag ${p.days[0]}) vor, in derselben Kategorie (${cat.name}), in der Nähe und zeitlich passend.`),60); }; }
   if(del){ const p=byId(route.id); del.onclick=()=>{ if(!del.classList.contains("armed")){ del.classList.add("armed"); del.textContent="Wirklich entfernen?"; return; } const n=p.days[0]; removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst aus dem Plan entfernt.]`); toast(`„${p.name}“ entfernt`); go("tag/"+n); }; }
-  const nc=$("newchat"); if(nc) nc.onclick=()=>{ if(!nc.classList.contains("armed")){ nc.classList.add("armed"); nc.textContent="Wirklich? Tippen"; return; } convo=[]; pendingNotes=[]; chatLog.push({who:"note",text:"— Neues Gespräch. Lotse kennt den Plan, aber nicht mehr das bisherige Gespräch. —"}); saveChat(); render(true); };
+  const nc=$("newchat"); if(nc) nc.onclick=()=>{ if(!hasTalk()){ toast("Das ist schon ein neues Gespräch."); return; } archiveChat(); render(true); toast("Neues Gespräch. Das alte liegt unter „Frühere Gespräche“."); };
+  const cont=$("contchat"); if(cont) cont.onclick=()=>{ const g=chatArchive.find(x=>x.id===route.id); if(!g) return; archiveChat(); chatArchive=chatArchive.filter(x=>x.id!==g.id); chatLog=g.log; convo=g.convo||[]; chatLast=Date.now(); saveChat(); go("chat"); };
   const ok=$("pwok"); if(ok) ok.onclick=async()=>{ const v=$("pwin").value.trim(); if(!v) return; pw=v; lsSet(LS_PW,pw); showPw(false); await loadPlan(); redraw(); toast("Lotse ist verbunden"); };
 }
 
@@ -1306,8 +1324,20 @@ async function loadOrtInfo(p){
    ===================================================================== */
 
 const chatKeyOf=id=>id===TRIP.id?LS_CHAT:LS_CHAT+":"+id;
-function loadChat(){ convo=[]; chatLog=[]; pendingNotes=[]; preview=null; try{ const c=JSON.parse(lsGet(chatKeyOf(PLAN.id))||"null"); if(c){ convo=c.convo||[]; chatLog=c.log||[]; } }catch(e){} }
-function saveChat(){ if(chatLog.length>80) chatLog=chatLog.slice(-80); lsSet(chatKeyOf(PLAN.id),JSON.stringify({convo,log:chatLog})); }
+// Gespräche: Nach 30 Minuten Pause beginnt automatisch ein neues; die alten liegen unter „Frühere Gespräche“.
+let chatArchive=[], chatLast=0;
+const CHAT_IDLE=30*60*1000;
+function loadChat(){ convo=[]; chatLog=[]; chatArchive=[]; chatLast=0; pendingNotes=[]; preview=null; try{ const c=JSON.parse(lsGet(chatKeyOf(PLAN.id))||"null"); if(c){ convo=c.convo||[]; chatLog=c.log||[]; chatArchive=c.archive||[]; chatLast=c.last||0; } }catch(e){} }
+function saveChat(touch){ if(chatLog.length>80) chatLog=chatLog.slice(-80); if(touch) chatLast=Date.now(); lsSet(chatKeyOf(PLAN.id),JSON.stringify({convo,log:chatLog,archive:chatArchive,last:chatLast})); }
+const hasTalk=()=>chatLog.some(m=>m.who==="me");
+function archiveChat(){
+  if(!hasTalk()){ chatLog=chatLog.filter(m=>m.who!=="note"); convo=[]; return; }
+  const first=chatLog.find(m=>m.who==="me");
+  chatArchive.unshift({id:newId(),t:chatLast||Date.now(),title:first.text.slice(0,70),log:chatLog,convo:convo.slice(-20)});
+  chatArchive=chatArchive.slice(0,12); chatLog=[]; convo=[]; preview=null; saveChat();
+}
+function maybeNewChat(){ if(chatLast&&Date.now()-chatLast>CHAT_IDLE&&hasTalk()&&!busy) archiveChat(); }
+const fmtWhen=t=>{ const d=new Date(t), n=new Date(); const same=d.toDateString()===n.toDateString(); return (same?"heute":d.toLocaleDateString("de-AT",{weekday:"short",day:"numeric",month:"numeric"}))+", "+d.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}); };
 
 const TOOLS=[
   {name:"add_place",description:"Trägt einen Ort in den Reiseplan ein. NUR verwenden, wenn die Person ausdrücklich darum bittet, einen bestimmten Ort einzutragen.",
@@ -1572,7 +1602,7 @@ async function send(text,opts={}){
     saveChat(); renderChat(); return;
   }
   if(!pw){ if(opts.stay){ needPw(); return; } showPw(true); toast("Bitte zuerst das Lotse-Passwort eingeben"); $("cin").value=text; return; }
-  chatLog.push({who:"me",text:opts.label||text}); renderChat();
+  maybeNewChat(); chatLog.push({who:"me",text:opts.label||text}); saveChat(true); renderChat();
   const beforeJSON=JSON.stringify(convo), notes=pendingNotes;
   stripThinking();
   repairHistory();
@@ -1601,7 +1631,7 @@ async function send(text,opts={}){
     if(e.status===401){ pw=""; lsSet(LS_PW,""); showPw(true); chatLog.push({who:"err",text:"Das Passwort stimmt nicht. Bitte neu eingeben."}); }
     else chatLog.push({who:"err",text:"Lotse ist gerade nicht erreichbar: "+e.message});
   }
-  busy=false; saveChat(); renderChat();
+  busy=false; saveChat(true); renderChat();
   if(spoken&&(opts.voice||talkMode)) speak(spoken,()=>{ if(talkMode) listen(); });
 }
 function acceptSuggestion(key,dayOverride){
