@@ -237,7 +237,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 12:15";
+const VERSION = "7.12. 12:20";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -728,6 +728,7 @@ function render(keepScroll){
     };
     h=`<div class="titlebox"><h1>Meine Reisen</h1></div>
       <button class="btn pri" data-go="neu" style="width:100%;height:54px;font-size:17px;margin-top:4px">+ Neue Reise planen</button>
+      <div class="foot" style="margin-top:8px"><span id="syncline">${syncLabel()}</span>${serverOn()?"":` · <a href="#/chat" style="color:var(--acc);font-weight:700">Passwort eingeben, um Reisen von anderen Geräten zu laden</a>`}</div>
       <div class="label">GEPLANT</div>
       ${trips.map(card).join("")}
       <div class="label">VERGANGEN · IM REISEPROFIL AUSGEWERTET</div>
