@@ -16,10 +16,10 @@
 <style>
 :root{--ink:#3A3128;--muted:#665847;--sand:#F3E1C7;--sea:#D8E8DC;--ticket:#FFF8EE;--line:#D3BF9E;--acc:#B9511F;--route:#C9592A;--next:#F7C8A0;--wave:#5E9E95;--boat:#E0642E}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#2A2622;font-family:Archivo,Arial,sans-serif;color:var(--ink)}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#2A2622;font-family:Archivo,Arial,sans-serif;color:var(--ink)}
 button,input,textarea{font-family:inherit;color:inherit}
 a{color:inherit}
-#app{position:relative;max-width:480px;margin:0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;
+#app{position:fixed;top:0;bottom:0;left:0;right:0;max-width:480px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;
   background:linear-gradient(180deg,var(--sea) 0,var(--sea) 110px,var(--sand) 300px,var(--sand) 100%)}
 .mono{font-family:'DM Mono',monospace}
 
@@ -32,7 +32,7 @@ a{color:inherit}
 .pill.on{background:#2F6B45;border-color:#2F6B45;color:#fff}
 
 /* Inhalt */
-#view{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 16px}
+#view{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px 16px}
 .over{font-family:'DM Mono',monospace;font-size:13px;font-weight:500;color:var(--muted);letter-spacing:.02em}
 h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .lead{font-size:15px;color:var(--muted);margin:6px 0 0;line-height:1.4}
@@ -41,10 +41,10 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 
 /* Reise-Leiste */
 .strip{display:flex;align-items:center;gap:6px;margin:12px 0 0}
-.strip .ov{height:38px;padding:0 10px;border-radius:19px;border:1.5px solid var(--ink);background:var(--ticket);display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700;text-decoration:none;color:var(--ink);flex:none}
+.strip .ov{height:38px;padding:0 9px;flex:none;border-radius:19px;border:1.5px solid var(--ink);background:var(--ticket);display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700;text-decoration:none;color:var(--ink);flex:none}
 .strip .ov.on{background:var(--ink);color:var(--ticket)}
-.strip .days{display:flex;gap:3px;margin-left:auto}
-.strip .d{width:30px;height:30px;border-radius:15px;border:1.5px solid var(--line);display:grid;place-items:center;font-family:'DM Mono',monospace;font-size:14px;text-decoration:none;color:var(--ink);flex:none}
+.strip .days{display:flex;gap:2px;margin-left:auto;min-width:0;overflow-x:auto;scrollbar-width:none;padding:1px}.strip .days::-webkit-scrollbar{display:none}
+.strip .d{width:28px;height:28px;border-radius:14px;border:1.5px solid var(--line);display:grid;place-items:center;font-family:'DM Mono',monospace;font-size:14px;text-decoration:none;color:var(--ink);flex:none}
 .strip .d.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .strip .d.past{background:#E2D6C2;border-color:#E2D6C2;color:#A2927A;text-decoration:line-through}
 
@@ -259,7 +259,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 18:10";
+const VERSION = "7.12. 18:20";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -815,7 +815,7 @@ function render(keepScroll){
       }).join("")}
       <div class="foot"><span id="syncline">${syncLabel()}</span><br>Prototyp · Parkangaben vor der Reise prüfen.${PLAN.id!==TRIP.id?`<br><button class="btn" id="deltrip" style="height:40px;font-size:15px;margin-top:10px">Diese Reise löschen</button>`:""}</div>`;
     fit=allPts();
-    setBar("z. B. „Tausch Tag 4 und 5“");
+    setBar("Frag Lotse …");
   }
   else if(r.name==="tag"){
     const d=dayOf(r.n), ri=routeInfo[d.n], places=orderedPlaces(d), stops=(d.stops||[]).filter(byId);
@@ -939,6 +939,7 @@ function render(keepScroll){
   if(r.name==="chat"){ renderChat(); renderQuick(); showPw(!!LOTSE_SERVER&&!pw); }
   if(r.name!=="ort"&&r.name!=="chat") selId=null;
   if(keepScroll) $("view").scrollTop=st;
+  { const on=document.querySelector(".strip .d.on"), ds=on&&on.parentElement; if(ds) ds.scrollLeft=Math.max(0,on.offsetLeft-ds.offsetLeft-ds.clientWidth/2); }
   if(r.name==="tag"&&rmScroll){ rmScroll=false; setTimeout(()=>{ const c=$("rmhere"); if(c) c.scrollIntoView({block:"center"}); },150); }
   if(r.name==="tag"){ const wc=$("warncard"); if(wc){ const at=dayWarnAt[r.n], p=at&&PLAN.places.find(x=>(x.id===at||x.name===at)&&x.days.includes(r.n)), tk=p&&document.querySelector(`#view .tk[data-pid="${p.id}"]`);
       if(tk) tk.insertAdjacentElement("afterend",wc); if(warnFresh===r.n){ warnFresh=0; setTimeout(()=>wc.scrollIntoView({block:"center",behavior:"smooth"}),120); } } }
