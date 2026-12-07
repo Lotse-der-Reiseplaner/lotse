@@ -251,7 +251,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 16:00";
+const VERSION = "7.12. 16:10";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -827,7 +827,8 @@ function render(keepScroll){
     const warn=dayWarn[d.n]?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${esc(dayWarn[d.n])}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="warnchat" style="height:40px;font-size:15px">Mit Lotse besprechen</button><button class="btn" id="warnok" style="height:40px;font-size:15px">Passt schon</button></div></div>`:"";
     const bl=dayBlocks(d.n), [wa,we]=dayWindow(d);
     const blHtml=`${bl.map(b=>`<div class="tk" style="background:repeating-linear-gradient(135deg,#EFE3CF 0 8px,#E8D9C0 8px 16px);margin-top:10px"><div class="l"><div class="big" style="font-size:15px">${b.all?"ganzer Tag":esc(b.from)}</div><div class="sm">${b.all?"":"bis "+esc(b.to)}</div></div><div class="r"><div class="t" style="text-decoration:none">${esc(b.label||"Belegt")}</div><div class="n">Lotse plant hier nichts ein.</div><button class="tkx" data-unblock="${b.id}" aria-label="Blockierung aufheben">×</button></div></div>`).join("")}
-      ${blockForm===d.n?`<div class="card" id="blockform" style="border:2px solid var(--acc);margin-top:10px"><div class="over" style="color:var(--acc)">ZEIT BLOCKIEREN · TAG ${d.n}</div>
+`;
+    const blForm=`${blockForm===d.n?`<div class="card" id="blockform" style="border:2px solid var(--acc);margin-top:10px"><div class="over" style="color:var(--acc)">ZEIT BLOCKIEREN · TAG ${d.n}</div>
         <div class="chips" style="margin-top:8px"><button class="chip ${blockAll?"on":""}" id="bfall" style="height:36px;font-size:14px">Ganzer Tag</button><button class="chip ${blockAll?"":"on"}" id="bftime" style="height:36px;font-size:14px">Von – bis</button></div>
         ${blockAll?"":`<div class="times" style="margin-top:8px"><div class="timebox"><label>VON</label><input id="bffrom" data-time maxlength="5" inputmode="numeric" value="14:00"></div><div class="timebox"><label>BIS</label><input id="bfto" data-time maxlength="5" inputmode="numeric" value="${hm(we)}"></div></div>`}
         <input id="bflabel" placeholder="Bezeichnung, optional (z. B. Gruppenprogramm)" style="width:100%;box-sizing:border-box;margin-top:8px;height:42px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font-size:15px;background:#fff">
@@ -838,11 +839,10 @@ function render(keepScroll){
         <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag ${dayCount(d)>dayCapacity(d).max?"warn":""}">${dayCount(d)} Stopp${dayCount(d)===1?"":"s"}</span>${dayLoad(d)?`<span class="tag ${dayLoad(d)>dayCapacity(d).h?"warn":""}">ca. ${fmtH(dayLoad(d))} h unterwegs</span>`:""}${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}${(d.via||[]).length?`<span class="tag info">über ${esc(d.via.map(v=>v.name).join(", "))}</span>`:""}</div>
         ${(d.n===1||d.n===PLAN.days.length)&&dayCapacity(d).f<1?`<div style="font-size:13px;color:var(--muted);margin-top:6px">${d.n===1?"Anreisetag":"Abreisetag"}: verfügbar ${hm(wa)}–${hm(we)}</div>`:""}
         <div class="dtempo"><span>Tempo Tag ${d.n}</span>${Object.entries(TEMPO).map(([k,t])=>`<button data-dtempo="${k}" class="${(d.tempo||tempoKey())===k?"on":""}">${t.name}</button>`).join("")}</div>
-        ${d.mode==="DRIVE"?`<div class="acts" style="margin-top:10px"><button class="btn" id="hwb" style="height:38px;font-size:14px;${d.avoidHw?"background:var(--ink);color:var(--ticket)":""}">${d.avoidHw?"✓ Autobahn meiden":"Autobahn meiden"}</button>${(d.via||[]).length?`<button class="btn" id="viab" style="height:38px;font-size:14px">Wegpunkte entfernen</button>`:""}</div>`:""}</div>
+        <div class="acts" style="margin-top:10px">${d.mode==="DRIVE"?`<button class="btn" id="hwb" style="height:38px;font-size:14px;${d.avoidHw?"background:var(--ink);color:var(--ticket)":""}">${d.avoidHw?"✓ Autobahn meiden":"Autobahn meiden"}</button>${(d.via||[]).length?`<button class="btn" id="viab" style="height:38px;font-size:14px">Wegpunkte entfernen</button>`:""}`:""}${blockForm===d.n?"":`<button class="btn" id="blockbtn" style="height:38px;font-size:14px">Zeit blockieren</button>`}</div>${blForm}</div>
       <div class="mapslot sticky" style="height:210px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
       ${blHtml}
       ${list||'<div class="card">Für diesen Tag ist noch nichts eingetragen. Sag Lotse, was du vorhast.</div>'}
-      ${blockForm===d.n?"":`<button class="btn" id="blockbtn" style="margin-top:12px;height:40px;font-size:14px">Zeit blockieren</button>`}
       <div class="foot">Orte antippen für Details, Fotos und Alternativen. Blockierte Zeit verplant Lotse nicht, zum Beispiel ein Gruppenprogramm.</div>`;
     fit=dayPts(d.n);
     setBar(`Frag Lotse zu Tag ${d.n} …`);
