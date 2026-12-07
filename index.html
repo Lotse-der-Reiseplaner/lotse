@@ -242,30 +242,37 @@ const DEFAULT_DAYS = [
 // Reiseprofil (aus echten Reisen gelernt, Stand 4.12.2026, Version 0.4)
 const PROFILE = {
   confirmed:[
-    ["Küste vor Landesinnerem","Galicien fast nur an der Küste, Inland ausgelassen."],
-    ["Klassiker gehören dazu, auch wenn sie voll sind","Dark Hedges, Giant's Causeway, Illas Cíes, Glenfinnan, Old Man of Storr."],
-    ["Highlights brauchen Zeit","Quiraing und Co. nicht durchhetzen; lieber weniger Wichtiges streichen."],
-    ["Friedhöfe, Klippen, Leuchttürme, Aussichtspunkte","Greyfriars, Necropolis, Neist Point, Fisterra, Vixía Herbeira."],
-    ["Kurze Wanderungen statt Tagestouren","Arthur's Seat, Fairy Pools, Tollymore, Praia de Traba."]],
+    ["Klassiker gehören dazu, auch wenn sie voll sind","Dark Hedges, Giant's Causeway, Illas Cíes, Glenfinnan, Old Man of Storr, Taormina, Es Vedrà."],
+    ["Highlights brauchen Zeit","Quiraing und Co. nicht durchhetzen, lieber weniger Wichtiges streichen. Ein großes Highlight darf einen ganzen Tag füllen (Ätna, 5 Stunden)."],
+    ["Allein und selbst geplant: dichtes Tempo","Galicien, Schottland, Nordirland: viele Stopps. Ruhiger nur, wenn andere das Programm bestimmen (Ibiza) oder Winter und Feiertage bremsen (Sizilien)."],
+    ["Küste vor Landesinnerem, auf Inseln auch Dörfer im Inland","Galicien fast nur an der Küste. Auf Ibiza Santa Gertrudis und Pla de Corona."],
+    ["Friedhöfe, Klippen, Leuchttürme, Aussichtspunkte","Greyfriars, Necropolis, Neist Point, Fisterra, Vixía Herbeira, Cala d'Hort."],
+    ["Spezialitäten dort, wo sie entstehen","Talisker-Destillerie, Oyster Shed auf Skye, Seafood am Fischmarkt in Catania."],
+    ["Märkte","Hippiemarkt auf Ibiza, auch allein."],
+    ["Städte: mehr Zeit als gedacht","Edinburgh 10 Stopps, Glasgow 5, Catania mit Altstadt, Amphitheater und Fischmarkt."]],
   guessed:[
-    ["Städte: Museen und alte Häuser","Georgian House, Provand's Lordship, Museum of Island Life."],
-    ["Spezialitäten dort, wo sie entstehen","Talisker-Destillerie, Oyster Shed auf Skye. Restaurants sonst nur auf Nachfrage."],
+    ["Wandern meist kurz","Arthur's Seat, Fairy Pools, Tollymore, Praia de Traba. Lange Touren nur beim großen Highlight."],
+    ["Museen zur Alltagsgeschichte und alte Häuser","Georgian House, Provand's Lordship, Museum of Island Life."],
     ["Zeitgeschichte, wo sie das Thema ist","Nordirland ja (Stormont, Crumlin Road Gaol), Schottland eher nicht."],
-    ["Je Art das eindrucksvollste Beispiel","Castro de Baroña ja, eine zweite Siedlung daneben nein."]],
+    ["Je Art das eindrucksvollste Beispiel","Castro de Baroña ja, eine zweite Siedlung daneben nein."],
+    ["Restaurants nur auf Nachfrage","In deinen Listen kaum Lokale. Essen als Erlebnis am Herkunftsort ja."]],
   trips:[
-    {d:"26.05.",y:"2024",name:"Galicien",note:"9 Tage · ab Porto · Küste und Rías"},
-    {d:"04.09.",y:"2023",name:"Nordirland",note:"7 Tage · Belfast, Causeway, Derry, Mournes"},
-    {d:"09.08.",y:"2019",name:"Schottland",note:"9 Tage · Edinburgh, Glasgow, Fort William, Skye, Inverness"}]
+    {d:"20.05.",y:"2026",name:"Ibiza",note:"8 Tage · Basis Sant Antoni · Geburtstagsgruppe",tempo:"gemäßigt"},
+    {d:"29.12.",y:"2025",name:"Sizilien",note:"5 Tage · Basis Cannizzaro · zu zweit, Silvester",tempo:"mittel"},
+    {d:"26.05.",y:"2024",name:"Galicien",note:"9 Tage · ab Porto · Küste und Rías",tempo:"viel"},
+    {d:"04.09.",y:"2023",name:"Nordirland",note:"7 Tage · Belfast, Causeway, Derry, Mournes",tempo:"viel"},
+    {d:"09.08.",y:"2019",name:"Schottland",note:"9 Tage · Edinburgh, Glasgow, Fort William, Skye, Inverness",tempo:"viel"}]
 };
-const PROFILE_PROMPT = `Reiseprofil der Person (aus echten Reisen gelernt, bitte beachten):
-- Küstenroute vor Landesinnerem; Inland nur auf Nachfrage.
+const PROFILE_PROMPT = `Reiseprofil der Person (aus fünf echten Reisen gelernt, bitte beachten):
+- Art der Reise zuerst klären: Rundreise oder Urlaub an einem Ort, mit wem, und wie viel pro Tag (Tempo). Allein oder selbst geplant reist die Person dicht. Ruhiger wird es nur, wenn andere das Programm bestimmen oder Winter und Feiertage bremsen (kurze Tage, Schließungen einplanen).
+- Küstenroute vor Landesinnerem; Inland nur auf Nachfrage. Auf Inseln sind kleine Dörfer im Inland willkommen.
 - Klassiker und Ikonen immer anbieten, auch wenn sie voll sind, und mit kleinen Orten in der Nähe kombinieren.
-- Kernregel Zeit: Highlights (große Naturorte, Altstädte, Museen) bekommen echte Zeit vor Ort, nicht nur einen Fotostopp. Plane Puffer ein. Reicht der Tag nicht, sag von dir aus, welche weniger wichtigen Stopps du streichen würdest, und lass die Person entscheiden.
-- Unterscheide „Muss“ (2–4 pro Tag) und „wenn Zeit bleibt“. Reiseführer-Pflichtpunkte nicht automatisch als Muss.
+- Kernregel Zeit: Highlights (große Naturorte, Altstädte, Museen) bekommen echte Zeit vor Ort, nicht nur einen Fotostopp. Ein großes Natur-Highlight darf einen ganzen Tag füllen (z. B. Ätna-Wanderung). Plane Puffer ein. Reicht der Tag nicht, sag von dir aus, welche weniger wichtigen Stopps du streichen würdest, und lass die Person entscheiden.
+- Unterscheide „Muss“ und „wenn Zeit bleibt“. Reiseführer-Pflichtpunkte nicht automatisch als Muss.
 - Gewichte nach Eindruck: Ist das ein Erlebnis oder ein Haken auf einer Liste? Je Art das eindrucksvollste Beispiel der Gegend, Wiederholungen nur als „wenn Zeit bleibt“.
-- Aktiv vorschlagen: Friedhöfe, eindrucksvolle archäologische Stätten, Klippen, Leuchttürme, Aussichtspunkte, kleine Hafenorte als Kette, kurze Wanderungen.
-- In Städten: Museen zur Alltagsgeschichte, historische Häuser, Altstadt zum Bummeln. Zeitgeschichte und Politik dort, wo sie das Thema des Ortes sind.
-- Essen: Restaurants nur auf Nachfrage. Spezialitäten am Herstellungsort (Destillerie, Austernbude, Markt am Hafen) dürfen als Erlebnis vorgeschlagen werden.
+- Aktiv vorschlagen: Friedhöfe, eindrucksvolle archäologische Stätten, Klippen, Leuchttürme, Aussichts- und Sonnenuntergangspunkte, kleine Hafenorte als Kette, kurze Wanderungen, Märkte.
+- In Städten mehr Zeit als gedacht: Museen zur Alltagsgeschichte, historische Häuser, Altstadt zum Bummeln. Zeitgeschichte und Politik dort, wo sie das Thema des Ortes sind.
+- Essen: Restaurants nur auf Nachfrage. Spezialitäten am Herstellungsort (Destillerie, Austernbude, Fischmarkt) als Erlebnis vorschlagen.
 - Lokale nur mit mindestens ca. 4,2 Sternen und 100 Bewertungen; Alternativen bleiben in ihrer Kategorie (Lokal → Lokale, Parkplatz → Parkplätze).`;
 
 
@@ -596,7 +603,7 @@ function render(keepScroll){
       <a class="tk trip" href="#/reise"><div class="l"><div class="big">${dayDate(1).getDate()}.${String(dayDate(1).getMonth()+1).padStart(2,"0")}.</div><div class="sm">${dayDate(1).getFullYear()}</div></div>
         <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(TRIP.title)}</div><div class="n">${esc(TRIP.sub)}</div><div class="tags"><span class="tag cheap">${status}</span></div></div></a>
       <div class="label">VERGANGEN · IM REISEPROFIL AUSGEWERTET</div>
-      ${PROFILE.trips.map(t=>`<a class="tk trip" href="#/profil"><div class="l"><div class="big">${t.d}</div><div class="sm">${t.y}</div></div><div class="r"><div class="t">${esc(t.name)}</div><div class="n">${esc(t.note)}</div><div class="tags"><span class="tag">vergangen</span></div></div></a>`).join("")}
+      ${PROFILE.trips.map(t=>`<a class="tk trip" href="#/profil"><div class="l"><div class="big">${t.d}</div><div class="sm">${t.y}</div></div><div class="r"><div class="t">${esc(t.name)}</div><div class="n">${esc(t.note)}</div><div class="tags"><span class="tag">vergangen</span>${t.tempo?`<span class="tag">Tempo ${t.tempo}</span>`:""}</div></div></a>`).join("")}
       <div class="label">MEHR</div>
       <a class="card" href="#/profil" style="display:flex;align-items:center;text-decoration:none"><div style="flex:1"><div style="font-size:17px;font-weight:700">Mein Reiseprofil</div><div class="n" style="font-size:14px;color:var(--muted)">Was Lotse über dich gelernt hat</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>
       <div class="foot">Weitere Reisen anlegen kommt in der nächsten Ausbaustufe.</div>`;
@@ -674,17 +681,17 @@ function render(keepScroll){
   }
   else if(r.name==="profil"){
     hd=header("reisen");
-    h=`<div class="titlebox"><div class="over">GELERNT AUS 3 REISEN</div><h1>So reist du</h1></div>
+    h=`<div class="titlebox"><div class="over">GELERNT AUS ${PROFILE.trips.length} REISEN</div><h1>So reist du</h1></div>
       <div class="card" style="background:var(--sea)">Danach richte ich meine Vorschläge. Was nicht stimmt, sag mir einfach. Mit jeder Reise lerne ich dazu.</div>
       <div class="label">BESTÄTIGT</div>
       ${PROFILE.confirmed.map(([t,s])=>`<div class="card"><div style="display:flex;gap:10px;justify-content:space-between"><b style="font-size:17px">${esc(t)}</b><span class="tag ok">bestätigt</span></div><div style="font-size:14px;color:var(--muted);margin-top:4px">${esc(s)}</div></div>`).join("")}
       <div class="label">VERMUTET · SAG MIR, OB ES STIMMT</div>
       ${PROFILE.guessed.map(([t,s])=>`<div class="card"><div style="display:flex;gap:10px;justify-content:space-between"><b style="font-size:17px">${esc(t)}</b><span class="tag cheap">vermutet</span></div><div style="font-size:14px;color:var(--muted);margin-top:4px">${esc(s)}</div>
         <div class="acts" style="margin-top:10px"><button class="btn" style="height:40px;font-size:15px" data-say="Zu meinem Reiseprofil: „${esc(t)}“ stimmt.">Stimmt</button><button class="btn" style="height:40px;font-size:15px" data-say="Zu meinem Reiseprofil: „${esc(t)}“ stimmt nicht. ">Stimmt nicht</button></div></div>`).join("")}
-      <div style="display:flex;gap:10px;margin-top:14px">
-        <div class="card" style="flex:1;margin:0"><div class="over" style="font-size:11px">OHNE PROFIL</div><div class="mono" style="font-size:26px">32 %</div><div style="font-size:13px;color:var(--muted)">Galicien, Stopps getroffen</div></div>
-        <div class="card" style="flex:1;margin:0"><div class="over" style="font-size:11px">MIT PROFIL</div><div class="mono" style="font-size:26px">65 %</div><div style="font-size:13px;color:var(--muted)">Schottland, Route vorgegeben</div></div></div>`;
-    setBar("z. B. „Ich mag auch Märkte“");
+      <div class="label">TREFFER · WIE VIELE DEINER STOPPS LOTSE VORGESCHLAGEN HAT</div>
+      <div style="display:flex;gap:8px">${[["OHNE PROFIL","32 %","Galicien"],["MIT PROFIL","65 %","Schottland"],["","70 %","Ibiza"],["","85 %","Sizilien"]].map(([o,v,t])=>`<div class="card" style="flex:1;margin:0;padding:10px 8px"><div class="over" style="font-size:10px;min-height:12px">${o}</div><div class="mono" style="font-size:22px">${v}</div><div style="font-size:12px;color:var(--muted)">${t}</div></div>`).join("")}</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:8px">Auf Ibiza und Sizilien hat Lotse zu viel geplant: Dort bestimmten andere mit, oder Feiertage bremsten. Darum fragt Lotse jetzt nach dem Tempo.</div>`;
+    setBar("z. B. „Ich mag Thermen“");
   }
   else if(r.name==="chat"){
     hd=header("reise");
