@@ -250,7 +250,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 14:45";
+const VERSION = "7.12. 14:55";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -698,6 +698,8 @@ function parseRoute(){
   if(h[0]==="wuensche") return {name:"wuensche"};
   if(h[0]==="kosten") return h[1]==="abrechnung"?{name:"kosten",tab:"abr"}:h[1]==="k"&&COSTCAT[h[2]]?{name:"kosten",cat:h[2]}:{name:"kosten"};
   if(h[0]==="neu"&&["","verstanden","1","2","3"].includes(h[1]||"")) return {name:"neu",step:h[1]||""};
+  // Tag oder Ort gibt es (nicht mehr): zur Übersicht der Reise statt zur Startseite
+  if((h[0]==="tag"||h[0]==="ort")&&PLAN&&PLAN.days.length) return {name:"reise"};
   return {name:"neu",step:""};
 }
 function go(path){ location.hash="#/"+path; }
@@ -978,7 +980,9 @@ let calMonth=null, neuText="", neuTyping=false;
 function draft(){ return PLAN&&!PLAN.days.length?PLAN:null; }
 function brief(){ const t=draft(); if(!t) return {}; if(!t.brief) t.brief={}; return t.brief; }
 function ensureDraft(fresh){
-  let t=STORE.trips.find(x=>!x.days.length);
+  // Eine angefangene Reise nie überschreiben: für einen Neustart nur einen leeren Entwurf wiederverwenden
+  const empty=x=>!x.days.length&&!(x.brief&&Object.keys(x.brief).some(k=>k!=="frage"));
+  let t=fresh?STORE.trips.find(empty):STORE.trips.find(x=>!x.days.length);
   if(!t){ t={id:"r"+Date.now().toString(36),title:"Neue Reise",sub:"",start:null,tempo:null,info:"",tags:[],places:[],days:[],brief:{},updated:0}; STORE.trips.push(t); }
   if(fresh){ t.brief={}; t.title="Neue Reise"; lsSet(chatKeyOf(t.id),""); }
   if(!t.brief) t.brief={};
@@ -1062,7 +1066,7 @@ function renderNeu(step){
   const b=brief(), back=(n)=>`<div style="display:flex;align-items:center;width:100%"><button class="back" data-back="${n}" aria-label="Zurück">${I.back}</button>${I.logo}</div>`;
   if(step===""){
     const next=STORE.trips.filter(t=>t.days.length&&t.start&&parseD(t.start)>=new Date(new Date().setHours(0,0,0,0))).sort((x,y)=>x.start<y.start?-1:1)[0];
-    const open=STORE.trips.find(t=>!t.days.length&&t.brief&&t.brief.said&&t.brief.said.length);
+    const opens=STORE.trips.filter(t=>!t.days.length&&t.brief&&Object.keys(t.brief).some(k=>k!=="frage")); const open=opens[0];
     const hd=`<button class="logo" aria-label="lotse" style="cursor:default">${I.logo}</button><div class="right"><button class="roundbtn" data-go="reisen" aria-label="Meine Reisen" title="Meine Reisen">${I.menu}</button></div>`;
     const h=`<div class="neu"><h1 class="big">Wohin soll’s gehen?</h1>
       <div class="bubble"><div class="who">LOTSE</div>Erzähl mir von deiner Reise: wohin, wann, wie du unterwegs bist und was dir wichtig ist. Den Rest fülle ich aus.</div>
@@ -1073,7 +1077,7 @@ function renderNeu(step){
       <div id="heard" class="bubble me" style="display:${neuText?"block":"none"}">${esc(neuText)}</div>
       <div id="typebox" style="display:${neuTyping?"block":"none"}"><div class="area" style="padding-bottom:14px"><textarea id="neutext" rows="3" placeholder="z. B. Mitte Mai eine Woche Andalusien, Mietauto ab Sevilla …"></textarea></div><button class="bigbtn" id="neusend" style="margin-top:10px;height:50px;font-size:17px">Los</button></div>
       <div class="example"><div class="lab" style="font-size:12px;margin-bottom:4px">ZUM BEISPIEL</div>„Mitte Mai eine Woche Andalusien und Algarve, Mietauto ab Sevilla. Lieber Küste, gern Leuchttürme und kleine Hafenorte.“</div>
-      ${open?`<a class="vcard" href="#/neu/verstanden" data-trip2="${esc(open.id)}"><div style="flex:1"><div class="lab" style="font-size:12px">ANGEFANGEN</div><div class="v">${esc(open.title)}</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>`:""}
+      ${open?`<a class="vcard" href="#/neu/verstanden" data-trip2="${esc(open.id)}"><div style="flex:1"><div class="lab" style="font-size:12px">ANGEFANGEN${opens.length>1?` · ${opens.length} REISEN, ALLE UNTER ☰`:""}</div><div class="v">${esc(open.title)}</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>`:""}
       ${next?`<a class="vcard" href="#/reise" data-trip="${esc(next.id)}"><div style="flex:1"><div class="lab" style="font-size:12px">NÄCHSTE REISE</div><div class="v">${esc(next.title)}</div><div style="font-size:14px;color:var(--muted)">in ${Math.round((parseD(next.start)-new Date().setHours(12,0,0,0))/864e5)} Tagen</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>`:""}
       <div class="end"><button class="ghostbtn" id="stepbystep">Lieber Schritt für Schritt</button></div></div>`;
     return [hd,h];
