@@ -5,6 +5,7 @@
 //   1. /chat  – leitet Gespräche an die Claude API weiter. Der Claude-Schlüssel
 //               bleibt hier geheim und steht nie im Seitencode.
 //   2. /plan  – speichert den Reiseplan, damit Handy und Laptop denselben Stand haben.
+//   3. /gespraeche?reise=… – speichert die Gespräche mit Lotse je Reise, ebenfalls für alle Geräte.
 //
 // Einstellungen im Cloudflare-Dashboard (Worker → Settings → Variables and Secrets):
 //   ANTHROPIC_API_KEY  (Secret)  dein Claude-API-Schlüssel
@@ -48,6 +49,24 @@ export default {
     // Alles andere nur mit Passwort
     if (!env.LOTSE_PASSWORT || req.headers.get("X-Lotse-Passwort") !== env.LOTSE_PASSWORT) {
       return json({ error: "Falsches Passwort" }, 401);
+    }
+
+    // ---- Gespräche je Reise speichern / laden ----
+    if (url.pathname === "/gespraeche") {
+      if (!env.LOTSE_KV) return json({ error: "Speicher LOTSE_KV ist nicht verbunden" }, 500);
+      const reise = (url.searchParams.get("reise") || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40);
+      if (!reise) return json({ error: "Reise fehlt" }, 400);
+      if (req.method === "GET") {
+        const g = await env.LOTSE_KV.get("gespraeche:" + reise);
+        return new Response(g || "null", { headers: { ...cors, "Content-Type": "application/json" } });
+      }
+      if (req.method === "PUT") {
+        const body = await req.text();
+        if (body.length > 900000) return json({ error: "Gespräche sind zu groß" }, 413);
+        try { JSON.parse(body); } catch (e) { return json({ error: "Ungültige Daten" }, 400); }
+        await env.LOTSE_KV.put("gespraeche:" + reise, body);
+        return json({ ok: true });
+      }
     }
 
     // ---- Reiseplan speichern / laden ----

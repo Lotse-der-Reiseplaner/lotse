@@ -237,7 +237,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 12:05";
+const VERSION = "7.12. 12:15";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -452,7 +452,7 @@ function deleteTrip(id){
   if(PLAN.id===id){ resetMapState(); activate(STORE.trips[0].id); loadChat(); syncMarkers(); syncRoutes(); }
   savePlan(true); toast(`„${t?t.title:"Reise"}“ gelöscht`); go("reisen");
 }
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") pullPlan(); });
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ pullPlan(); pullChat(); } });
 
 
 /* =====================================================================
@@ -1325,10 +1325,29 @@ async function loadOrtInfo(p){
 
 const chatKeyOf=id=>id===TRIP.id?LS_CHAT:LS_CHAT+":"+id;
 // Gespräche: Nach 30 Minuten Pause beginnt automatisch ein neues; die alten liegen unter „Frühere Gespräche“.
-let chatArchive=[], chatLast=0;
+let chatArchive=[], chatLast=0, chatRev=0, chatSyncOff=false, chatSaveT=null;
 const CHAT_IDLE=30*60*1000;
-function loadChat(){ convo=[]; chatLog=[]; chatArchive=[]; chatLast=0; pendingNotes=[]; preview=null; try{ const c=JSON.parse(lsGet(chatKeyOf(PLAN.id))||"null"); if(c){ convo=c.convo||[]; chatLog=c.log||[]; chatArchive=c.archive||[]; chatLast=c.last||0; } }catch(e){} }
-function saveChat(touch){ if(chatLog.length>80) chatLog=chatLog.slice(-80); if(touch) chatLast=Date.now(); lsSet(chatKeyOf(PLAN.id),JSON.stringify({convo,log:chatLog,archive:chatArchive,last:chatLast})); }
+function applyChat(c){ convo=c.convo||[]; chatLog=c.log||[]; chatArchive=c.archive||[]; chatLast=c.last||0; chatRev=c.rev||0; }
+function loadChat(){ convo=[]; chatLog=[]; chatArchive=[]; chatLast=0; chatRev=0; pendingNotes=[]; preview=null; try{ const c=JSON.parse(lsGet(chatKeyOf(PLAN.id))||"null"); if(c) applyChat(c); }catch(e){} pullChat(); }
+const chatData=()=>({convo,log:chatLog,archive:chatArchive,last:chatLast,rev:chatRev});
+function saveChat(touch){
+  if(chatLog.length>80) chatLog=chatLog.slice(-80); if(touch) chatLast=Date.now(); chatRev=Date.now();
+  lsSet(chatKeyOf(PLAN.id),JSON.stringify(chatData()));
+  if(!serverOn()||chatSyncOff) return;
+  const id=PLAN.id, body=JSON.stringify(chatData()); clearTimeout(chatSaveT);
+  chatSaveT=setTimeout(()=>api("/gespraeche?reise="+encodeURIComponent(id),{method:"PUT",body}).catch(e=>{ if(e.status===404) chatSyncOff=true; }),1500);
+}
+// Gespräche auf allen Geräten: der neuere Stand gewinnt
+async function pullChat(){
+  if(!serverOn()||chatSyncOff||busy||!PLAN) return;
+  const id=PLAN.id;
+  try{
+    const c=await api("/gespraeche?reise="+encodeURIComponent(id));
+    if(!PLAN||PLAN.id!==id||busy) return;
+    if(c&&(c.rev||0)>chatRev){ applyChat(c); lsSet(chatKeyOf(id),JSON.stringify(chatData())); if(route.name==="chat"||route.name==="gespraeche") render(true); }
+    else if((!c&&chatRev)||(c&&(c.rev||0)<chatRev)) api("/gespraeche?reise="+encodeURIComponent(id),{method:"PUT",body:JSON.stringify(chatData())}).catch(()=>{});
+  }catch(e){ if(e.status===404) chatSyncOff=true; }
+}
 const hasTalk=()=>chatLog.some(m=>m.who==="me");
 function archiveChat(){
   if(!hasTalk()){ chatLog=chatLog.filter(m=>m.who!=="note"); convo=[]; return; }
