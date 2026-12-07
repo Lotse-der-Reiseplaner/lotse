@@ -251,7 +251,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 15:50";
+const VERSION = "7.12. 16:00";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -829,7 +829,7 @@ function render(keepScroll){
     const blHtml=`${bl.map(b=>`<div class="tk" style="background:repeating-linear-gradient(135deg,#EFE3CF 0 8px,#E8D9C0 8px 16px);margin-top:10px"><div class="l"><div class="big" style="font-size:15px">${b.all?"ganzer Tag":esc(b.from)}</div><div class="sm">${b.all?"":"bis "+esc(b.to)}</div></div><div class="r"><div class="t" style="text-decoration:none">${esc(b.label||"Belegt")}</div><div class="n">Lotse plant hier nichts ein.</div><button class="tkx" data-unblock="${b.id}" aria-label="Blockierung aufheben">×</button></div></div>`).join("")}
       ${blockForm===d.n?`<div class="card" id="blockform" style="border:2px solid var(--acc);margin-top:10px"><div class="over" style="color:var(--acc)">ZEIT BLOCKIEREN · TAG ${d.n}</div>
         <div class="chips" style="margin-top:8px"><button class="chip ${blockAll?"on":""}" id="bfall" style="height:36px;font-size:14px">Ganzer Tag</button><button class="chip ${blockAll?"":"on"}" id="bftime" style="height:36px;font-size:14px">Von – bis</button></div>
-        ${blockAll?"":`<div class="times" style="margin-top:8px"><div class="timebox"><label>VON</label><input id="bffrom" inputmode="numeric" value="14:00"></div><div class="timebox"><label>BIS</label><input id="bfto" inputmode="numeric" value="${hm(we)}"></div></div>`}
+        ${blockAll?"":`<div class="times" style="margin-top:8px"><div class="timebox"><label>VON</label><input id="bffrom" data-time maxlength="5" inputmode="numeric" value="14:00"></div><div class="timebox"><label>BIS</label><input id="bfto" data-time maxlength="5" inputmode="numeric" value="${hm(we)}"></div></div>`}
         <input id="bflabel" placeholder="Bezeichnung, optional (z. B. Gruppenprogramm)" style="width:100%;box-sizing:border-box;margin-top:8px;height:42px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font-size:15px;background:#fff">
         <div class="acts" style="margin-top:10px"><button class="btn pri" id="bfsave" style="height:40px;font-size:15px">Blockieren</button><button class="btn" id="bfcancel" style="height:40px;font-size:15px">Abbrechen</button></div></div>`:""}`;
     h=`${strip(d.n)}${pvbar}${rm}${sb}${warn}
@@ -1156,8 +1156,8 @@ function renderNeu(step){
     const u=b.unterwegs||{}, uz=b.uhrzeit||{}, tp=(b.tempo&&b.tempo.wert)||"";
     const h=`<div class="neu">${prog}<h1 style="margin:4px 0 0">Wann und womit?</h1>
       <p class="sub">So lange plant Lotse deine Tage. Einzelne Tage kannst du später ändern.</p>
-      <div class="times"><div class="timebox"><label for="ab">AB</label><input id="ab" type="text" inputmode="numeric" value="${esc(uz.ab||"08:30")}"></div><div class="timebox"><label for="bis">BIS</label><input id="bis" type="text" inputmode="numeric" value="${esc(uz.bis||"20:00")}"></div></div>
-      <div class="times"><div class="timebox"><label for="anab">ANREISETAG AB</label><input id="anab" type="text" inputmode="numeric" placeholder="z. B. 14:00" value="${esc(uz.anAb||"")}"></div><div class="timebox"><label for="abbis">ABREISETAG BIS</label><input id="abbis" type="text" inputmode="numeric" placeholder="z. B. 16:00" value="${esc(uz.abBis||"")}"></div></div>
+      <div class="times"><div class="timebox"><label for="ab">AB</label><input id="ab" type="text" data-time maxlength="5" inputmode="numeric" value="${esc(uz.ab||"08:30")}"></div><div class="timebox"><label for="bis">BIS</label><input id="bis" type="text" data-time maxlength="5" inputmode="numeric" value="${esc(uz.bis||"20:00")}"></div></div>
+      <div class="times"><div class="timebox"><label for="anab">ANREISETAG AB</label><input id="anab" type="text" data-time maxlength="5" inputmode="numeric" placeholder="z. B. 14:00" value="${esc(uz.anAb||"")}"></div><div class="timebox"><label for="abbis">ABREISETAG BIS</label><input id="abbis" type="text" data-time maxlength="5" inputmode="numeric" placeholder="z. B. 16:00" value="${esc(uz.abBis||"")}"></div></div>
       <div class="lab" style="margin-top:10px">ANREISE</div>
       <div class="chips">${Object.entries(ANREISE).map(([k,v])=>`<button class="chip ${(b.anreise||{}).art===k?"on":""}" data-anr="${k}">${v}</button>`).join("")}</div>
       <div class="lab" style="margin-top:10px">VOR ORT UNTERWEGS MIT</div>
@@ -2146,6 +2146,12 @@ function ctxFromRoute(){
   else if(route.name==="reise") lastCtx="die Übersicht der Reise";
 }
 $("cin").addEventListener("input",autoSize);
+// Uhrzeit-Felder: Doppelpunkt automatisch, z. B. 1430 → 14:30, 9 → 09:
+document.addEventListener("input",e=>{ const t=e.target; if(!t.matches||!t.matches("input[data-time]")) return;
+  let d=t.value.replace(/\D/g,"").slice(0,4); const del=(e.inputType||"").startsWith("delete");
+  if(d.length===1&&+d>2) d="0"+d;
+  if(d.length>=3) t.value=d.slice(0,2)+":"+d.slice(2); else t.value=d+(d.length===2&&!del?":":"");
+});
 $("cin").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); sendInput(); } });
 $("sendb").onclick=sendInput;
 $("chatb").onclick=()=>{ $("chatb").classList.remove("new"); go("chat"); };
