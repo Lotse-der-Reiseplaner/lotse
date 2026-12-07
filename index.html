@@ -259,7 +259,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 17:55";
+const VERSION = "7.12. 18:05";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -841,7 +841,7 @@ function render(keepScroll){
     const sugCard=sg=>{ const c=CAT[sg.category]||CAT.kultur; return `<div class="sugg" style="margin-top:8px"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${sg.letter?`<span class="lbadge">${sg.letter}</span>`:""}${esc(sg.name)}</div><div class="s">${c.name}<br>${esc(sg.reason||"")}</div>${sg.rating?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(sg.rating).replace(".",",")} ★${sg.reviews?" · "+Number(sg.reviews).toLocaleString("de-AT"):""}</span><span class="tag src">laut Google</span></div>`:""}<div class="acts" style="margin-top:10px"><button class="pri" data-sacc="${sg.key}">Übernehmen</button><button data-sno="${sg.key}">Nein danke</button></div></div></div>`; };
     const sb=pend.length?`<button id="sugtog" style="display:flex;width:100%;align-items:center;gap:8px;margin-top:10px;padding:8px 0;border:0;background:none;font-size:14px;color:var(--ink);cursor:pointer;text-align:left"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>${pend.length===1?"1 offener Vorschlag":pend.length+" offene Vorschläge"}${pend.some(x=>x.letter)?" ("+pend.map(x=>x.letter||"·").join(", ")+")":""} · orange auf der Karte, noch nicht im Plan</span><span style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">${sugOpen?"zuklappen ▴":"ansehen ▾"}</span></button>${sugOpen?pend.map(sugCard).join(""):""}`:"";
     const rm="";
-    const warn=dayWarn[d.n]?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${esc(dayWarn[d.n])}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="warnchat" style="height:40px;font-size:15px">Mit Lotse besprechen</button><button class="btn" id="warnok" style="height:40px;font-size:15px">Passt schon</button></div></div>`:"";
+    const warn=dayWarn[d.n]?`<div class="card" id="warncard" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${esc(dayWarn[d.n])}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="warnchat" style="height:40px;font-size:15px">Mit Lotse besprechen</button><button class="btn" id="warnok" style="height:40px;font-size:15px">Passt schon</button></div></div>`:"";
     const bl=dayBlocks(d.n), [wa,we]=dayWindow(d);
     const blHtml=`${bl.map(b=>`<div class="tk" style="background:repeating-linear-gradient(135deg,#EFE3CF 0 8px,#E8D9C0 8px 16px);margin-top:10px"><div class="l"><div class="big" style="font-size:15px">${b.all?"ganzer Tag":esc(b.from)}</div><div class="sm">${b.all?"":"bis "+esc(b.to)}</div></div><div class="r"><div class="t" style="text-decoration:none">${esc(b.label||"Belegt")}</div><div class="n">Lotse plant hier nichts ein.</div><button class="tkx" data-unblock="${b.id}" aria-label="Blockierung aufheben">×</button></div></div>`).join("")}
 `;
@@ -939,6 +939,9 @@ function render(keepScroll){
   if(r.name==="chat"){ renderChat(); renderQuick(); showPw(!!LOTSE_SERVER&&!pw); }
   if(r.name!=="ort"&&r.name!=="chat") selId=null;
   if(keepScroll) $("view").scrollTop=st;
+  if(r.name==="tag"){ const wc=$("warncard"); if(wc){ const at=dayWarnAt[r.n], p=at&&PLAN.places.find(x=>(x.id===at||x.name===at)&&x.days.includes(r.n)), tk=p&&document.querySelector(`#view .tk[data-pid="${p.id}"]`);
+      if(tk) tk.insertAdjacentElement("afterend",wc); if(warnFresh===r.n){ warnFresh=0; setTimeout(()=>wc.scrollIntoView({block:"center",behavior:"smooth"}),120); } } }
+  if(r.name==="wuensche"&&lastRemoved){ const c=document.getElementById("wrmcard"); if(c){ const a=lastRemoved.wAfter&&document.querySelector(`#view [data-wrow="${lastRemoved.wAfter}"]`), lab=document.querySelector(`#view [data-wlab="${lastRemoved.wWho}"]`); const anchor=a||lab; if(anchor) anchor.insertAdjacentElement("afterend",c); setTimeout(()=>c.scrollIntoView({block:"center"}),60); } }
   if(r.name==="tag"&&ghostScroll&&previewSugg){ ghostScroll=false; setTimeout(scrollToGhost,60); setTimeout(scrollToGhost,700); setTimeout(scrollToGhost,1500); }
 }
 // Tempo umstellen: Lotse passt den Plan sofort an. Zurück aufs alte Tempo holt den alten Stand zurück,
@@ -1423,7 +1426,9 @@ function bindView(){
   const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; dt.style.color="var(--acc)"; return; } deleteTrip(PLAN.id); };
   document.querySelectorAll("[data-tempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.tempo,true));
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const p=byId(b.dataset.del); if(!p) return; const n=route.name==="tag"?route.n:+(b.dataset.day||p.days[0]);
-    if(route.name!=="tag"){ lastRemoved={p:JSON.parse(JSON.stringify(p)),day:n,stops:PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]}))}; removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); render(true); $("view").scrollTop=0; return; }
+    if(route.name!=="tag"){ const row=b.closest("[data-wrow]"), prev=row&&row.previousElementSibling, lab=row&&(()=>{ let e=row; while(e&&!e.dataset.wlab) e=e.previousElementSibling; return e; })();
+      lastRemoved={p:JSON.parse(JSON.stringify(p)),day:n,wAfter:prev&&prev.dataset&&prev.dataset.wrow||null,wWho:lab&&lab.dataset.wlab||null,stops:PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]}))};
+      removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); render(true); return; }
     const op=orderedPlaces(dayOf(n)), oi=op.findIndex(x=>x.id===p.id);
     lastRemoved={p:JSON.parse(JSON.stringify(p)),day:n,after:oi>0?op[oi-1].id:null,stops:PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]}))};
     removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); render(true); });
@@ -1869,9 +1874,9 @@ function renderWuensche(){
   const ps=people(), wb=wishBalance()||{}, tilt=wishTilt();
   const rowsFor=id=>PLAN.places.filter(p=>isWishable(p)&&(p.who||[]).includes(id)).sort((a,b)=>a.days[0]-b.days[0]);
   return `<div class="titlebox"><div class="over">${esc(PLAN.title.toUpperCase())}</div><h1>Eure Wünsche</h1></div>
-    <p class="lead">Was nur einer Person wichtig ist. Kreis antippen = Markierung weg (gilt dann für alle), × = aus dem Plan. <a href="#/leute" style="font-weight:700">Mitreisende bearbeiten ›</a></p>${rmCardHtml()}
+    <p class="lead">Was nur einer Person wichtig ist. Kreis antippen = Markierung weg (gilt dann für alle), × = aus dem Plan. <a href="#/leute" style="font-weight:700">Mitreisende bearbeiten ›</a></p>${lastRemoved?`<div id="wrmcard">${rmCardHtml()}</div>`:""}
     ${tilt&&!lastRemoved?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next)"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:15px;line-height:1.45;margin-top:2px">${esc(tilt.text.replace(/^Lotse: /,""))}</div><button class="btn pri" id="balance" style="margin-top:10px;height:40px;font-size:15px">Ausgleichen</button></div>`:""}
-    ${ps.map(x=>{ const l=rowsFor(x.id); return `<div class="label" style="display:flex;align-items:center;gap:8px">${pdot(x.id,22)} FÜR ${esc(x.name.toUpperCase())} · ${fmtH(wb[x.id]||0)} H</div>${l.length?l.map(p=>`<div class="crow" style="position:relative"><span class="mono" style="font-size:11px;color:var(--muted);width:34px;flex:none">TAG ${p.days.join(",")}</span><a href="#/ort/${p.id}" style="flex:1;min-width:0;font-weight:700;text-decoration:none;color:var(--ink)">${esc(p.name)}</a>${whoCircles(p,26)}<button class="tkx" data-del="${p.id}" data-day="${p.days[0]}" style="position:static" aria-label="entfernen">×</button></div>`).join(""):`<div class="card" style="color:var(--muted);font-size:14px">Nichts markiert.</div>`}`; }).join("")}`;
+    ${ps.map(x=>{ const l=rowsFor(x.id); return `<div class="label" data-wlab="${x.id}" style="display:flex;align-items:center;gap:8px">${pdot(x.id,22)} FÜR ${esc(x.name.toUpperCase())} · ${fmtH(wb[x.id]||0)} H</div>${l.length?l.map(p=>`<div class="crow" data-wrow="${p.id}" style="position:relative"><span class="mono" style="font-size:11px;color:var(--muted);width:34px;flex:none">TAG ${p.days.join(",")}</span><a href="#/ort/${p.id}" style="flex:1;min-width:0;font-weight:700;text-decoration:none;color:var(--ink)">${esc(p.name)}</a>${whoCircles(p,26)}<button class="tkx" data-del="${p.id}" data-day="${p.days[0]}" style="position:static" aria-label="entfernen">×</button></div>`).join(""):`<div class="card" style="color:var(--muted);font-size:14px">Nichts markiert.</div>`}`; }).join("")}`;
 }
 function renderLeute(){
   const ps=people();
@@ -2122,6 +2127,7 @@ async function send(text,opts={}){
   if(spoken&&(talkMode||vm==="immer"||(vm==="stimme"&&opts.voice))) speak(spoken,()=>{ if(talkMode) listen(); });
 }
 // Wo passt ein Vorschlag am besten in die Stopps? Kleinster Umweg, bei Lokalen nahe Mittag oder Abend.
+let dayWarnAt={}, warnFresh=0;
 let previewSugg=null, ghostScroll=false, lastRemoved=null, blockForm=null, blockAll=false;
 // Vorschau: den gestrichelten Vorschlag direkt unter die Karte holen und die Karte darauf richten
 function scrollToGhost(){ const g=document.querySelector(".tk.ghost"), sl=document.querySelector(".mapslot.sticky"), v=$("view"); if(!g||!sl||route.name!=="tag") return; const dy=g.getBoundingClientRect().top-(sl.getBoundingClientRect().bottom+12); if(Math.abs(dy)<6) return; v.scrollTop+=dy; setTimeout(()=>focusMapOn(g),200); }
@@ -2171,7 +2177,7 @@ async function checkDayFull(n,name){
   const m=dayLoad(d), T0=dayTempo(d), c=dayCapacity(d), T={...T0,h:c.h/60,max:c.max,pts:c.f<1?`höchstens ${c.max} Stopps (der Tag ist kürzer)`:T0.pts}, pts=dayCount(d);
   const why=pts>T.max?`${pts} Stopps, bei Tempo „${T.name}“ sind ${T.pts} gedacht`:`ca. ${fmtH(m)} Stunden unterwegs inklusive Aufenthalte, bei Tempo „${T.name}“ sind etwa ${fmtH(T.h*60)} gedacht`;
   const t=`Mit „${name}“ wird Tag ${n} zu voll: ${why}. Sollen wir uns anschauen, was weichen kann?`;
-  dayWarn[n]=t; chatLog.push({who:"lotse",text:t}); pendingNotes.push(`[Info: Die App hat gewarnt, dass Tag ${n} für das Tempo „${T.name}“ zu voll ist (${pts} Stopps, ca. ${fmtH(m||0)} h).]`); saveChat(); renderChat();
+  dayWarn[n]=t; dayWarnAt[n]=name; warnFresh=n; chatLog.push({who:"lotse",text:t}); pendingNotes.push(`[Info: Die App hat gewarnt, dass Tag ${n} für das Tempo „${T.name}“ zu voll ist (${pts} Stopps, ca. ${fmtH(m||0)} h).]`); saveChat(); renderChat();
   if(route.name==="tag"&&route.n===n) render(true); else if(route.name!=="chat") $("chatb").classList.add("new");
 }
 function dismissSuggestion(key){ const s=(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return; s.done=true; s.no=true; if(preview===key) preview=null; pendingNotes.push(`[Info: Den Vorschlag „${s.name}“ will ich nicht.]`); saveChat(); renderChat(); showSuggMarkers(); }
