@@ -260,7 +260,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 18:25";
+const VERSION = "7.12. 18:40";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -1529,25 +1529,50 @@ function focusMapOn(el,keepMode){
 }
 
 // Ortsdetails: Wikipedia-Foto oder Google-Infos
-const WCACHE="lotse:wiki:v1:";
+const WCACHE="lotse:wiki:v2:";
+// Fotosuche: mehrere Suchbegriffe nacheinander, aber nur Artikel, deren Koordinaten wirklich beim Ort liegen.
+// Kein Treffer -> Artikel mit Foto direkt in der Nähe (Geosuche). Wappen, Flaggen, Karten fallen raus.
+const WIKI_RADIUS={kultur:3,natur:12,strand:6,grenze:20,park:3,bett:3,essen:2};
+const BADIMG=/wappen|flag|flagge|bandera|bandeira|escudo|bras[aã]o|coat[_ ]of[_ ]arms|locator|lagekarte|karte|map|mapa|logo|\.svg/i;
+function wikiTerms(p){
+  const base=String(p.name||"");
+  const clean=base.replace(/\s*[(–—·|].*$/,"").replace(/\s*&.*$/,"")
+    .replace(/\b(Altstadt|Strand|Spaziergang|Rundgang|Besuch|Bummel|Aussicht|Abend|Mittagessen|Abendessen|Promenade)\b/gi,"").replace(/\s+/g," ").trim();
+  return [...new Set([p.wiki,p.q,base,clean].map(x=>String(x||"").trim()).filter(x=>x.length>2))];
+}
+async function wikiPages(lang,params){
+  const u=`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages|extracts|info|coordinates&piprop=thumbnail|name&pithumbsize=900&exintro=1&explaintext=1&exsentences=2&inprop=url&colimit=max&`+params;
+  const j=await (await fetch(u)).json(); return j.query?Object.values(j.query.pages):[];
+}
+function wikiPick(pages,p,maxKm){
+  return pages.filter(pg=>pg.thumbnail&&pg.pageimage&&!BADIMG.test(pg.pageimage)&&pg.coordinates&&pg.coordinates[0])
+    .map(pg=>({pg,km:kmBetween(p,{lat:pg.coordinates[0].lat,lng:pg.coordinates[0].lon})}))
+    .filter(x=>x.km<=maxKm).sort((a,b)=>(a.pg.index||0)-(b.pg.index||0))[0];
+}
 async function wikiFor(p){
-  const ck=WCACHE+p.id+":"+(p.q||p.name); const c=lsGet(ck); if(c){ try{return JSON.parse(c)}catch(e){} }
-  let res=null;
-  for(const lang of ["de","en"]){
+  const ck=WCACHE+p.id+":"+(p.wiki||p.q||p.name); const c=lsGet(ck); if(c){ try{ const o=JSON.parse(c); if(!o.none) return o; if(Date.now()-o.t<864e5*3) return null; }catch(e){} }
+  const maxKm=WIKI_RADIUS[p.cat]||4; let hit=null, near=false;
+  outer: for(const t of wikiTerms(p)) for(const lang of ["de","en"]){
+    try{ const x=wikiPick(await wikiPages(lang,`generator=search&gsrlimit=4&gsrsearch=${encodeURIComponent(t)}`),p,maxKm); if(x){ hit={...x,lang}; break outer; } }catch(e){}
+  }
+  if(!hit) for(const lang of ["de","en"]){ // nächstbester Artikel direkt am Ort
     try{
-      const u=`https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(p.q||p.name)}&gsrlimit=1&prop=pageimages|extracts|info&piprop=thumbnail|name&pithumbsize=900&exintro=1&explaintext=1&exsentences=2&inprop=url`;
-      const j=await (await fetch(u)).json(); const pg=j.query&&Object.values(j.query.pages)[0];
-      if(pg){ res={title:pg.title,url:pg.fullurl,text:pg.extract||"",img:pg.thumbnail&&pg.thumbnail.source,file:pg.pageimage,lang}; if(res.img) break; }
+      const pages=await wikiPages(lang,`generator=geosearch&ggslimit=10&ggsradius=${Math.min(10000,maxKm*1000)}&ggscoord=${p.lat}|${p.lng}`);
+      const x=pages.filter(pg=>pg.thumbnail&&pg.pageimage&&!BADIMG.test(pg.pageimage)&&pg.coordinates&&pg.coordinates[0])
+        .map(pg=>({pg,km:kmBetween(p,{lat:pg.coordinates[0].lat,lng:pg.coordinates[0].lon})})).sort((a,b)=>a.km-b.km)[0];
+      if(x){ hit={...x,lang}; near=true; break; }
     }catch(e){}
   }
-  if(res&&res.file){
+  let res=null;
+  if(hit){
+    const pg=hit.pg; res={title:pg.title,url:pg.fullurl,text:near?"":(pg.extract||""),img:pg.thumbnail.source,file:pg.pageimage,lang:hit.lang,near};
     try{
       const u=`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&titles=File:${encodeURIComponent(res.file)}&prop=imageinfo&iiprop=extmetadata|url`;
-      const j=await (await fetch(u)).json(); const pg=j.query&&Object.values(j.query.pages)[0]; const ii=pg&&pg.imageinfo&&pg.imageinfo[0];
-      if(ii){ const m=ii.extmetadata||{}; const strip=s=>String(s||"").replace(/<[^>]+>/g,"").trim(); res.author=strip(m.Artist&&m.Artist.value).slice(0,60); res.license=strip(m.LicenseShortName&&m.LicenseShortName.value); res.fileUrl=ii.descriptionurl; }
+      const j=await (await fetch(u)).json(); const q=j.query&&Object.values(j.query.pages)[0]; const ii=q&&q.imageinfo&&q.imageinfo[0];
+      if(ii){ const m=ii.extmetadata||{}; const strip=x=>String(x||"").replace(/<[^>]+>/g,"").trim(); res.author=strip(m.Artist&&m.Artist.value).slice(0,60); res.license=strip(m.LicenseShortName&&m.LicenseShortName.value); res.fileUrl=ii.descriptionurl; }
     }catch(e){}
   }
-  if(res) lsSet(ck,JSON.stringify(res));
+  lsSet(ck,JSON.stringify(res||{none:1,t:Date.now()}));
   return res;
 }
 const PRICE={PRICE_LEVEL_FREE:"gratis",PRICE_LEVEL_INEXPENSIVE:"€",PRICE_LEVEL_MODERATE:"€€",PRICE_LEVEL_EXPENSIVE:"€€€",PRICE_LEVEL_VERY_EXPENSIVE:"€€€€"};
@@ -1562,13 +1587,15 @@ async function googleFor(p){
     lsSet(ck,JSON.stringify({t:Date.now(),d})); return d;
   }catch(e){ return null; }
 }
+function sameName(t,p){ const n=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\(.*?\)/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  const a=n(t); return [p.name,p.wiki,p.q].some(x=>{ const b=n(x); return b&&(a===b||a.includes(b)||b.includes(a)); }); }
 async function loadOrtInfo(p){
   const c=CAT[p.cat]||CAT.kultur;
   if(c.photo){
     const w=await wikiFor(p); if(route.name!=="ort"||route.id!==p.id) return;
     const ph=$("photo");
-    if(w&&w.img){ ph.className="photo"; ph.innerHTML=`<img src="${esc(w.img)}" alt="${esc(w.title)}"><div class="cr">Foto: Wikimedia Commons${w.author?" · "+esc(w.author):""}${w.license?" · "+esc(w.license):""}${w.fileUrl?` · <a href="${esc(w.fileUrl)}" target="_blank" rel="noopener">Quelle</a>`:""}</div>`; }
-    else { ph.textContent="Kein freies Foto auf Wikimedia gefunden"; }
+    if(w&&w.img){ ph.className="photo"; ph.innerHTML=`<img src="${esc(w.img)}" alt="${esc(w.title)}"><div class="cr">${w.near||!sameName(w.title,p)?"Zeigt: "+esc(w.title)+" · ":""}Foto: Wikimedia Commons${w.author?" · "+esc(w.author):""}${w.license?" · "+esc(w.license):""}${w.fileUrl?` · <a href="${esc(w.fileUrl)}" target="_blank" rel="noopener">Quelle</a>`:""}</div>`; }
+    else { ph.textContent="Kein freies Foto zu diesem Ort gefunden"; }
     if(w&&w.text){ $("wikitext").innerHTML=`${esc(w.text)} <a href="${esc(w.url)}" target="_blank" rel="noopener" style="color:var(--acc)">Wikipedia ›</a>`; }
   } else {
     const g=await googleFor(p); if(route.name!=="ort"||route.id!==p.id||!g) return;
@@ -1627,9 +1654,9 @@ const fmtWhen=t=>{ const d=new Date(t), n=new Date(); const same=d.toDateString(
 
 const TOOLS=[
   {name:"add_place",description:"Trägt einen Ort in den Reiseplan ein. NUR verwenden, wenn die Person ausdrücklich darum bittet, einen bestimmten Ort einzutragen.",
-   input_schema:{type:"object",properties:{name:{type:"string",description:"Kurzer Anzeigename, z. B. 'Plaza de España'"},query:{type:"string",description:"Präziser Suchbegriff mit Stadt, z. B. 'Plaza de España Sevilla'"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1},note:{type:"string"},lat:{type:"number"},lng:{type:"number"},after_id:{type:"string",description:"Optional: id des Orts, nach dem dieser in der Tagesroute kommt"}},required:["name","query","category","day","lat","lng"]}},
+   input_schema:{type:"object",properties:{name:{type:"string",description:"Kurzer Anzeigename, z. B. 'Plaza de España'"},query:{type:"string",description:"Präziser Suchbegriff mit Stadt, z. B. 'Plaza de España Sevilla'"},wiki:{type:"string",description:"Titel des passenden deutschen Wikipedia-Artikels für das Foto, z. B. 'Kathedrale von Sevilla'; bei Lokalen den Stadtteil oder die Straße, sonst leer"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1},note:{type:"string"},lat:{type:"number"},lng:{type:"number"},after_id:{type:"string",description:"Optional: id des Orts, nach dem dieser in der Tagesroute kommt"}},required:["name","query","category","day","lat","lng"]}},
   {name:"suggest_places",description:"Zeigt der Person 1–3 eigene Vorschläge als Karten mit Knopf 'Übernehmen'. Für alle Ideen, die nicht ausdrücklich bestellt wurden. Die Person entscheidet selbst.",
-   input_schema:{type:"object",properties:{places:{type:"array",maxItems:3,items:{type:"object",properties:{name:{type:"string"},query:{type:"string"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1},reason:{type:"string",description:"Ein Satz, warum das passt"},lat:{type:"number"},lng:{type:"number"},rating:{type:"number",description:"Google-Bewertung, falls aus search_places bekannt"},reviews:{type:"integer",description:"Zahl der Bewertungen, falls bekannt"},price:{type:"string",description:"Preisstufe €, €€, €€€, falls bekannt"},fuer:{type:"string",description:"Nur beim Ausgleichen: Name der Person, deren Wunsch das sein soll ('Du' oder z. B. 'Ana')"}},required:["name","query","category","day","reason","lat","lng"]}}},required:["places"]}},
+   input_schema:{type:"object",properties:{places:{type:"array",maxItems:3,items:{type:"object",properties:{name:{type:"string"},query:{type:"string"},wiki:{type:"string",description:"Titel des passenden deutschen Wikipedia-Artikels für das Foto, z. B. 'Kathedrale von Sevilla'; bei Lokalen den Stadtteil oder die Straße, sonst leer"},category:{type:"string",enum:Object.keys(CAT)},day:{type:"integer",minimum:1},reason:{type:"string",description:"Ein Satz, warum das passt"},lat:{type:"number"},lng:{type:"number"},rating:{type:"number",description:"Google-Bewertung, falls aus search_places bekannt"},reviews:{type:"integer",description:"Zahl der Bewertungen, falls bekannt"},price:{type:"string",description:"Preisstufe €, €€, €€€, falls bekannt"},fuer:{type:"string",description:"Nur beim Ausgleichen: Name der Person, deren Wunsch das sein soll ('Du' oder z. B. 'Ana')"}},required:["name","query","category","day","reason","lat","lng"]}}},required:["places"]}},
   {name:"search_places",description:"Sucht echte Orte über die Google-Ortssuche, mit Bewertung, Zahl der Bewertungen, Preisstufe und ob gerade geöffnet. IMMER verwenden, bevor du ein Lokal, Café, Geschäft oder einen Parkplatz vorschlägst. Lokale unter der Mindestbewertung filtert das Werkzeug selbst heraus.",
    input_schema:{type:"object",properties:{query:{type:"string",description:"Suchbegriff mit Ort, z. B. 'Fish and Chips Main Street Gibraltar'"},lat:{type:"number"},lng:{type:"number"},radius_m:{type:"integer",description:"Suchradius in Metern, Standard 3000"},min_rating:{type:"number",description:"Standard 4.2"},min_reviews:{type:"integer",description:"Standard 100"}},required:["query"]}},
   {name:"set_route_options",description:"Ändert, WIE an einem Tag gefahren wird, ohne Stopps zu ändern: Autobahnen meiden und/oder Wegpunkte (nur Durchfahrt, kein Halt), um eine Route z. B. entlang der Küste oder um eine Stadt herum zu lenken. Gibt neue Fahrzeit und Unterschied zurück. Nur auf Wunsch der Person.",
@@ -1647,7 +1674,7 @@ const TOOLS=[
        summary:{type:"string",description:"Ein Satz"},
        travel:{type:"string",enum:["auto","zu_fuss","zug","fähre","flug","keine"]},
        night:{type:"object",description:"Übernachtungsort am Ende des Tages; am letzten Tag weglassen",properties:{name:{type:"string"},query:{type:"string"},lat:{type:"number"},lng:{type:"number"}},required:["name","lat","lng"]},
-       stops:{type:"array",maxItems:8,items:{type:"object",properties:{name:{type:"string"},query:{type:"string",description:"Suchbegriff mit Ort"},category:{type:"string",enum:["kultur","natur","strand","essen","grenze"]},lat:{type:"number"},lng:{type:"number"},note:{type:"string"}},required:["name","category","lat","lng"]}}
+       stops:{type:"array",maxItems:8,items:{type:"object",properties:{name:{type:"string"},query:{type:"string",description:"Suchbegriff mit Ort"},wiki:{type:"string",description:"Titel des passenden deutschen Wikipedia-Artikels für das Foto, z. B. 'Kathedrale von Sevilla'; bei Lokalen den Stadtteil oder die Straße, sonst leer"},category:{type:"string",enum:["kultur","natur","strand","essen","grenze"]},lat:{type:"number"},lng:{type:"number"},note:{type:"string"}},required:["name","category","lat","lng"]}}
      },required:["title"]}}
    },required:["title","days"]}},
   {name:"set_wish",description:"Ordnet einen Ort Mitreisenden zu (wessen Wunsch). Leere Liste = gemeinsam. Nur auf Wunsch der Person.",input_schema:{type:"object",properties:{id:{type:"string"},who:{type:"array",items:{type:"string"},description:"Namen der Mitreisenden, z. B. ['Ana'] oder ['Du']"}},required:["id","who"]}},
@@ -1684,7 +1711,7 @@ So arbeitest du:
 - Schlag nichts vor und trag nichts ein, was schon im Plan steht (auch nicht an einem anderen Tag); die App weist Doppeltes zurück. Ein Übernachtungsort darf mehrmals vorkommen (z. B. Start und Ende in derselben Stadt), die Programmpunkte dort sind aber an jedem Tag andere.
 - Löschen und Verschieben nur auf ausdrücklichen Wunsch. Nach jeder Änderung kurz bestätigen, was du gemacht hast.
 - Ist unklar, welcher Tag oder welcher Ort gemeint ist, frag kurz nach.
-- Liefere bei add_place und suggest_places einen präzisen Suchbegriff mit Stadt und möglichst genaue Koordinaten.
+- Liefere bei add_place und suggest_places einen präzisen Suchbegriff mit Stadt, möglichst genaue Koordinaten und im Feld wiki den Titel des passenden deutschen Wikipedia-Artikels (für das Foto).
 - Lokale, Cafés, Geschäfte und Parkplätze suchst du IMMER zuerst mit search_places und schlägst nur Treffer daraus vor (mit Bewertung). Nenne nie ein Lokal aus dem Gedächtnis. Findet search_places nichts Passendes, sag das ehrlich.
 - Mit show_on_map öffnest du einen Tag oder Ort in der App, wenn die Person etwas sehen will.
 - Erfinde keine Fakten. Öffnungszeiten, Preise und Eintritt nennst du nur, wenn du dir sicher bist, sonst sagst du, dass man es prüfen sollte.
@@ -1950,7 +1977,7 @@ async function setTrip(a){
     if(prev){ st.push(prev.id); if(!prev.days.includes(n)) prev.days.push(n); }
     (d.stops||[]).slice(0,8).forEach((x,j)=>{ const f=sf[i][j]; if(!f||!isFinite(f.lat)||!isFinite(f.lng)){ missing.push(x.name); return; }
       const du=findDup(x.name,f.lat,f.lng,x.category,places); if(du){ dups.push(`${x.name} (schon an Tag ${du.days[0]})`); return; }
-      const p={id:newId(),name:x.name,q:x.query,cat:CAT[x.category]?x.category:"kultur",lat:f.lat,lng:f.lng,days:[n],note:x.note||"",src:"lotse",addr:f.address,loc:f.how}; places.push(p); st.push(p.id); });
+      const p={id:newId(),name:x.name,q:x.query,wiki:x.wiki,cat:CAT[x.category]?x.category:"kultur",lat:f.lat,lng:f.lng,days:[n],note:x.note||"",src:"lotse",addr:f.address,loc:f.how}; places.push(p); st.push(p.id); });
     let night=null;
     if(d.night&&d.night.name&&nf[i]&&isFinite(nf[i].lat)&&isFinite(nf[i].lng)){
       const k=d.night.name.trim().toLowerCase(); night=beds[k];
@@ -1986,7 +2013,7 @@ async function runTool(name,a){
     const f=await findPlace(a.query||a.name,a.lat,a.lng);
     if(!isFinite(f.lat)||!isFinite(f.lng)) return {error:"Ort nicht gefunden. Bitte genaueren Suchbegriff oder Koordinaten angeben."};
     const du=findDup(a.name,f.lat,f.lng,a.category); if(du) return {error:`„${du.name}“ steht schon im Plan (Tag ${du.days.join(", ")}, id ${du.id}). Nicht doppelt eintragen; zum Verschieben move_place nutzen.`};
-    const p={id:newId(),name:a.name,q:a.query,cat:CAT[a.category]?a.category:"kultur",lat:f.lat,lng:f.lng,days:[a.day],note:a.note||"",src:"ich",addr:f.address,loc:f.how};
+    const p={id:newId(),name:a.name,q:a.query,wiki:a.wiki,cat:CAT[a.category]?a.category:"kultur",lat:f.lat,lng:f.lng,days:[a.day],note:a.note||"",src:"ich",addr:f.address,loc:f.how};
     addPlace(p,a.after_id);
     return {ok:true,id:p.id,lage:f.how==="google"?"von Google gefunden: "+f.address:"nur ungefähre Lage"};
   }
@@ -2163,7 +2190,7 @@ function acceptSuggestion(key,dayOverride,afterId){
   s.done=true; if(preview===s.key) preview=null; const day=dayOverride||s.day;
   findPlace(s.query||s.name,s.lat,s.lng).then(f=>{
     const du=findDup(s.name,f.lat,f.lng,s.category); if(du){ chatLog.push({who:"note",text:`„${s.name}“ steht schon im Plan (Tag ${du.days[0]}), nicht doppelt eingetragen.`}); saveChat(); renderChat(); return; }
-    const p={id:newId(),name:s.name,q:s.query,cat:CAT[s.category]?s.category:"kultur",lat:f.lat,lng:f.lng,days:[day],note:s.reason||"",src:"lotse",addr:f.address,loc:f.how};
+    const p={id:newId(),name:s.name,q:s.query,wiki:s.wiki,cat:CAT[s.category]?s.category:"kultur",lat:f.lat,lng:f.lng,days:[day],note:s.reason||"",src:"lotse",addr:f.address,loc:f.how};
     if(s.fuer){ const m=people().find(x=>normName(x.name)===normName(s.fuer)||(["du","ich"].includes(normName(s.fuer))&&x.id==="du")); if(m&&people().length>1) p.who=[m.id]; }
     const bs=afterId||(!dayOverride&&(bestSlot(s)||{}).after)||undefined;
     addPlace(p,bs); previewSugg=null;
