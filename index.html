@@ -165,6 +165,29 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .tk.lift{position:relative;z-index:5;box-shadow:0 10px 24px rgba(60,40,20,.28);transform:scale(1.02);transition:none;background:#FFF6EC}
 #view.dragging .leg,#view.dragging #movedcard,#view.dragging #tkmenu{display:none}
 #view.dragging .tk[data-mv]:not(.lift){transition:transform .15s}
+.swwrap{position:relative}
+.swbg{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;padding:0 18px;color:#fff;font-weight:700;font-size:15px;background:#E9DDC9}
+.swbg button{margin-left:auto;height:100%;border:0;background:none;color:#fff;font:700 15px Archivo,Arial,sans-serif;padding:0 6px;cursor:pointer}
+.swwrap>.swel{position:relative;z-index:1}
+#view.swdays{touch-action:pan-y}
+@keyframes slinL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}@keyframes slinR{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
+#view.slL>*:not(.mapslot){animation:slinL .22s ease-out}#view.slR>*:not(.mapslot){animation:slinR .22s ease-out}
+.leg{min-height:10px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.pause{display:flex;align-items:center;gap:8px;margin:8px 0 -2px 22px;font-size:14px;font-weight:700;color:var(--ink);background:#EFE3CF;border-radius:14px;padding:4px 4px 4px 12px;width:max-content}
+.pause button{width:28px;height:28px;border:0;background:none;color:#A2927A;font-size:18px;cursor:pointer}
+.tk.nox .tkx{display:none}
+.mapfull{position:absolute;right:10px;top:10px;z-index:6;width:36px;height:36px;border-radius:18px;border:0;background:var(--ink);color:var(--ticket);font-size:17px;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+.mapslot.full{position:fixed!important;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;height:auto!important;margin:0;border-radius:0;z-index:60;border:0}
+.mapslot.full #map{top:52px}
+.mapslot.full .mapfull,.mapslot.full .mapbtn{display:none}
+.mapbar{position:absolute;top:0;left:0;right:0;height:52px;background:#F4E9D8;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;z-index:7;touch-action:none;cursor:grab}
+.mapbar .grab{position:absolute;left:50%;top:6px;width:40px;height:5px;border-radius:3px;background:#CDBB9E;transform:translateX(-50%)}
+.mapbar b{font-size:16px}.mapbar .hint{font-size:12px;color:var(--muted)}
+.mapbar button{width:38px;height:38px;border-radius:19px;border:1.5px solid var(--ink);background:none;font-size:20px;cursor:pointer;color:var(--ink)}
+.mappick{position:absolute;left:10px;right:10px;bottom:14px;z-index:8;background:var(--ticket);border-radius:16px;padding:12px 14px;box-shadow:0 6px 20px rgba(60,40,20,.3)}
+.mappick .dd{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.mappick .dd button{width:36px;height:36px;border-radius:18px;border:1.5px solid var(--ink);background:none;font:700 15px Archivo,Arial,sans-serif;cursor:pointer;color:var(--ink)}
+.mappick .dd button.cur{background:var(--acc);border-color:var(--acc);color:#fff}
 .tkmenu{background:var(--ticket);border:2px solid var(--ink);border-radius:14px;padding:12px;margin-top:8px}
 .tkmenu .dd{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
 .tkmenu .dd button{width:36px;height:36px;border-radius:18px;border:1.5px solid var(--ink);background:none;font:700 15px Archivo,Arial,sans-serif;color:var(--ink);cursor:pointer}
@@ -270,7 +293,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 19:20";
+const VERSION = "7.12. 20:00";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -678,6 +701,7 @@ function placeMap(fitWhat){
     if(!map) return;
   }
   slot.prepend(MAPEL);
+  if(mapFull&&slot.classList.contains("sticky")) applyFull(slot); else mapSmall();
   refresh();
   if(fitWhat) fitTo(fitWhat);
 }
@@ -715,7 +739,8 @@ function dayLoad(d){
   const ri=routeInfo[d.n]; if(!ri&&d.mode) return 0;
   const st=(d.stops||[]).filter(byId);
   const vis=orderedPlaces(d).filter((p,i)=>!(st[0]===p.id)).reduce((a,p)=>a+(VISIT[p.cat]||0),0);
-  return Math.round(((ri?ri.s:0)/60)+vis);
+  const pz=Object.entries(d.pauses||{}).filter(([k])=>st.includes(k)).reduce((a,[,m])=>a+(+m||0),0);
+  return Math.round(((ri?ri.s:0)/60)+vis+pz);
 }
 function parseRoute(){
   const h=(location.hash||"").replace(/^#\/?/,"").split("/");
@@ -740,7 +765,7 @@ const navStack=[location.hash||"#/neu"];
 window.addEventListener("hashchange",()=>{
   const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
-  route=parseRoute(); if(route.name!=="tagedit") blockForm=null; if(route.name!=="tag"||(lastMoved&&route.n!==lastMoved.from)) lastMoved=null; if(route.name!=="tag") tkMenu=null; if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
+  route=parseRoute(); if(route.name!=="tagedit") blockForm=null; if(route.name!=="tag"||(lastMoved&&route.n!==lastMoved.from)) lastMoved=null; if(route.name!=="tag"){ tkMenu=null; legMenu=null; } if(route.name!=="gespraeche") gMenu=null; if(!["tag","reise"].includes(route.name)) mapFull=false; mapPick=null; if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
 });
 function goBack(parent){ if(navStack.length>1) history.back(); else go(parent); }
 
@@ -817,7 +842,7 @@ function render(keepScroll){
       </div>
       ${hs.length?`<a href="#/hinweise" class="hintline"><span class="mono" style="font-size:11px;color:var(--acc)">LOTSE</span><span style="flex:1">${hs[0].short}${hs.length>1?` <span style="color:var(--muted)">· ${hs.length-1} weitere${hs.length-1>1?"":"r"}</span>`:""}</span><span style="color:var(--acc);font-weight:700">›</span></a>`:""}
       ${strip("all")}
-      <div class="mapslot sticky" style="height:230px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
+      <div class="mapslot sticky" style="height:230px"><button class="mapbtn" id="zoomtog" style="display:none"></button><button class="mapfull" id="mapfull" aria-label="Große Karte" title="Große Karte (oder doppelt tippen)">⤢</button></div>
       ${PLAN.days.map(d=>{
         const ri=routeInfo[d.n], night=nightOf(d), n=orderedPlaces(d).filter(p=>p.cat!=="park").length;
         const drv=ri?`${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)} · `:"";
@@ -842,7 +867,7 @@ function render(keepScroll){
       const left=p.cat==="bett"?`<div class="big">${i===0?"Start":"Nacht"}</div><div class="sm">${c.short}</div>`:(i>=0?`<div class="big">${++idx}</div><div class="sm">${c.short}</div>`:`<div class="big"><span class="catdot" style="background:${c.color}">${c.icon}</span></div><div class="sm">${c.short}</div>`);
       const mv=p.cat!=="bett"&&i>=0;
       if(lastMoved&&lastMoved.from===d.n&&lastMoved.to!==d.n&&!lastMoved.at&&!list.includes('id="movedcard"')) list+=movedCardHtml();
-      list+=`<div class="tk" data-pid="${p.id}"${mv?` data-mv="${p.id}"`:""}><div class="l">${left}</div><div class="r"><a class="t" href="#/ort/${p.id}">${esc(p.name)}</a>${p.note?`<div class="n">${esc(p.note)}</div>`:""}
+      list+=`<div class="tk${mv?" nox":""}" data-pid="${p.id}"${mv?` data-mv="${p.id}"`:""}><div class="l">${left}</div><div class="r"><a class="t" href="#/ort/${p.id}">${esc(p.name)}</a>${p.note?`<div class="n">${esc(p.note)}</div>`:""}
         ${p.cat!=="bett"?`<button class="tkx" data-del="${p.id}" aria-label="„${esc(p.name)}“ entfernen" title="Entfernen">×</button>`:""}
         ${mv?`<button class="tkg" data-grip="${p.id}" aria-label="„${esc(p.name)}“ verschieben" title="Ziehen zum Verschieben">⠿</button>`:""}
         <div class="tags">${whoCircles(p)}${p.cost?`<span class="tag ${p.cls||""}">${esc(p.cost)}</span>`:""}</div></div></div>`;
@@ -850,7 +875,11 @@ function render(keepScroll){
       if(lastMoved&&lastMoved.from===d.n&&lastMoved.at===p.id) list+=movedCardHtml();
       if(rmInline&&lastRemoved.after===p.id) list+=rmInline;
       if(pvs&&pvs.after===p.id){ list+=ghost; return; }
-      if(ri&&i>=0&&i<stops.length-1&&ri.legs[i]) list+=`<div class="leg">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}</div>`;
+      if(i>=0&&i<stops.length-1){
+        list+=`<div class="leg" data-after="${p.id}">${ri&&ri.legs[i]?`${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}`:""}</div>`;
+        const pz=(d.pauses||{})[p.id]; if(pz) list+=`<div class="pause">☕ Pause ${pz} min<button data-unpause="${p.id}" aria-label="Pause entfernen">×</button></div>`;
+        if(legMenu===p.id) list+=legMenuHtml(d,p,byId(stops[i+1]));
+      }
     });
     const pend=pv?[]:chatLog.filter(m=>m.who==="sugg"&&!m.s.done&&m.s.day===d.n).map(m=>m.s);
     const pvbar=pv?`<div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>Vorschau: <b>${esc(pv.name)}</b>, gestrichelt in deinem Tag</span><a href="#" id="pvclose" style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">schließen ×</a></div>`:"";
@@ -866,7 +895,7 @@ function render(keepScroll){
       <div class="titlebox" style="padding-top:12px"><div class="over">${dayDate(d.n).toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"}).toUpperCase()}</div><h1 style="font-size:26px">${esc(d.title)}</h1>
         <p class="lead">${esc(d.sum||"")}</p>
         <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span style="font-size:14px;color:var(--muted);flex:1;line-height:1.4">${dayFacts(d)}</span><a href="#/tag/${d.n}/anpassen" class="btn" style="height:36px;font-size:14px;white-space:nowrap;flex:none">Tag anpassen ›</a></div></div>
-      <div class="mapslot sticky" style="height:210px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
+      <div class="mapslot sticky" style="height:210px"><button class="mapbtn" id="zoomtog" style="display:none"></button><button class="mapfull" id="mapfull" aria-label="Große Karte" title="Große Karte (oder doppelt tippen)">⤢</button></div>
       ${blHtml}
       ${list||'<div class="card">Für diesen Tag ist noch nichts eingetragen. Sag Lotse, was du vorhast.</div>'}
       <div class="foot">Orte antippen für Details, Fotos und Alternativen. Blockierte Zeit verplant Lotse nicht, zum Beispiel ein Gruppenprogramm.</div>`;
@@ -921,8 +950,9 @@ function render(keepScroll){
   else if(r.name==="gespraeche"){
     hd=header("chat");
     h=`<div class="titlebox"><div class="over">${esc(PLAN.title.toUpperCase())}</div><h1>Frühere Gespräche</h1></div>
-      ${chatArchive.length?chatArchive.map(g=>`<a class="card" href="#/gespraech/${g.id}" style="display:flex;align-items:center;gap:10px;text-decoration:none"><div style="flex:1;min-width:0"><div class="over" style="font-size:12px">${esc(fmtWhen(g.t))}</div><div style="font-size:16px;font-weight:700;margin-top:2px">${esc(g.title)}</div><div style="font-size:13px;color:var(--muted)">${g.log.filter(m=>m.who==="me"||m.who==="lotse").length} Nachrichten</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>`).join(""):`<div class="card">Noch keine früheren Gespräche.</div>`}
-      <div class="foot">Ein neues Gespräch beginnt automatisch nach 30 Minuten Pause. Lotse kennt den Plan immer, auch in einem neuen Gespräch.</div>`;
+      ${chatArchive.length?chatArchive.map(g=>(gMenu===g.id?`<div class="tkmenu" id="gmenu"><div class="over">„${esc(g.title)}“</div><div class="row" style="margin-top:8px"><button id="gdel" style="color:#8A2F1C;border-color:#8A2F1C">Löschen</button><button id="gclose" style="border-color:var(--line)">Abbrechen</button></div></div>`:"")+`<a class="card" data-gid="${g.id}" href="#/gespraech/${g.id}" style="-webkit-touch-callout:none;user-select:none;display:flex;align-items:center;gap:10px;text-decoration:none"><div style="flex:1;min-width:0"><div class="over" style="font-size:12px">${esc(fmtWhen(g.t))}</div><div style="font-size:16px;font-weight:700;margin-top:2px">${esc(g.title)}</div><div style="font-size:13px;color:var(--muted)">${g.log.filter(m=>m.who==="me"||m.who==="lotse").length} Nachrichten</div></div><span style="font-size:22px;color:var(--muted)">›</span></a>`).join(""):`<div class="card">Noch keine früheren Gespräche.</div>`}
+      ${chatArchive.length?`<button class="btn" id="gdelall" style="width:100%;margin-top:14px;height:42px;font-size:15px;color:#8A2F1C;border-color:#D9B9A8">Alle früheren Gespräche löschen</button>`:""}
+      <div class="foot">Lange drücken auf ein Gespräch: einzeln löschen. Ein neues Gespräch beginnt automatisch nach 30 Minuten Pause. Lotse kennt den Plan immer, auch in einem neuen Gespräch.</div>`;
     setBar("Frag Lotse …");
   }
   else if(r.name==="gespraech"){
@@ -949,7 +979,7 @@ function render(keepScroll){
   if(r.name==="ort") loadOrtInfo(byId(r.id));
   const stk=document.querySelector(".mapslot.sticky");
   if(stk){ const tks=document.querySelectorAll("#view .tk[data-pid], #view .tk[data-day], #view .tk[data-sugg]"), last=tks[tks.length-1];
-    if(last){ const after=$("view").scrollHeight-(last.offsetTop+last.offsetHeight); const need=$("view").clientHeight-stk.offsetHeight-last.offsetHeight-24-after;
+    if(last){ const vw=$("view"), lt=last.getBoundingClientRect().top-vw.getBoundingClientRect().top+vw.scrollTop, after=vw.scrollHeight-(lt+last.offsetHeight); const need=$("view").clientHeight-stk.offsetHeight-last.offsetHeight-24-after;
       if(need>0) $("view").insertAdjacentHTML("beforeend",`<div aria-hidden="true" style="height:${need}px"></div>`); } }
   setupScrollSync();
   if(r.name==="chat"){ renderChat(); renderQuick(); showPw(!!LOTSE_SERVER&&!pw); }
@@ -1438,6 +1468,7 @@ function bindView(){
   if(route.name==="neu") bindNeu(route.step);
   if(route.name==="kosten") bindKosten();
   if(route.name==="tag") bindMove();
+  bindGestures();
   if(route.name==="eckdaten") bindEckdaten();
   if(route.name==="einstellungen") bindEinstellungen();
   if(route.name==="leute") bindLeute();
@@ -1886,7 +1917,7 @@ function renderKosten(r){
       <div style="margin-top:14px"><div class="mono" style="font-size:32px">${fmtEur(sum)}</div><div style="font-size:14px;color:var(--muted)">${list.length} Eintr${list.length===1?"ag":"äge"}${est?` · geschätzt ca. ${fmtEur(est)} für die ganze Fahrt`:""}</div></div>
       <button class="btn" id="addcost" data-cat="${r.cat}" style="margin-top:10px;height:42px;font-size:15px">+ Ausgabe für ${COSTCAT[r.cat]}</button>${costFormHtml()}
       <div style="margin-top:6px">${list.map(costRow).join("")||`<div class="card" style="color:var(--muted)">Noch nichts eingetragen.</div>`}</div>
-      <div class="foot">Eintrag antippen, um Betrag, Person oder Kategorie zu ändern.</div>`;
+      <div class="foot">Eintrag antippen: ändern. Nach links wischen: löschen.</div>`;
   }
   const fix=costs().filter(c=>c.fix), ow=costs().filter(c=>!c.fix);
   const catRow=k=>{ const l=ow.filter(c=>c.cat===k); const sum=l.reduce((a,c)=>a+(+c.amount||0),0); const est=k==="benzin"?fuelEstimate():0; if(!l.length&&!est&&!["essen","eintritte","parken"].includes(k)) return "";
@@ -2020,7 +2051,7 @@ async function setTrip(a){
 const CHANGING=["block_time","set_dates","remove_day","set_wish","add_place","remove_place","move_place","update_place","set_trip","set_tempo","set_route_options"];
 function compactPlan(){
   const gs=planDuplicates();
-  return {tage:PLAN.days.map(d=>`Tag ${d.n}${d.tempo?" ("+TEMPO[d.tempo].name+")":""}: `+orderedPlaces(d).filter(p=>p.cat!=="park").map(p=>`${p.name} [${p.id}${p.cat==="bett"?", Übernachtung":""}]`).join(" → ")+` · ${dayCount(d)} Stopps${dayTooFull(d)?" · ZU VOLL":""}${dayTooEmpty(d)?" · PLATZ FÜR MEHR":""}`),
+  return {tage:PLAN.days.map(d=>`Tag ${d.n}${d.tempo?" ("+TEMPO[d.tempo].name+")":""}: `+orderedPlaces(d).filter(p=>p.cat!=="park").map(p=>`${p.name} [${p.id}${p.cat==="bett"?", Übernachtung":""}]`).join(" → ")+`${Object.keys(d.pauses||{}).length?" · Pausen: "+Object.entries(d.pauses).map(([k,m])=>`${m} min nach ${(byId(k)||{}).name||"?"}`).join(", "):""} · ${dayCount(d)} Stopps${dayTooFull(d)?" · ZU VOLL":""}${dayTooEmpty(d)?" · PLATZ FÜR MEHR":""}`),
           doppelt:gs.length?gs.map(dupText).join("; "):"keine"};
 }
 async function runTool(name,a){
@@ -2176,6 +2207,175 @@ async function send(text,opts={}){
 }
 // Wo passt ein Vorschlag am besten in die Stopps? Kleinster Umweg, bei Lokalen nahe Mittag oder Abend.
 let dayWarnAt={}, warnFresh=0, rmScroll=false;
+/* ---------- Gesten: wischen, lange drücken, große Karte ---------- */
+let legMenu=null, gMenu=null, mapFull=false, mapPick=null, slideDir=0, dayStart=null;
+function longPress(el,cb,ms=480){
+  let t=null,x0=0,y0=0,fired=false;
+  el.addEventListener("contextmenu",e=>e.preventDefault());
+  el.addEventListener("pointerdown",e=>{ if(e.target.closest("button,[data-grip]")) return; fired=false; x0=e.clientX; y0=e.clientY;
+    t=setTimeout(()=>{ fired=true; t=null; if(navigator.vibrate) try{navigator.vibrate(15)}catch(_){} cb(); },ms); });
+  const stop=()=>{ clearTimeout(t); t=null; };
+  el.addEventListener("pointermove",e=>{ if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>8) stop(); });
+  ["pointerup","pointercancel","pointerleave"].forEach(k=>el.addEventListener(k,stop));
+  el.addEventListener("click",e=>{ if(fired){ e.preventDefault(); e.stopPropagation(); fired=false; } },true);
+}
+// Wischen: o.left / o.right = {label, bg, go, reveal}. reveal = erst Knopf zeigen, dann antippen
+function swipeable(el,o){
+  if(!el||el.dataset.sw) return; el.dataset.sw="1";
+  const wrap=document.createElement("div"); wrap.className="swwrap"; wrap.style.marginTop=getComputedStyle(el).marginTop; el.style.marginTop="0";
+  el.parentNode.insertBefore(wrap,el); const bg=document.createElement("div"); bg.className="swbg"; wrap.appendChild(bg); wrap.appendChild(el); el.classList.add("swel");
+  el.style.touchAction="pan-y"; el.addEventListener("dragstart",e=>e.preventDefault());
+  let x0=0,y0=0,dx=0,on=false,dead=false,pid=null,open=false;
+  const close=()=>{ open=false; el.style.transition="transform .18s"; el.style.transform=""; setTimeout(()=>{ el.style.transition=""; if(!open){ bg.innerHTML=""; bg.style.background=""; } },200); };
+  el.addEventListener("pointerdown",e=>{ if(e.target.closest("[data-grip],input,textarea,select")) return; if(open){ close(); el._sw=Date.now(); return; } x0=e.clientX; y0=e.clientY; dx=0; on=false; dead=false; pid=e.pointerId; });
+  el.addEventListener("pointermove",e=>{ if(pid!==e.pointerId||dead) return; const mx=e.clientX-x0,my=e.clientY-y0;
+    if(!on){ if(Math.abs(my)>10&&Math.abs(my)>Math.abs(mx)){ dead=true; return; }
+      if(Math.abs(mx)>12&&Math.abs(mx)>Math.abs(my)*1.4){ if(!(mx<0?o.left:o.right)){ dead=true; return; } on=true; try{ el.setPointerCapture(e.pointerId); }catch(_){} } else return; }
+    dx=mx; if(dx<0&&!o.left) dx=0; if(dx>0&&!o.right) dx=0;
+    const sd=dx<0?o.left:o.right, w=el.offsetWidth, hit=Math.abs(dx)>w*(sd&&sd.reveal?0.22:0.38);
+    el.style.transform=`translateX(${dx}px)`; bg.style.background=hit&&sd?sd.bg:"#E9DDC9";
+    bg.style.justifyContent=dx<0?"flex-end":"flex-start"; bg.innerHTML=sd?`<span>${sd.label}</span>`:""; });
+  const end=e=>{ if(pid!==e.pointerId) return; pid=null; if(!on) return; on=false; el._sw=Date.now();
+    const sd=dx<0?o.left:o.right, w=el.offsetWidth;
+    if(sd&&sd.reveal&&Math.abs(dx)>w*0.22){ open=true; el.style.transition="transform .18s"; el.style.transform="translateX(-118px)"; bg.style.background=sd.bg;
+      bg.innerHTML=`<button>${sd.label}</button>`; bg.querySelector("button").onclick=ev=>{ ev.stopPropagation(); el._sw=0; open=false; sd.go(); };
+      setTimeout(()=>document.addEventListener("pointerdown",function h(ev){ if(wrap.contains(ev.target)) return; document.removeEventListener("pointerdown",h,true); if(open) close(); },true),50); return; }
+    if(sd&&!sd.reveal&&Math.abs(dx)>w*0.38){ el.style.transition="transform .18s"; el.style.transform=`translateX(${dx<0?-w-30:w+30}px)`; setTimeout(()=>{ el._sw=0; sd.go(); },170); return; }
+    close(); };
+  el.addEventListener("pointerup",end); el.addEventListener("pointercancel",end);
+  el.addEventListener("click",e=>{ if(el._sw&&Date.now()-el._sw<450){ e.preventDefault(); e.stopPropagation(); } },true);
+}
+const RM={label:"Entfernen",bg:"#B5462A",reveal:true};
+function bindGestures(){
+  const v=$("view"), r=route;
+  // Vorschläge: rechts = übernehmen, links = nein danke
+  v.querySelectorAll(".sugg, .tk.ghost").forEach(el=>{ const a=el.querySelector("[data-sacc]"), n=el.querySelector("[data-sno]");
+    if(a&&n) swipeable(el,{right:{label:"✓ Übernehmen",bg:"#3E7D5A",go:()=>a.click()},left:{label:"Nein danke ✕",bg:"#8C7B64",go:()=>n.click()}}); });
+  if(r.name==="tag"){
+    // Ticket nach links: Entfernen-Knopf erscheint
+    v.querySelectorAll(".tk[data-mv]").forEach(tk=>{ const x=tk.querySelector("[data-del]"); if(x) swipeable(tk,{left:{...RM,go:()=>x.click()}}); });
+    // Lücke zwischen zwei Stopps lange drücken: Pause, Zeit blockieren, etwas einfügen
+    v.querySelectorAll(".leg[data-after]").forEach(lg=>longPress(lg,()=>{ legMenu=legMenu===lg.dataset.after?null:lg.dataset.after; tkMenu=null; render(true);
+      setTimeout(()=>{ const m=$("legmenu"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },60); }));
+    v.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{ const d=dayOf(r.n), a=byId(legMenu); d.pauses={...(d.pauses||{}),[legMenu]:+b.dataset.pause}; legMenu=null;
+      pendingNotes.push(`[Info: An Tag ${r.n} nach „${a?a.name:"?"}“ ${b.dataset.pause} Minuten Pause eingeplant.]`); changed(); checkDayFull(r.n,"der Pause"); });
+    v.querySelectorAll("[data-unpause]").forEach(b=>b.onclick=()=>{ const d=dayOf(r.n); if(d.pauses) delete d.pauses[b.dataset.unpause]; changed(); });
+    const lb=$("lgblock"); if(lb) lb.onclick=()=>{ legMenu=null; blockForm=r.n; blockAll=false; go(`tag/${r.n}/anpassen`); setTimeout(()=>{ const f=$("blockform"); if(f) f.scrollIntoView({block:"center"}); },150); };
+    const la=$("lgadd"); if(la) la.onclick=()=>{ const a=byId(legMenu), d=dayOf(r.n), st=(d.stops||[]).filter(byId), b=byId(st[st.indexOf(legMenu)+1]); legMenu=null; go("chat");
+      setTimeout(()=>{ const c=$("cin"); c.value=`Tag ${r.n}, zwischen „${a?a.name:""}“ und „${b?b.name:""}“ möchte ich noch `; autoSize(); c.focus(); c.setSelectionRange(c.value.length,c.value.length); },80); };
+    const lc=$("lgclose"); if(lc) lc.onclick=()=>{ legMenu=null; render(true); };
+    // Zwischen Tagen wischen (nicht auf Tickets, Karte oder Menüs)
+    v.classList.add("swdays");
+    v.onpointerdown=e=>{ dayStart=e.target.closest(".swwrap,.mapslot,.tkmenu,input,textarea,.strip,.pause")?null:{x:e.clientX,y:e.clientY,id:e.pointerId}; };
+    v.onpointerup=e=>{ const s0=dayStart; dayStart=null; if(!s0||s0.id!==e.pointerId) return; const dx=e.clientX-s0.x, dy=e.clientY-s0.y;
+      if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*2){ const n=r.n+(dx<0?1:-1); if(dayOf(n)){ slideDir=dx<0?1:-1; go("tag/"+n); } } };
+    if(slideDir){ v.classList.remove("slL","slR"); void v.offsetWidth; const sd=slideDir; slideDir=0; v.classList.add(sd>0?"slL":"slR"); setTimeout(()=>v.classList.remove(sd>0?"slL":"slR"),260); }
+  } else { v.classList.remove("swdays"); v.onpointerdown=v.onpointerup=null; }
+  // Kosten: nach links = Löschen-Knopf, danach Rückgängig
+  if(r.name==="kosten") v.querySelectorAll("[data-cedit]").forEach(a=>swipeable(a,{left:{label:"Löschen",bg:"#B5462A",reveal:true,go:()=>{
+    const c=costs().find(x=>x.id===a.dataset.cedit); if(!c) return; const i=costs().indexOf(c); PLAN.costs=costs().filter(x=>x!==c); savePlan(); render(true);
+    undoToast(`„${c.title}“ gelöscht`,()=>{ PLAN.costs.splice(i,0,c); savePlan(); render(true); }); }}}));
+  // Frühere Gespräche: lange drücken = Menü, alle löschen mit Rückfrage
+  if(r.name==="gespraeche"){
+    v.querySelectorAll("[data-gid]").forEach(a=>longPress(a,()=>{ gMenu=gMenu===a.dataset.gid?null:a.dataset.gid; render(true); }));
+    const gd=$("gdel"); if(gd) gd.onclick=()=>{ const g=chatArchive.find(x=>x.id===gMenu), i=chatArchive.indexOf(g); chatArchive=chatArchive.filter(x=>x!==g); gMenu=null; saveChat(); render(true);
+      if(g) undoToast("Gespräch gelöscht",()=>{ chatArchive.splice(i,0,g); saveChat(); render(true); }); };
+    const gc=$("gclose"); if(gc) gc.onclick=()=>{ gMenu=null; render(true); };
+    const ga=$("gdelall"); if(ga) ga.onclick=()=>{ if(!ga.classList.contains("armed")){ ga.classList.add("armed"); ga.textContent=`Wirklich alle ${chatArchive.length} löschen? Nochmal tippen`; return; }
+      const old=chatArchive; chatArchive=[]; saveChat(); render(true); undoToast("Alle früheren Gespräche gelöscht",()=>{ chatArchive=old; saveChat(); render(true); }); };
+  }
+  const mf=$("mapfull"); if(mf) mf.onclick=e=>{ e.stopPropagation(); openFull(); };
+}
+function undoToast(text,undo){
+  const e=$("toast"); e.innerHTML=`${esc(text)} <a href="#" style="color:#FFD9B8;font-weight:700;margin-left:8px">Rückgängig</a>`; e.style.display="block";
+  e.querySelector("a").onclick=ev=>{ ev.preventDefault(); e.style.display="none"; undo(); };
+  clearTimeout(tt); tt=setTimeout(()=>e.style.display="none",6000);
+}
+function legMenuHtml(d,a,b){
+  const cur=(d.pauses||{})[a.id];
+  return `<div class="tkmenu" id="legmenu"><div class="over">ZWISCHEN „${esc(a.name)}“ UND „${esc(b?b.name:"")}“</div>
+    <div style="font-size:14px;font-weight:700;margin-top:8px">Pause hier</div>
+    <div class="dd">${[15,30,45,60,90].map(m=>`<button data-pause="${m}" style="width:auto;padding:0 10px;${cur===m?"background:var(--acc);border-color:var(--acc);color:#fff":""}">${m} min</button>`).join("")}</div>
+    <div class="row"><button id="lgblock">Zeit blockieren</button><button id="lgadd">Etwas einfügen</button><button id="lgclose" style="border-color:var(--line)">Schließen</button></div></div>`;
+}
+// --- Große Karte: Doppeltipp oder ⤢ öffnet, × oder nach unten wischen schließt, lange drücken = Menü an der Stelle
+let pickMarker=null, projOv=null, tapT=0, tapXY=null;
+function mapSmall(){ if(map&&map.setOptions) try{ map.setOptions({disableDoubleClickZoom:true,gestureHandling:"cooperative"}); }catch(_){} }
+function openFull(){ if(!map) return; mapFull=true; const s=document.querySelector(".mapslot.sticky"); if(s) applyFull(s); }
+function closeFull(){ mapFull=false; mapPick=null; if(pickMarker){ pickMarker.map=null; pickMarker=null; }
+  const s=document.querySelector(".mapslot.full"); if(s){ s.classList.remove("full"); s.style.transform=""; s.querySelectorAll(".mapbar,.mappick").forEach(x=>x.remove()); } mapSmall();
+  setTimeout(()=>fitTo(route.name==="tag"?dayPts(route.n):allPts()),60); }
+function applyFull(slot){
+  slot.classList.add("full");
+  if(map&&map.setOptions) try{ map.setOptions({disableDoubleClickZoom:false,gestureHandling:"greedy"}); }catch(_){}
+  if(!slot.querySelector(".mapbar")){
+    slot.insertAdjacentHTML("afterbegin",`<div class="mapbar"><span class="grab"></span><div style="flex:1;min-width:0"><b>${route.name==="tag"?"Tag "+route.n:esc(PLAN.title)}</b><div class="hint">Lange drücken: hier etwas einfügen</div></div><button id="mapx" aria-label="Karte schließen">×</button></div>`);
+    $("mapx").onclick=closeFull;
+    const bar=slot.querySelector(".mapbar"); let y0=null;
+    bar.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; y0=e.clientY; try{ bar.setPointerCapture(e.pointerId); }catch(_){} });
+    bar.addEventListener("pointermove",e=>{ if(y0==null) return; const dy=Math.max(0,e.clientY-y0); slot.style.transform=`translateX(-50%) translateY(${dy}px)`; });
+    const up=e=>{ if(y0==null) return; const dy=e.clientY-y0; y0=null; slot.style.transition="transform .2s";
+      if(dy>90){ slot.style.transform="translateX(-50%) translateY(100%)"; setTimeout(()=>{ slot.style.transition=""; closeFull(); },200); }
+      else { slot.style.transform=""; setTimeout(()=>slot.style.transition="",220); } };
+    bar.addEventListener("pointerup",up); bar.addEventListener("pointercancel",up);
+  }
+  setTimeout(()=>fitTo(route.name==="tag"?dayPts(route.n):allPts()),80);
+  renderPick();
+}
+function setupMapGestures(){
+  if(!window.google||!google.maps) return;
+  try{ projOv=new google.maps.OverlayView(); projOv.onAdd=projOv.draw=projOv.onRemove=function(){}; projOv.setMap(map); }catch(_){ projOv=null; }
+  let t=null,x0=0,y0=0,multi=0;
+  MAPEL.addEventListener("pointerdown",e=>{ multi++; x0=e.clientX; y0=e.clientY; clearTimeout(t); t=null;
+    if(mapFull&&multi===1) t=setTimeout(()=>{ t=null; pickAt(x0,y0); },550); },true);
+  MAPEL.addEventListener("pointermove",e=>{ if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>10){ clearTimeout(t); t=null; } },true);
+  const up=e=>{ multi=Math.max(0,multi-1); clearTimeout(t); t=null;
+    if(!mapFull&&e.type==="pointerup"&&Math.hypot(e.clientX-x0,e.clientY-y0)<10){ // Doppeltipp auf der kleinen Karte
+      const now=Date.now(); if(now-tapT<350&&tapXY&&Math.hypot(e.clientX-tapXY[0],e.clientY-tapXY[1])<40){ tapT=0; if(route.name==="tag"||route.name==="reise") openFull(); } else { tapT=now; tapXY=[e.clientX,e.clientY]; } } };
+  MAPEL.addEventListener("pointerup",up,true); MAPEL.addEventListener("pointercancel",up,true);
+  MAPEL.addEventListener("contextmenu",e=>e.preventDefault());
+  mapSmall();
+}
+const TYPE2CAT=t=>{ const s=(t||[]).join(" "); return /restaurant|cafe|bar\b|bakery|food|meal/.test(s)?"essen":/beach/.test(s)?"strand":/parking/.test(s)?"park":/park|natural_feature|hiking|national_park|campground/.test(s)?"natur":"kultur"; };
+async function pickAt(cx,cy){
+  const prj=projOv&&projOv.getProjection&&projOv.getProjection(); if(!prj) return;
+  const r=MAPEL.getBoundingClientRect(), ll=prj.fromContainerPixelToLatLng(new google.maps.Point(cx-r.left,cy-r.top)); if(!ll) return;
+  if(navigator.vibrate) try{navigator.vibrate(15)}catch(_){}
+  const lat=ll.lat(), lng=ll.lng(); mapPick={lat,lng,loading:true}; renderPick();
+  try{ if(pickMarker) pickMarker.map=null; const el=document.createElement("div"); el.style.cssText="width:22px;height:22px;border-radius:11px;background:#C2532B;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)";
+    pickMarker=new AdvancedMarker({map,position:{lat,lng},content:el}); }catch(_){}
+  let pk={lat,lng,name:"Markierter Punkt",cat:"kultur",addr:""};
+  try{
+    const res=await fetch("https://places.googleapis.com/v1/places:searchNearby",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":API_KEY,"X-Goog-FieldMask":"places.displayName,places.location,places.types,places.formattedAddress,places.primaryTypeDisplayName"},
+      body:JSON.stringify({maxResultCount:5,rankPreference:"DISTANCE",languageCode:"de",locationRestriction:{circle:{center:{latitude:lat,longitude:lng},radius:150}}})});
+    const j=await res.json(); const g=(j.places||[]).find(x=>!(x.types||[]).some(t=>/route|street_address|premise|plus_code|political/.test(t)))||null;
+    if(g&&g.location) pk={lat:g.location.latitude,lng:g.location.longitude,name:g.displayName&&g.displayName.text||pk.name,cat:TYPE2CAT(g.types),addr:g.formattedAddress||"",kind:g.primaryTypeDisplayName&&g.primaryTypeDisplayName.text||""};
+  }catch(_){}
+  if(!mapPick||mapPick.lat!==lat) return;
+  mapPick=pk; renderPick();
+}
+function renderPick(){
+  const s=document.querySelector(".mapslot.full"); if(!s) return; s.querySelectorAll(".mappick").forEach(x=>x.remove()); const pk=mapPick; if(!pk) return;
+  if(pk.loading){ s.insertAdjacentHTML("beforeend",`<div class="mappick">Schaue nach, was hier ist …</div>`); return; }
+  const cur=route.name==="tag"?route.n:0, c=CAT[pk.cat]||CAT.kultur;
+  const sl=cur?bestSlot({day:cur,lat:pk.lat,lng:pk.lng,category:pk.cat}):null;
+  s.insertAdjacentHTML("beforeend",`<div class="mappick"><div style="display:flex;gap:10px;align-items:flex-start"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">${esc(pk.name)}</div><div style="font-size:13px;color:var(--muted)">${esc([pk.kind,pk.addr].filter(Boolean).join(" · "))}</div>${sl?`<div style="font-size:13px;margin-top:2px">${esc(slotText(sl))}</div>`:""}</div><button id="pkx" aria-label="Schließen" style="border:0;background:none;font-size:20px;color:#A2927A;cursor:pointer">×</button></div>
+    <div class="over" style="margin-top:10px">IN TAG EINFÜGEN</div><div class="dd">${PLAN.days.map(d=>`<button data-pkday="${d.n}"${d.n===cur?' class="cur"':""}>${d.n}</button>`).join("")}</div>
+    <button class="btn" id="pkask" style="width:100%;height:40px;font-size:14px">Lotse fragen, was es hier gibt</button></div>`);
+  $("pkx").onclick=()=>{ mapPick=null; if(pickMarker){ pickMarker.map=null; pickMarker=null; } renderPick(); };
+  s.querySelectorAll("[data-pkday]").forEach(b=>b.onclick=()=>insertPicked(pk,+b.dataset.pkday));
+  $("pkask").onclick=()=>{ const n=cur||1; closeFull(); go("chat"); setTimeout(()=>send(`Was gibt es hier in der Nähe: ${pk.name!=="Markierter Punkt"?"„"+pk.name+"“, ":""}Koordinaten ${pk.lat.toFixed(5)}, ${pk.lng.toFixed(5)}? Passt etwas davon in Tag ${n}? Wenn ja, schlag es mit suggest_places vor.`),120); };
+}
+function insertPicked(pk,n){
+  const du=findDup(pk.name,pk.lat,pk.lng,pk.cat); if(du){ toast(`„${du.name}“ ist schon im Plan (Tag ${du.days.join(", ")}).`); return; }
+  const d=dayOf(n), b=bestSlot({day:n,lat:pk.lat,lng:pk.lng,category:pk.cat});
+  const p={id:newId(),name:pk.name,q:pk.name,cat:pk.cat==="park"?"kultur":pk.cat,lat:pk.lat,lng:pk.lng,days:[n],note:pk.kind||"",src:"ich",addr:pk.addr};
+  PLAN.places.push(p); insertStop(d,p.id,b&&b.after);
+  pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst auf der Karte gewählt und in Tag ${n} eingefügt (id ${p.id}). Prüf kurz, ob Reihenfolge und Zeiten passen.]`);
+  mapPick=null; if(pickMarker){ pickMarker.map=null; pickMarker=null; }
+  changed(); toast(`„${p.name}“ ist jetzt in Tag ${n}`); checkDayFull(n,p.name);
+}
+
 // Verschieben mit dem Finger: Griff ziehen (Reihenfolge) oder lange drücken (Menü, auch auf andere Tage)
 let tkMenu=null, lastMoved=null;
 function tkMenuHtml(p,d){
@@ -2449,7 +2649,7 @@ async function init(){
     ({AdvancedMarkerElement:AdvancedMarker}=await google.maps.importLibrary("marker"));
     await google.maps.importLibrary("geometry");
     map=new Map(MAPEL,{center:{lat:36.75,lng:-7},zoom:7,mapId:"DEMO_MAP_ID",disableDefaultUI:true,zoomControl:true,gestureHandling:"cooperative",clickableIcons:false});
-    syncMarkers(); showSuggMarkers();
+    syncMarkers(); showSuggMarkers(); setupMapGestures();
     render(true); if(route.name==="chat") renderChat();
     syncRoutes();
   }catch(e){ console.error(e); mapError="Die Karte konnte nicht geladen werden: "+e.message; placeMap(); }
