@@ -856,6 +856,21 @@ function setTempo(k,byUser){
 const MIC_SVG=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
 const MONTHS=["Jänner","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const UNTERWEGS={mietauto:"Mietauto",auto:"Eigenes Auto",oeffis:"Öffis",zu_fuss:"Zu Fuß",fahrrad:"Fahrrad"};
+const ANREISE={flug:"Flug",zug:"Zug",auto:"Auto",bus:"Bus"};
+const MITWEM={allein:"allein",zu_zweit:"zu zweit",familie:"mit Familie",gruppe:"in der Gruppe"};
+// Reihenfolge, in der Lotse nachfragt, und seine Standardfragen
+const FIELDS=[["ziel","Wohin soll es gehen?",[]],["zeitraum","Wann und wie lange?",[]],["anreise","Wie kommst du hin?",["Flug","Zug","Auto"]],
+  ["unterwegs","Und wie bist du vor Ort unterwegs?",["Öffis","Zu Fuß","Mietauto"]],["mitwem","Mit wem reist du?",["allein","zu zweit","in der Gruppe"]],
+  ["tempo","Wie viel willst du pro Tag sehen?",["viel, 5–6 Stopps","mittel, 3–4","gemäßigt, 2–3"]],["uhrzeit","Ab wann willst du morgens los?",["ab 8 Uhr","ab 9 Uhr","gemütlich ab 10"]],
+  ["wuensche","Was ist dir wichtig, zum Beispiel Museen, Aussichtspunkte oder gutes Essen?",["Museen","Aussichtspunkte","Gutes Essen"]]];
+function nextQuestion(b){
+  const open=FIELDS.find(([k])=>!b[k]||b[k].status==="fehlt"||!b[k].status)||FIELDS.find(([k])=>b[k]&&b[k].status==="prüfen");
+  if(!open) return {text:"Passt alles? Dann schlage ich dir die Route vor.",antworten:[]};
+  const [k,q,a]=open, x=b[k]||{};
+  if(b.frage&&b.frage.thema===k&&b.frage.text) return b.frage;     // Lotses eigene Frage, wenn sie noch zum offenen Punkt passt
+  if(x.status==="prüfen") return {text:x.hinweis||"Stimmt das so?",antworten:["Ja, passt"]};
+  return {text:q,antworten:a};
+}
 const WISH_CHIPS=["Aussichtspunkte","Gutes Essen","Zeitgeschichte","Strände","Günstig parken"];
 const isoD=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const parseD=s=>s?new Date(s+"T12:00:00"):null;
@@ -893,12 +908,14 @@ function dictate(btn,onPart,onDone){
 const VERSTANDEN_TOOL={name:"verstanden",description:"Hält fest, was du von der geplanten Reise verstanden hast.",input_schema:{type:"object",properties:{
   ziel:{type:"object",properties:{wert:{type:"string"},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
   zeitraum:{type:"object",properties:{wert:{type:"string",description:"z. B. 'Mitte Mai 2027 · 7 Tage'"},start:{type:"string",description:"JJJJ-MM-TT"},ende:{type:"string",description:"JJJJ-MM-TT"},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string",description:"Rückfrage bei prüfen, z. B. 'Meinst du 15. bis 21. Mai?'"}},required:["status"]},
-  unterwegs:{type:"object",properties:{wert:{type:"string",description:"z. B. 'Mietauto ab Sevilla'"},art:{type:"string",enum:Object.keys(UNTERWEGS)},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
+  anreise:{type:"object",properties:{wert:{type:"string",description:"z. B. 'Flug nach Sevilla'"},art:{type:"string",enum:Object.keys(ANREISE)},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
+  mitwem:{type:"object",properties:{wert:{type:"string",enum:Object.keys(MITWEM)},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
+  unterwegs:{type:"object",description:"Wie die Person VOR ORT unterwegs ist (nicht die Anreise)",properties:{wert:{type:"string",description:"z. B. 'Mietauto ab Sevilla'"},art:{type:"string",enum:Object.keys(UNTERWEGS)},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
   tempo:{type:"object",properties:{wert:{type:"string",enum:["viel","mittel","ruhig"]},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
   uhrzeit:{type:"object",properties:{ab:{type:"string",description:"HH:MM"},bis:{type:"string",description:"HH:MM"},status:{type:"string",enum:["passt","prüfen","fehlt"]},hinweis:{type:"string"}},required:["status"]},
   wuensche:{type:"object",properties:{wert:{type:"string",description:"Stichworte, z. B. 'Küste, Leuchttürme, Hafenorte'"},text:{type:"string",description:"Wünsche ausführlicher in einem Satz"},status:{type:"string",enum:["passt","prüfen","fehlt"]}},required:["status"]},
-  frage:{type:"object",properties:{text:{type:"string"},antworten:{type:"array",maxItems:3,items:{type:"string"}}},required:["text"]}
-},required:["ziel","zeitraum","unterwegs","tempo","uhrzeit","wuensche","frage"]}};
+  frage:{type:"object",properties:{thema:{type:"string",enum:["ziel","zeitraum","anreise","unterwegs","mitwem","tempo","uhrzeit","wuensche","fertig"]},text:{type:"string"},antworten:{type:"array",maxItems:3,items:{type:"string"}}},required:["thema","text"]}
+},required:["ziel","zeitraum","anreise","unterwegs","mitwem","tempo","uhrzeit","wuensche","frage"]}};
 async function understand(text){
   if(!LOTSE_SERVER||!pw){ needPw(); return; }
   const b=brief(); const t=draft(); if(!t) return;
@@ -911,9 +928,11 @@ Heute ist ${now.toLocaleDateString("de-AT")}. Datumsangaben ohne Jahr meinen das
 - Werte kurz wie auf einer Karteikarte (höchstens 6 Wörter), in den Worten der Person.
 - Tempo: viel = 5–6 Stopps am Tag, mittel = 3–4, ruhig = gemäßigt 2–3. Leite es ab, wenn es klar ist („gemütlich“ → ruhig, „ich will viel sehen“ → viel), sonst fehlt.
 - Uhrzeit: ab wann sie morgens los will und bis wann am Abend. Sonst fehlt.
-- frage: die EINE wichtigste offene Sache als kurze, freundliche Frage, mit bis zu 3 kurzen Antworten zum Antippen. Reihenfolge: Ziel, Zeitraum, Unterwegs, Tempo, Uhrzeit, Wünsche; „fehlt“ vor „prüfen“. Ist alles klar: frage.text = „Passt alles? Dann schlage ich dir die Route vor.“ ohne antworten.
+- Anreise = wie die Person hinkommt (Flug, Zug, Auto, Bus). unterwegs = wie sie VOR ORT herumkommt (Mietauto, eigenes Auto, Öffis, zu Fuß, Fahrrad). Nicht verwechseln.
+- mitwem: allein, zu zweit, Familie oder Gruppe.
+- frage: die EINE wichtigste offene Sache als kurze, freundliche Frage, mit bis zu 3 kurzen Antworten zum Antippen; thema = der Punkt, nach dem du fragst. Frag NIE nach etwas, das schon „passt“. Reihenfolge: Ziel, Zeitraum, Anreise, Unterwegs, Mit wem, Tempo, Uhrzeit, Wünsche; „fehlt“ vor „prüfen“. Ist alles klar: thema fertig, frage.text = „Passt alles? Dann schlage ich dir die Route vor.“ ohne antworten.
 - Behalte, was bisher verstanden wurde, außer die Person ändert es. Eine Antwort auf deine letzte Frage bezieht sich auf diese Frage.`;
-  const prev=Object.keys(b).length?`Bisher verstanden: ${JSON.stringify({ziel:b.ziel,zeitraum:b.zeitraum,unterwegs:b.unterwegs,tempo:b.tempo,uhrzeit:b.uhrzeit,wuensche:b.wuensche,frage:b.frage&&b.frage.text})}\n\n`:"";
+  const prev=Object.keys(b).length?`Bisher verstanden: ${JSON.stringify({ziel:b.ziel,zeitraum:b.zeitraum,anreise:b.anreise,unterwegs:b.unterwegs,mitwem:b.mitwem,tempo:b.tempo,uhrzeit:b.uhrzeit,wuensche:b.wuensche})}\nLetzte Frage an die Person: ${nextQuestion(b).text}\n\n`:"";
   try{
     const res=await api("/chat",{method:"POST",body:JSON.stringify({system:sys,tools:[VERSTANDEN_TOOL],messages:[{role:"user",content:prev+"Die Person sagt: "+text}],max_tokens:1500})});
     const u=(res.content||[]).find(x=>x.type==="tool_use"&&x.name==="verstanden");
@@ -953,14 +972,16 @@ function renderNeu(step){
     const st=x=>x&&x.status==="passt"?"passt":x&&x.status==="prüfen"?"pruefen":"fehlt";
     const lbl={passt:"passt",pruefen:"prüfen",fehlt:"fehlt"};
     const card=(k,go,x,val)=>{ const c=st(x); return `<a class="vcard ${c==="fehlt"?"fehlt":""}" href="#/${go}"><div style="flex:1;min-width:0"><div class="lab" style="font-size:12px">${k}</div><div class="v">${esc(val||"noch offen")}</div>${x&&x.hinweis&&c!=="passt"?`<div class="h">${esc(x.hinweis)}</div>`:""}</div><span class="st ${c}">${lbl[c]}</span></a>`; };
-    const z=b.zeitraum||{}, u=b.unterwegs||{}, tp=b.tempo||{}, uz=b.uhrzeit||{}, w=b.wuensche||{};
+    const z=b.zeitraum||{}, u=b.unterwegs||{}, tp=b.tempo||{}, uz=b.uhrzeit||{}, w=b.wuensche||{}, an=b.anreise||{}, mw=b.mitwem||{};
     const ok=b.ziel&&b.ziel.wert&&z.start;
-    const fr=b.frage||{text:"Erzähl mir von deiner Reise, dann fülle ich das hier aus."};
+    const fr=nextQuestion(b);
     const h=`<div class="neu" style="gap:9px"><h1 style="margin:0 0 4px">Das habe ich verstanden</h1>
       ${card("REISEZIEL","neu/1",b.ziel,b.ziel&&b.ziel.wert)}
       ${card("ZEITRAUM","neu/1",z,z.wert||rangeText(b))}
-      ${card("UNTERWEGS MIT","neu/2",u,u.wert||UNTERWEGS[u.art])}
-      ${card("TEMPO","neu/2",tp,TEMPO[tp.wert]?`${TEMPO[tp.wert].name} · ca. ${TEMPO[tp.wert].pts}`:"")}
+      ${card("ANREISE","neu/2",an,an.wert||ANREISE[an.art])}
+      ${card("VOR ORT UNTERWEGS","neu/2",u,u.wert||UNTERWEGS[u.art])}
+      ${card("MIT WEM","neu/3",mw,MITWEM[mw.wert]||mw.wert)}
+      ${card("TEMPO","neu/2",tp,TEMPO[tp.wert]?`${TEMPO[tp.wert].name} · ${TEMPO[tp.wert].pts.replace(" am Tag","")}`:"")}
       ${card("UHRZEIT","neu/2",uz,uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}`:"")}
       ${card("WÜNSCHE","neu/3",w,w.wert)}
       <div class="bubble" style="margin-top:6px"><div class="who">LOTSE</div>${esc(fr.text)}</div>
@@ -997,18 +1018,22 @@ function renderNeu(step){
     const h=`<div class="neu">${prog}<h1 style="margin:4px 0 0">Wann und womit?</h1>
       <p class="sub">So lange plant Lotse deine Tage. Einzelne Tage kannst du später ändern.</p>
       <div class="times"><div class="timebox"><label for="ab">AB</label><input id="ab" type="text" inputmode="numeric" value="${esc(uz.ab||"08:30")}"></div><div class="timebox"><label for="bis">BIS</label><input id="bis" type="text" inputmode="numeric" value="${esc(uz.bis||"20:00")}"></div></div>
-      <div class="lab" style="margin-top:10px">UNTERWEGS MIT</div>
+      <div class="lab" style="margin-top:10px">ANREISE</div>
+      <div class="chips">${Object.entries(ANREISE).map(([k,v])=>`<button class="chip ${(b.anreise||{}).art===k?"on":""}" data-anr="${k}">${v}</button>`).join("")}</div>
+      <div class="lab" style="margin-top:10px">VOR ORT UNTERWEGS MIT</div>
       <div class="chips">${Object.entries(UNTERWEGS).map(([k,v])=>`<button class="chip ${u.art===k?"on":""}" data-art="${k}">${v}</button>`).join("")}</div>
       <label class="lab" for="mittel">ODER IN EIGENEN WORTEN</label>
-      <div class="area"><textarea id="mittel" rows="2" placeholder="z. B. Mietauto ab Flughafen Sevilla, in Gibraltar zu Fuß über die Grenze.">${esc(u.wert&&u.wert!==UNTERWEGS[u.art]?u.wert:"")}</textarea><button class="micbtn" id="mittelmic" aria-label="Verkehrsmittel sprechen">${MIC_SVG(22)}</button></div>
+      <div class="area"><textarea id="mittel" rows="2" placeholder="z. B. Flug nach Sevilla, dort Mietauto; in Gibraltar zu Fuß über die Grenze.">${esc(u.wert&&u.wert!==UNTERWEGS[u.art]?u.wert:"")}</textarea><button class="micbtn" id="mittelmic" aria-label="Verkehrsmittel sprechen">${MIC_SVG(22)}</button></div>
       <div class="lab" style="margin-top:10px">TEMPO · WIE VIEL PRO TAG?</div>
       <div class="seg" style="margin-top:0">${Object.entries(TEMPO).map(([k,t])=>`<button data-btempo="${k}" class="${tp===k?"on":""}"><b>${t.name}</b><span>ca. ${t.pts.replace(" am Tag","")}</span></button>`).join("")}</div>${end}</div>`;
     return [top,h];
   }
   const w=b.wuensche||{};
   const h=`<div class="neu">${prog}<h1 style="margin:4px 0 0">Was ist dir wichtig?</h1>
-    <p class="sub">Und wann soll Lotse dich unterwegs ansprechen?</p>
-    <label class="lab" for="wunsch">DEINE WÜNSCHE</label>
+    <div class="lab">MIT WEM?</div>
+    <div class="chips">${Object.entries(MITWEM).map(([k,v])=>`<button class="chip ${(b.mitwem||{}).wert===k?"on":""}" data-mw="${k}">${v}</button>`).join("")}</div>
+    <label class="lab" for="wunsch" style="margin-top:6px">DEINE WÜNSCHE</label>
+    <p class="sub" style="margin-top:-6px">Und wann soll Lotse dich unterwegs ansprechen?</p>
     <div class="area"><textarea id="wunsch" rows="6" placeholder="z. B. Warne mich, wenn ein schöner Aussichtspunkt kommt. Lieber Küste als Landesinneres, gern Leuchttürme und kleine Hafenorte.">${esc(w.text||w.wert||"")}</textarea><button class="micbtn" id="wunschmic" aria-label="Wünsche sprechen">${MIC_SVG(22)}</button></div>
     <div class="lab" style="margin-top:4px">ZUM ANTIPPEN</div>
     <div class="chips">${WISH_CHIPS.map(c=>`<button class="chip" data-wish="${c}" style="height:40px">+ ${c}</button>`).join("")}</div>${end}</div>`;
@@ -1022,8 +1047,9 @@ function saveStep(n){
     b.uhrzeit={ab:tm($("ab").value),bis:tm($("bis").value),status:"passt"};
     const own=$("mittel").value.trim(), art=(b.unterwegs||{}).art;
     b.unterwegs={art,wert:own||UNTERWEGS[art]||"",status:own||art?"passt":"fehlt"};
+    if(b.anreise&&b.anreise.art){ b.anreise.status="passt"; if(!b.anreise.wert||Object.values(ANREISE).includes(b.anreise.wert)) b.anreise.wert=ANREISE[b.anreise.art]; }
     if(b.tempo&&TEMPO[b.tempo.wert]){ b.tempo.status="passt"; t.tempo=b.tempo.wert; } }
-  if(n===3){ const v=$("wunsch").value.trim(); b.wuensche=v?{wert:v.length>60?v.slice(0,57)+" …":v,text:v,status:"passt"}:{status:"fehlt"}; }
+  if(n===3){ if(b.mitwem&&b.mitwem.wert) b.mitwem.status="passt"; const v=$("wunsch").value.trim(); b.wuensche=v?{wert:v.length>60?v.slice(0,57)+" …":v,text:v,status:"passt"}:{status:"fehlt"}; }
   savePlan();
 }
 async function planFromBrief(){
@@ -1032,7 +1058,7 @@ async function planFromBrief(){
   if(!LOTSE_SERVER||!pw){ needPw(); return; }
   const a=parseD(z.start), e=parseD(z.ende||z.start), n=Math.round((e-a)/864e5)+1;
   const lines=[`Ziel: ${b.ziel.wert}`,`Zeitraum: ${z.start} bis ${z.ende||z.start} (${n} Tage, Tag 1 = ${z.start})`,
-    b.unterwegs&&b.unterwegs.wert?`Unterwegs: ${b.unterwegs.wert}`:"",TEMPO[(b.tempo||{}).wert]?`Tempo: ${TEMPO[b.tempo.wert].name} (${TEMPO[b.tempo.wert].pts})`:"Tempo: nicht gesagt, nimm Mittel",
+    b.anreise&&b.anreise.wert?`Anreise: ${b.anreise.wert}`:"",b.unterwegs&&b.unterwegs.wert?`Vor Ort unterwegs: ${b.unterwegs.wert}`:"",b.mitwem&&b.mitwem.wert?`Mit wem: ${MITWEM[b.mitwem.wert]||b.mitwem.wert}`:"",TEMPO[(b.tempo||{}).wert]?`Tempo: ${TEMPO[b.tempo.wert].name} (${TEMPO[b.tempo.wert].pts})`:"Tempo: nicht gesagt, nimm Mittel",
     b.uhrzeit&&b.uhrzeit.ab?`Tagesprogramm von ${b.uhrzeit.ab} bis ${b.uhrzeit.bis||"20:00"}`:"",b.wuensche&&(b.wuensche.text||b.wuensche.wert)?`Wünsche: ${b.wuensche.text||b.wuensche.wert}`:"",
     b.said&&b.said.length?`So hat die Person es erzählt: „${b.said.join(" … ")}“`:""].filter(Boolean);
   busy2(true,"Lotse plant deine Route …",`${n} Tage, Übernachtungen und Stopps. Das dauert etwa eine halbe Minute.`);
@@ -1074,11 +1100,13 @@ function bindNeu(step){
   }
   if(n===2){
     document.querySelectorAll("[data-art]").forEach(x=>x.onclick=()=>{ b.unterwegs=b.unterwegs||{}; b.unterwegs.art=x.dataset.art; document.querySelectorAll("[data-art]").forEach(y=>y.classList.toggle("on",y===x)); });
+    document.querySelectorAll("[data-anr]").forEach(x=>x.onclick=()=>{ b.anreise={art:x.dataset.anr,wert:ANREISE[x.dataset.anr],status:"passt"}; document.querySelectorAll("[data-anr]").forEach(y=>y.classList.toggle("on",y===x)); });
     document.querySelectorAll("[data-btempo]").forEach(x=>x.onclick=()=>{ b.tempo={wert:x.dataset.btempo,status:"passt"}; document.querySelectorAll("[data-btempo]").forEach(y=>y.classList.toggle("on",y===x)); });
     $("mittelmic").onclick=()=>dictate($("mittelmic"),x=>$("mittel").value=x,()=>{});
   }
   if(n===3){
     $("wunschmic").onclick=()=>{ const pre=$("wunsch").value.trim(); dictate($("wunschmic"),x=>$("wunsch").value=(pre?pre+" ":"")+x,()=>{}); };
+    document.querySelectorAll("[data-mw]").forEach(x=>x.onclick=()=>{ b.mitwem={wert:x.dataset.mw,status:"passt"}; document.querySelectorAll("[data-mw]").forEach(y=>y.classList.toggle("on",y===x)); });
     document.querySelectorAll("[data-wish]").forEach(x=>x.onclick=()=>{ const ta=$("wunsch"); const v=ta.value.trim(); if(!v.includes(x.dataset.wish)) ta.value=(v?v.replace(/[.\s]*$/,"")+", ":"")+x.dataset.wish; x.classList.add("on"); });
   }
 }
