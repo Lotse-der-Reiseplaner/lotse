@@ -259,7 +259,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 18:05";
+const VERSION = "7.12. 18:10";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -939,6 +939,7 @@ function render(keepScroll){
   if(r.name==="chat"){ renderChat(); renderQuick(); showPw(!!LOTSE_SERVER&&!pw); }
   if(r.name!=="ort"&&r.name!=="chat") selId=null;
   if(keepScroll) $("view").scrollTop=st;
+  if(r.name==="tag"&&rmScroll){ rmScroll=false; setTimeout(()=>{ const c=$("rmhere"); if(c) c.scrollIntoView({block:"center"}); },150); }
   if(r.name==="tag"){ const wc=$("warncard"); if(wc){ const at=dayWarnAt[r.n], p=at&&PLAN.places.find(x=>(x.id===at||x.name===at)&&x.days.includes(r.n)), tk=p&&document.querySelector(`#view .tk[data-pid="${p.id}"]`);
       if(tk) tk.insertAdjacentElement("afterend",wc); if(warnFresh===r.n){ warnFresh=0; setTimeout(()=>wc.scrollIntoView({block:"center",behavior:"smooth"}),120); } } }
   if(r.name==="wuensche"&&lastRemoved){ const c=document.getElementById("wrmcard"); if(c){ const a=lastRemoved.wAfter&&document.querySelector(`#view [data-wrow="${lastRemoved.wAfter}"]`), lab=document.querySelector(`#view [data-wlab="${lastRemoved.wWho}"]`); const anchor=a||lab; if(anchor) anchor.insertAdjacentElement("afterend",c); setTimeout(()=>c.scrollIntoView({block:"center"}),60); } }
@@ -1465,7 +1466,9 @@ function bindView(){
   if(viab){ const d=dayOf(route.n); viab.onclick=async()=>{ d.via=[]; savePlan(); await syncRoutes(); render(true); toast("Wegpunkte entfernt"); }; }
   const alt=$("altb"), del=$("delb");
   if(alt){ const p=byId(route.id); alt.onclick=()=>{ const cat=CAT[p.cat]||CAT.kultur; go("chat"); setTimeout(()=>send(`Schlag mir 2–3 Alternativen zu „${p.name}“ (Tag ${p.days[0]}) vor, in derselben Kategorie (${cat.name}), in der Nähe und zeitlich passend.`),60); }; }
-  if(del){ const p=byId(route.id); del.onclick=()=>{ if(!del.classList.contains("armed")){ del.classList.add("armed"); del.textContent="Wirklich entfernen?"; return; } const n=p.days[0]; removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst aus dem Plan entfernt.]`); toast(`„${p.name}“ entfernt`); go("tag/"+n); }; }
+  if(del){ const p=byId(route.id); del.onclick=()=>{ if(!del.classList.contains("armed")){ del.classList.add("armed"); del.textContent="Wirklich entfernen?"; return; } const n=p.days[0], op=orderedPlaces(dayOf(n)), oi=op.findIndex(x=>x.id===p.id);
+    lastRemoved={p:JSON.parse(JSON.stringify(p)),day:n,after:oi>0?op[oi-1].id:null,stops:PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]}))};
+    removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst aus dem Plan entfernt.]`); rmScroll=true; go("tag/"+n); }; }
   const nc=$("newchat"); if(nc) nc.onclick=()=>{ if(!hasTalk()){ toast("Das ist schon ein neues Gespräch."); return; } archiveChat(); render(true); toast("Neues Gespräch. Das alte liegt unter „Frühere Gespräche“."); };
   const cont=$("contchat"); if(cont) cont.onclick=()=>{ const g=chatArchive.find(x=>x.id===route.id); if(!g) return; archiveChat(); chatArchive=chatArchive.filter(x=>x.id!==g.id); chatLog=g.log; convo=g.convo||[]; chatLast=Date.now(); saveChat(); go("chat"); };
   const ok=$("pwok"); if(ok) ok.onclick=async()=>{ const v=$("pwin").value.trim(); if(!v) return; pw=v; lsSet(LS_PW,pw); showPw(false); await loadPlan(); redraw(); toast("Lotse ist verbunden"); };
@@ -2127,7 +2130,7 @@ async function send(text,opts={}){
   if(spoken&&(talkMode||vm==="immer"||(vm==="stimme"&&opts.voice))) speak(spoken,()=>{ if(talkMode) listen(); });
 }
 // Wo passt ein Vorschlag am besten in die Stopps? Kleinster Umweg, bei Lokalen nahe Mittag oder Abend.
-let dayWarnAt={}, warnFresh=0;
+let dayWarnAt={}, warnFresh=0, rmScroll=false;
 let previewSugg=null, ghostScroll=false, lastRemoved=null, blockForm=null, blockAll=false;
 // Vorschau: den gestrichelten Vorschlag direkt unter die Karte holen und die Karte darauf richten
 function scrollToGhost(){ const g=document.querySelector(".tk.ghost"), sl=document.querySelector(".mapslot.sticky"), v=$("view"); if(!g||!sl||route.name!=="tag") return; const dy=g.getBoundingClientRect().top-(sl.getBoundingClientRect().bottom+12); if(Math.abs(dy)<6) return; v.scrollTop+=dy; setTimeout(()=>focusMapOn(g),200); }
