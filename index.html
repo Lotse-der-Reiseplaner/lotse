@@ -251,7 +251,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 16:10";
+const VERSION = "7.12. 16:20";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -1227,6 +1227,8 @@ function applyEck(n){
   if(n===2){ const k=(b.tempo||{}).wert; if(TEMPO[k]&&k!==tempoKey()){ setTimeout(()=>setTempo(k,true),300); } eckNote=eckNote||{kind:"brief"}; savePlan(); }
   if(n===3){ if(b.mitwem&&(b.mitwem.namen||[]).length) setPeopleFromNames(b.mitwem.namen); eckNote=eckNote||{kind:"brief"}; savePlan(); }
 }
+// Was passt nach den Eckdaten nicht mehr? (verlässlich aus der App, nicht von der KI geschätzt)
+function eckProblems(){ return PLAN.days.filter(dayTooFull).map(d=>{ const [a,e]=dayWindow(d), c=dayCapacity(d); return {n:d.n,text:`Tag ${d.n}${d.n===1?" (Anreisetag)":d.n===PLAN.days.length?" (Abreisetag)":""}: verfügbar ${hm(a)}–${hm(e)}${dayBlocks(d.n).length?" abzüglich blockierter Zeit":""}, Platz für höchstens ${c.max} Stopp${c.max===1?"":"s"}, geplant sind ${dayCount(d)}`}; }); }
 function renderEckdaten(){
   const b=syncBriefFromTrip(), an=b.anreise||{}, u=b.unterwegs||{}, uz=b.uhrzeit||{}, w=b.wuensche||{};
   const card=(k,go,val,id)=>`<a class="vcard" href="#/${go}" ${id?`id="${id}"`:""}><div style="flex:1;min-width:0"><div class="lab" style="font-size:12px">${k}</div><div class="v">${esc(val||"noch offen")}</div></div><span style="color:var(--acc);font-weight:700;font-size:14px">ändern ›</span></a>`;
@@ -1235,7 +1237,7 @@ function renderEckdaten(){
     if(n.kind==="shorter") note=box(`Die Reise ist jetzt ${PLAN.days.length-n.need} Tage statt ${PLAN.days.length}. Welcher Tag soll wegfallen? Oder ich schlage vor, wie man zwei Tage zusammenlegt.`,PLAN.days.map(d=>`<button class="btn" data-dropday="${d.n}" style="height:38px;font-size:14px">Tag ${d.n} streichen</button>`).join("")+`<button class="btn pri" id="eckask" data-kind="shorter" style="height:38px;font-size:14px">Lotse soll vorschlagen</button>`);
     else if(n.kind==="longer") note=box(`Die Reise ist länger geworden: ${n.added.length===1?"Tag "+n.added[0]+" ist":"Tag "+n.added.join(", ")+" sind"} neu und noch frei. Soll ich ${n.added.length===1?"ihn":"sie"} füllen?`,`<button class="btn pri" id="eckask" data-kind="longer" style="height:40px;font-size:15px">Ja, füllen</button><button class="btn" id="eckok" style="height:40px;font-size:15px">Später</button>`);
     else if(n.kind==="moved") note=box(`Der Plan ist mitgewandert: jetzt ${esc(rangeText(b))}. Soll ich prüfen, ob sich dadurch etwas ändert, zum Beispiel Feiertage, Ruhetage von Museen oder kürzere Tage?`,`<button class="btn pri" id="eckask" data-kind="moved" style="height:40px;font-size:15px">Ja, prüfen</button><button class="btn" id="eckok" style="height:40px;font-size:15px">Passt</button>`);
-    else if(n.kind==="brief") note=box(`Eckdaten geändert. Soll ich den Plan daran anpassen?`,`<button class="btn pri" id="eckask" data-kind="brief" style="height:40px;font-size:15px">Ja, anpassen</button><button class="btn" id="eckok" style="height:40px;font-size:15px">Nein</button>`);
+    else if(n.kind==="brief"){ const pr=eckProblems(); note=box(pr.length?`Mit den neuen Eckdaten passt es nicht mehr überall:<br>${pr.map(x=>"• "+esc(x.text)).join("<br>")}<br>Soll ich das lösen, also kürzen oder Stopps auf Tage mit Platz verschieben?`:`Eckdaten geändert, alle Tage passen noch. Soll ich trotzdem schauen, ob der Plan zu den neuen Eckdaten passt?`,`<button class="btn pri" id="eckask" data-kind="brief" style="height:40px;font-size:15px">Ja, anpassen</button><button class="btn" id="eckok" style="height:40px;font-size:15px">Nein</button>`); }
   }
   return `<div class="neu" style="gap:9px"><h1 style="margin:0 0 4px">Eckdaten der Reise</h1>${note}
     ${card("REISEZIEL","neu/1",PLAN.title)}
@@ -1253,11 +1255,13 @@ function bindEckdaten(){
   document.querySelectorAll("[data-dropday]").forEach(b=>b.onclick=()=>{ const n=+b.dataset.dropday, t=dayOf(n).title; removeDay(n); eckNote.need--; if(eckNote.need<=0) eckNote={kind:"moved",from:eckNote.from}; pendingNotes.push(`[Info: Ich habe Tag ${n} („${t}“) gestrichen, weil die Reise kürzer wird.]`); toast(`Tag ${n} gestrichen`); render(true); });
   const ok=$("eckok"); if(ok) ok.onclick=()=>{ eckNote=null; render(true); };
   const ask=$("eckask"); if(ask) ask.onclick=()=>{ const k=ask.dataset.kind, n=eckNote; eckNote=null; const b=PLAN.brief||{};
-    const ed=`Eckdaten jetzt: ${PLAN.title}, ${rangeText(b)}, Anreise ${(b.anreise||{}).wert||"offen"}, vor Ort ${(b.unterwegs||{}).wert||"offen"}, Tag von ${(b.uhrzeit||{}).ab||"?"} bis ${(b.uhrzeit||{}).bis||"?"}, Wünsche: ${(b.wuensche||{}).text||(b.wuensche||{}).wert||"keine besonderen"}.`;
+    const u=b.uhrzeit||{}, pr=eckProblems();
+    const ed=`Eckdaten jetzt: ${PLAN.title}, ${rangeText(b)}, Anreise ${(b.anreise||{}).wert||"offen"}, vor Ort ${(b.unterwegs||{}).wert||"offen"}, Tagesprogramm ${u.ab||"?"}–${u.bis||"?"}${u.anAb?`, Anreisetag erst ab ${u.anAb}`:""}${u.abBis?`, Abreisetag nur bis ${u.abBis}`:""}, Wünsche: ${(b.wuensche||{}).text||(b.wuensche||{}).wert||"keine besonderen"}.`;
+    const must=pr.length?` ZUERST, von der App nachgerechnet: ${pr.map(x=>x.text).join("; ")}. Löse das: streich das Unwichtigste oder verschieb Stopps mit move_place auf Tage mit Platz; sag, was du vorschlägst, und frag vor dem Streichen.`:"";
     const msg=k==="shorter"?`Die Reise wird um ${n.need} Tag${n.need>1?"e":""} kürzer (${ed}). Schlag mir vor, welche Tage man streicht oder zusammenlegt und was dabei wegfällt. Noch nichts ändern, erst fragen; Tage streichst du dann mit remove_day.`
       :k==="longer"?`Die Reise ist länger geworden, Tag ${n.added.join(", ")} ist neu und leer (${ed}). Füll ${n.added.length>1?"diese Tage":"diesen Tag"} jetzt mit add_place passend zu Route, Tempo und Reiseprofil, ohne Rückfrage, und sag danach kurz, was du geplant hast.`
-      :k==="moved"?`Die Reise ist verschoben worden (${ed}). Prüf bitte, ob sich durch die neuen Daten etwas ändert: Feiertage, Ruhetage oder saisonale Schließungen der geplanten Orte, Tageslicht. Sag mir kurz, was betroffen ist, und schlag Lösungen vor.`
-      :`Ich habe die Eckdaten geändert (${ed}). Schau, ob der Plan dazu passt, und schlag mir Änderungen vor.`;
+      :k==="moved"?`Die Reise ist verschoben worden (${ed}).${must} Prüf bitte, ob sich durch die neuen Daten etwas ändert: Feiertage, Ruhetage oder saisonale Schließungen der geplanten Orte, Tageslicht. Sag mir kurz, was betroffen ist, und schlag Lösungen vor.`
+      :`Ich habe die Eckdaten geändert (${ed}).${must} Danach schau, ob der Plan zu den übrigen Eckdaten passt, und schlag mir Änderungen vor.`;
     go("chat"); setTimeout(()=>send(msg),60); };
 }
 function saveStep(n){
@@ -1598,6 +1602,7 @@ So arbeitest du:
 - Wünscht die Person eine andere Strecke (Küste, keine Autobahn, nicht über eine bestimmte Stadt), nutze set_route_options mit Autobahn meiden und/oder Wegpunkten. Sag danach, was es an Zeit kostet. Ist eine Küstenstraße geografisch nicht möglich (z. B. Nationalpark Doñana zwischen Huelva und Cádiz), sag das ehrlich und biete die beste Alternative an.
 - Mitreisende: ${people().map(x=>x.name).join(", ")}. Orte ohne „Wunsch von“ sind gemeinsam. Nur wo sich die Mitreisenden nicht einig sind, gehört ein Ort einer Person. Sagt jemand „das ist mein/Anas Wunsch“ oder „das interessiert Ana nicht“, nutze set_wish. Achte auf Ausgleich: Kippt die Waage deutlich, schlag vor, dass die andere Person als Nächstes einen Wunsch bekommt, oder dass man sich für eine Weile aufteilt (jede Person macht ihr Programm, Treffpunkt danach).${(()=>{ const wb=wishBalance(); return wb?" Waage jetzt: "+people().map(x=>x.name+" "+fmtH(wb[x.id]||0)+" h").join(", ")+".":""; })()}
 - Kosten: gemeinsame Ausgaben trägst du mit add_cost ein, wenn die Person sie nennt („Ana hat 34 € fürs Frühstück bezahlt“). Bisher ${fmtEur(costTotal())}${people().length>1&&transfers().length?", "+transfers().map(t=>owesText(t)).join("; "):""}. Ändern oder löschen geht in der App unter Kosten.
+- Tagesgrenzen der App sind verbindlich: Steht bei einem Tag „verfügbar …, höchstens N Stopps“, plane dort nicht mehr. Die Angaben „zu voll“ und „Platz für mehr“ in der Prüfung der App stimmen, rechne nicht selbst anders.
 - Behalte immer ALLE Tage im Blick, auch wenn die Person gerade einen Tag ansieht: nichts doppelt, Wege in sinnvoller Reihenfolge, kein Tag zu voll, keiner leer. Nach jeder Änderung bekommst du in plan_jetzt den aktuellen Stand; plane damit weiter.
 - Beachte die Fahrzeiten. Schlag nichts vor, was sich am Tag zeitlich nicht ausgeht, oder sag offen, was es kostet.
 - Antworte nur zur Reise. Bei anderen Themen lenkst du freundlich zurück.
