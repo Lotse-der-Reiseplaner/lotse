@@ -259,7 +259,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 17:45";
+const VERSION = "7.12. 17:55";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -821,6 +821,8 @@ function render(keepScroll){
     const d=dayOf(r.n), ri=routeInfo[d.n], places=orderedPlaces(d), stops=(d.stops||[]).filter(byId);
     hd=header("reise",bellBtn());
     let list="", idx=0;
+    const rmInline=lastRemoved&&lastRemoved.day===d.n?`<div id="rmhere">${rmCardHtml()}</div>`:"";
+    if(rmInline&&(!lastRemoved.after||!places.some(x=>x.id===lastRemoved.after))) list+=rmInline;
     const pv=previewSugg?(chatLog.find(x=>x.s&&x.s.key===previewSugg&&!x.s.done&&x.s.day===d.n)||{}).s:null, pvs=pv?bestSlot(pv):null;
     const ghost=pv?`<div class="tk ghost" data-sugg="${pv.key}" style="border:2px dashed var(--acc);background:#FFF6EC"><div class="l"><div class="big"><span class="spin lt" style="width:24px;height:24px;margin:0 auto"><b>${pv.letter||"★"}</b></span></div><div class="sm">${pvs?pvs.time:"Vorschlag"}</div></div><div class="r"><div class="t">${esc(pv.name)}</div><div class="n">Vorschlag · noch nicht im Plan · ${esc(slotText(pvs)||"")}</div>${pv.rating?`<div class="tags"><span class="tag info">${String(pv.rating).replace(".",",")} ★${pv.reviews?" · "+Number(pv.reviews).toLocaleString("de-AT"):""}</span>${pv.price?`<span class="tag">${esc(pv.price)}</span>`:""}</div>`:""}<div class="acts" style="margin-top:8px"><button class="btn pri" data-sacc="${pv.key}" data-after="${pvs?pvs.after:""}" style="height:38px;font-size:14px">Hier übernehmen</button><button class="btn" data-sno="${pv.key}" style="height:38px;font-size:14px">Nein danke</button></div></div></div>`:"";
     if(pv&&!pvs) list+=ghost;
@@ -830,6 +832,7 @@ function render(keepScroll){
       list+=`<div class="tk" data-pid="${p.id}"><div class="l">${left}</div><div class="r"><a class="t" href="#/ort/${p.id}">${esc(p.name)}</a>${p.note?`<div class="n">${esc(p.note)}</div>`:""}
         ${p.cat!=="bett"?`<button class="tkx" data-del="${p.id}" aria-label="„${esc(p.name)}“ entfernen" title="Entfernen">×</button>`:""}
         <div class="tags">${whoCircles(p)}${p.cost?`<span class="tag ${p.cls||""}">${esc(p.cost)}</span>`:""}</div></div></div>`;
+      if(rmInline&&lastRemoved.after===p.id) list+=rmInline;
       if(pvs&&pvs.after===p.id){ list+=ghost; return; }
       if(ri&&i>=0&&i<stops.length-1&&ri.legs[i]) list+=`<div class="leg">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}</div>`;
     });
@@ -837,7 +840,7 @@ function render(keepScroll){
     const pvbar=pv?`<div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>Vorschau: <b>${esc(pv.name)}</b>, gestrichelt in deinem Tag</span><a href="#" id="pvclose" style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">schließen ×</a></div>`:"";
     const sugCard=sg=>{ const c=CAT[sg.category]||CAT.kultur; return `<div class="sugg" style="margin-top:8px"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${sg.letter?`<span class="lbadge">${sg.letter}</span>`:""}${esc(sg.name)}</div><div class="s">${c.name}<br>${esc(sg.reason||"")}</div>${sg.rating?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(sg.rating).replace(".",",")} ★${sg.reviews?" · "+Number(sg.reviews).toLocaleString("de-AT"):""}</span><span class="tag src">laut Google</span></div>`:""}<div class="acts" style="margin-top:10px"><button class="pri" data-sacc="${sg.key}">Übernehmen</button><button data-sno="${sg.key}">Nein danke</button></div></div></div>`; };
     const sb=pend.length?`<button id="sugtog" style="display:flex;width:100%;align-items:center;gap:8px;margin-top:10px;padding:8px 0;border:0;background:none;font-size:14px;color:var(--ink);cursor:pointer;text-align:left"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>${pend.length===1?"1 offener Vorschlag":pend.length+" offene Vorschläge"}${pend.some(x=>x.letter)?" ("+pend.map(x=>x.letter||"·").join(", ")+")":""} · orange auf der Karte, noch nicht im Plan</span><span style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">${sugOpen?"zuklappen ▴":"ansehen ▾"}</span></button>${sugOpen?pend.map(sugCard).join(""):""}`:"";
-    const rm=lastRemoved&&lastRemoved.day===d.n?rmCardHtml():"";
+    const rm="";
     const warn=dayWarn[d.n]?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${esc(dayWarn[d.n])}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="warnchat" style="height:40px;font-size:15px">Mit Lotse besprechen</button><button class="btn" id="warnok" style="height:40px;font-size:15px">Passt schon</button></div></div>`:"";
     const bl=dayBlocks(d.n), [wa,we]=dayWindow(d);
     const blHtml=`${bl.map(b=>`<div class="tk" style="background:repeating-linear-gradient(135deg,#EFE3CF 0 8px,#E8D9C0 8px 16px);margin-top:10px"><div class="l"><div class="big" style="font-size:15px">${b.all?"ganzer Tag":esc(b.from)}</div><div class="sm">${b.all?"":"bis "+esc(b.to)}</div></div><div class="r"><div class="t" style="text-decoration:none">${esc(b.label||"Belegt")}</div><div class="n">Lotse plant hier nichts ein.</div><button class="tkx" data-unblock="${b.id}" aria-label="Blockierung aufheben">×</button></div></div>`).join("")}
@@ -1421,7 +1424,8 @@ function bindView(){
   document.querySelectorAll("[data-tempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.tempo,true));
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const p=byId(b.dataset.del); if(!p) return; const n=route.name==="tag"?route.n:+(b.dataset.day||p.days[0]);
     if(route.name!=="tag"){ lastRemoved={p:JSON.parse(JSON.stringify(p)),day:n,stops:PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]}))}; removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); render(true); $("view").scrollTop=0; return; }
-    lastRemoved={p:JSON.parse(JSON.stringify(p)),day:n,stops:PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]}))};
+    const op=orderedPlaces(dayOf(n)), oi=op.findIndex(x=>x.id===p.id);
+    lastRemoved={p:JSON.parse(JSON.stringify(p)),day:n,after:oi>0?op[oi-1].id:null,stops:PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]}))};
     removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); render(true); });
   const ra=$("rmalt"), rn=$("rmno"), ru=$("rmundo");
   if(rn) rn.onclick=()=>{ lastRemoved=null; render(true); };
