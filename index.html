@@ -250,7 +250,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 14:20";
+const VERSION = "7.12. 14:35";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -672,13 +672,14 @@ const dayWarn={};
 const VISIT={kultur:75,natur:60,strand:90,essen:60,grenze:5,park:0,bett:0};
 // Tempo: wie viel pro Tag. Aus dem Reiseprofil-Training (Galicien allein, Sizilien zu zweit, Ibiza Gruppe)
 const TEMPO={
-  viel:{name:"Viel",wie:"wie allein in Galicien",pts:"5–6 Stopps am Tag",max:6,h:10.5},
-  mittel:{name:"Mittel",wie:"wie auf Sizilien",pts:"3–4 Stopps am Tag",max:4,h:8.5},
-  ruhig:{name:"Gemäßigt",wie:"wie auf Ibiza",pts:"2–3 Stopps am Tag",max:3,h:6.5}};
+  viel:{name:"Viel",wie:"wie allein in Galicien",pts:"5–6 Stopps am Tag",min:5,max:6,h:10.5},
+  mittel:{name:"Mittel",wie:"wie auf Sizilien",pts:"3–4 Stopps am Tag",min:3,max:4,h:8.5},
+  ruhig:{name:"Gemäßigt",wie:"wie auf Ibiza",pts:"2–3 Stopps am Tag",min:2,max:3,h:6.5}};
 const tempo=()=>TEMPO[PLAN&&PLAN.tempo]||TEMPO.viel;
 const tempoKey=()=>TEMPO[PLAN&&PLAN.tempo]?PLAN.tempo:"viel";
 const dayCount=d=>orderedPlaces(d).filter(p=>!["park","bett","grenze"].includes(p.cat)).length;
 const dayTempo=d=>TEMPO[d&&d.tempo]||tempo();
+const dayTooEmpty=d=>!!(d&&(d.stops||[]).length>=2&&d.n>1&&d.n<PLAN.days.length&&dayCount(d)<dayTempo(d).min);
 const dayTooFull=d=>{ const m=dayLoad(d), T=dayTempo(d); return (m&&m>T.h*60)||dayCount(d)>T.max; };
 const fmtH=m=>(Math.round(m/30)/2).toLocaleString("de-AT");
 function dayLoad(d){
@@ -704,7 +705,7 @@ const navStack=[location.hash||"#/neu"];
 window.addEventListener("hashchange",()=>{
   const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
-  route=parseRoute(); if(route.name!=="kosten") costForm=null; if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)) lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
+  route=parseRoute(); if(route.name!=="kosten") costForm=null; if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
 });
 function goBack(parent){ if(navStack.length>1) history.back(); else go(parent); }
 
@@ -783,7 +784,7 @@ function render(keepScroll){
         const ri=routeInfo[d.n], night=nightOf(d), n=orderedPlaces(d).filter(p=>p.cat!=="park").length;
         const drv=ri?`${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)} · `:"";
         return `<a class="tk${isPast(d.n)?" past":""}${isToday(d.n)?" next":""}" data-day="${d.n}" href="#/tag/${d.n}"><div class="l"><div class="big">Tag ${d.n}</div><div class="sm">${fmtD(dayDate(d.n))}</div></div>
-          <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(d.title)}</div><div class="n">${drv}${n} Orte</div>${night||dayTooFull(d)||d.tempo?`<div class="tags">${dayTooFull(d)?`<span class="tag warn">zu voll für „${dayTempo(d).name}“</span>`:""}${d.tempo?`<span class="tag">Tempo ${TEMPO[d.tempo].name.toLowerCase()}</span>`:""}${night?`<span class="tag">Nacht: ${esc(shortName(night))}</span>`:""}</div>`:""}</div></a>`;
+          <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(d.title)}</div><div class="n">${drv}${n} Orte</div>${night||dayTooFull(d)||d.tempo||dayTooEmpty(d)?`<div class="tags">${dayTooFull(d)?`<span class="tag warn">zu voll für „${dayTempo(d).name}“</span>`:""}${d.tempo?`<span class="tag">Tempo ${TEMPO[d.tempo].name.toLowerCase()}</span>`:""}${dayTooEmpty(d)?`<span class="tag info">Platz für mehr</span>`:""}${night?`<span class="tag">Nacht: ${esc(shortName(night))}</span>`:""}</div>`:""}</div></a>`;
       }).join("")}
       <div class="foot"><span id="syncline">${syncLabel()}</span><br>Prototyp · Parkangaben vor der Reise prüfen.${PLAN.id!==TRIP.id?`<br><button class="btn" id="deltrip" style="height:40px;font-size:15px;margin-top:10px">Diese Reise löschen</button>`:""}</div>`;
     fit=allPts();
@@ -809,7 +810,7 @@ function render(keepScroll){
     const pvbar=pv?`<div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>Vorschau: <b>${esc(pv.name)}</b>, gestrichelt in deinem Tag</span><a href="#" id="pvclose" style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">schließen ×</a></div>`:"";
     const sugCard=sg=>{ const c=CAT[sg.category]||CAT.kultur; return `<div class="sugg" style="margin-top:8px"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${sg.letter?`<span class="lbadge">${sg.letter}</span>`:""}${esc(sg.name)}</div><div class="s">${c.name}<br>${esc(sg.reason||"")}</div>${sg.rating?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(sg.rating).replace(".",",")} ★${sg.reviews?" · "+Number(sg.reviews).toLocaleString("de-AT"):""}</span><span class="tag src">laut Google</span></div>`:""}<div class="acts" style="margin-top:10px"><button class="pri" data-sacc="${sg.key}">Übernehmen</button><button data-sno="${sg.key}">Nein danke</button></div></div></div>`; };
     const sb=pend.length?`<button id="sugtog" style="display:flex;width:100%;align-items:center;gap:8px;margin-top:10px;padding:8px 0;border:0;background:none;font-size:14px;color:var(--ink);cursor:pointer;text-align:left"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>${pend.length===1?"1 offener Vorschlag":pend.length+" offene Vorschläge"}${pend.some(x=>x.letter)?" ("+pend.map(x=>x.letter||"·").join(", ")+")":""} · orange auf der Karte, noch nicht im Plan</span><span style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">${sugOpen?"zuklappen ▴":"ansehen ▾"}</span></button>${sugOpen?pend.map(sugCard).join(""):""}`:"";
-    const rm=lastRemoved&&lastRemoved.day===d.n?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">„${esc(lastRemoved.p.name)}“ ist raus. Soll ich dir eine Alternative vorschlagen?</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="rmalt" style="height:40px;font-size:15px">Ja, bitte</button><button class="btn" id="rmno" style="height:40px;font-size:15px">Nein</button><button class="btn" id="rmundo" style="height:40px;font-size:15px">Rückgängig</button></div></div>`:"";
+    const rm=lastRemoved&&lastRemoved.day===d.n?rmCardHtml():"";
     const warn=dayWarn[d.n]?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${esc(dayWarn[d.n])}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="warnchat" style="height:40px;font-size:15px">Mit Lotse besprechen</button><button class="btn" id="warnok" style="height:40px;font-size:15px">Passt schon</button></div></div>`:"";
     h=`${strip(d.n)}${pvbar}${rm}${sb}${warn}
       <div class="titlebox" style="padding-top:12px"><div class="over">${dayDate(d.n).toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"}).toUpperCase()}</div><h1 style="font-size:26px">${esc(d.title)}</h1>
@@ -1237,13 +1238,14 @@ function bindView(){
   const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; dt.style.color="var(--acc)"; return; } deleteTrip(PLAN.id); };
   document.querySelectorAll("[data-tempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.tempo,true));
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const p=byId(b.dataset.del); if(!p) return; const n=route.name==="tag"?route.n:+(b.dataset.day||p.days[0]);
-    if(route.name!=="tag"){ removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); toast(`„${p.name}“ entfernt`); render(true); return; }
+    if(route.name!=="tag"){ lastRemoved={p:JSON.parse(JSON.stringify(p)),day:n,stops:PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]}))}; removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); render(true); $("view").scrollTop=0; return; }
     lastRemoved={p:JSON.parse(JSON.stringify(p)),day:n,stops:PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]}))};
     removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); render(true); });
   const ra=$("rmalt"), rn=$("rmno"), ru=$("rmundo");
   if(rn) rn.onclick=()=>{ lastRemoved=null; render(true); };
   if(ru) ru.onclick=()=>{ const L=lastRemoved; lastRemoved=null; PLAN.places.push(L.p); L.stops.forEach(x=>{ const d=dayOf(x.n); if(d&&d.stops) d.stops=x.stops; }); pendingNotes.push(`[Info: „${L.p.name}“ ist doch wieder im Plan.]`); changed(); toast(`„${L.p.name}“ ist wieder da`); };
-  if(ra) ra.onclick=()=>{ const L=lastRemoved; lastRemoved=null; const c=CAT[L.p.cat]||CAT.kultur; go("chat"); setTimeout(()=>send(`Ich habe „${L.p.name}“ (${c.name}) an Tag ${L.day} gestrichen, ich will da nicht mehr hin. Schlag mir 2–3 Alternativen in der Nähe vor, die zeitlich in den Tag passen.`),60); };
+  if(ra) ra.onclick=()=>{ const L=lastRemoved; lastRemoved=null; const c=CAT[L.p.cat]||CAT.kultur, w=rmWho(L), d=dayOf(L.day);
+    go("chat"); setTimeout(()=>send(`Ich habe „${L.p.name}“ (${c.name}) an Tag ${L.day} gestrichen${w?`, das war ${w.id==="du"?"mein":w.name+"s"} Wunsch`:""}.${dayTooEmpty(d)?` Tag ${L.day} hat jetzt nur noch ${dayCount(d)} Stopps, Tempo „${dayTempo(d).name}“.`:""} Schlag mir 2–3 Alternativen in der Nähe vor, die zeitlich in den Tag passen${w?` und ${w.id==="du"?"mir":w.name} gefallen könnten; wenn ich eine übernehme, markiere sie als ${w.id==="du"?"meinen":w.name+"s"} Wunsch`:""}.`),60); };
   document.querySelectorAll("[data-wp]").forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const p=byId(b.dataset.wp); if(!p) return; const w=new Set(p.who||[]); w.has(b.dataset.wid)?w.delete(b.dataset.wid):w.add(b.dataset.wid); p.who=[...w]; if(p.who.length>=people().length) p.who=[]; savePlan(); render(true); });
   const bal=$("balance"); if(bal) bal.onclick=()=>{ const t=wishTilt(); if(!t) return; go("chat"); setTimeout(()=>send(`Die Wünsche sind ungleich verteilt (${people().map(x=>x.name+" "+fmtH((wishBalance()||{})[x.id]||0)+" h").join(", ")}). Gleich das bitte aus: Schlag 2–3 Orte für ${t.lo.id==="du"?"mich":t.lo.name} vor, die zur Route passen, oder einen Zeitraum, in dem wir uns aufteilen. Markiere sie als Wunsch von ${t.lo.id==="du"?"mir":t.lo.name}, wenn ich sie übernehme.`),60); };
   const dd=$("dedup"); if(dd) dd.onclick=()=>{ const n=removeDuplicates(); toast(`${n} doppelte${n>1?"":"r"} Eintr${n>1?"äge":"ag"} entfernt`); };
@@ -1490,7 +1492,7 @@ Herkunft der Orte: „von dir“ = von der Person gewünscht, „Vorschlag von L
 Aktueller Plan (id · Name · Kategorie · Herkunft · Notiz), je Tag in Reihenfolge der Route:
 ${days}
 
-Von der App geprüft (verlässlich, nimm das statt eigener Vermutungen): ${(()=>{ const gs=planDuplicates(); return gs.length?"Doppelt im Plan: "+gs.map(g=>dupText(g)+" – ids "+[g.keep,...g.dup].map(p=>p.id).join(", ")).join("; ")+". Zum Entfernen remove_place mit der id des späteren Eintrags; steht ein Eintrag an mehreren Tagen, mit move_place auf einen Tag setzen.":"Keine doppelten Orte im Plan."; })()} Stopps je Tag: ${PLAN.days.map(d=>`Tag ${d.n}: ${dayCount(d)}`).join(", ")}.
+Von der App geprüft (verlässlich, nimm das statt eigener Vermutungen): ${(()=>{ const gs=planDuplicates(); return gs.length?"Doppelt im Plan: "+gs.map(g=>dupText(g)+" – ids "+[g.keep,...g.dup].map(p=>p.id).join(", ")).join("; ")+". Zum Entfernen remove_place mit der id des späteren Eintrags; steht ein Eintrag an mehreren Tagen, mit move_place auf einen Tag setzen.":"Keine doppelten Orte im Plan."; })()} Stopps je Tag: ${PLAN.days.map(d=>`Tag ${d.n}: ${dayCount(d)}${dayTooFull(d)?" (zu voll)":dayTooEmpty(d)?" (Platz für mehr)":""}`).join(", ")}.
 
 Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}. Die Person sieht gerade: ${ctxLabel()}.
 
@@ -1605,11 +1607,18 @@ function bindKosten(){
   const us=$("unsettle"); if(us) us.onclick=e=>{ e.preventDefault(); PLAN.settled=[]; savePlan(); render(true); };
   bindCostForm();
 }
+function rmWho(L){ const w=(L.p.who||[]).map(pById).filter(Boolean); return w.length===1?w[0]:null; }
+function rmCardHtml(){
+  const L=lastRemoved; if(!L) return ""; const d=dayOf(L.day), T=dayTempo(d), w=rmWho(L);
+  const empty=dayTooEmpty(d)?` Tag ${L.day} hat jetzt nur noch ${dayCount(d)} Stopp${dayCount(d)===1?"":"s"}, für „${T.name}“ sind ${T.pts} gedacht.`:"";
+  const q=w?` Soll ich ${w.id==="du"?"dir":"für "+esc(w.name)} etwas anderes vorschlagen?`:" Soll ich dir eine Alternative vorschlagen?";
+  return `<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">„${esc(L.p.name)}“ (Tag ${L.day}) ist raus.${empty}${q}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="rmalt" style="height:40px;font-size:15px">Ja, bitte</button><button class="btn" id="rmno" style="height:40px;font-size:15px">Nein</button><button class="btn" id="rmundo" style="height:40px;font-size:15px">Rückgängig</button></div></div>`;
+}
 function renderWuensche(){
   const ps=people(), wb=wishBalance()||{}, tilt=wishTilt();
   const rowsFor=id=>PLAN.places.filter(p=>isWishable(p)&&(p.who||[]).includes(id)).sort((a,b)=>a.days[0]-b.days[0]);
   return `<div class="titlebox"><div class="over">${esc(PLAN.title.toUpperCase())}</div><h1>Eure Wünsche</h1></div>
-    <p class="lead">Was nur einer Person wichtig ist. Kreis antippen = Markierung weg (gilt dann für alle), × = aus dem Plan.</p>
+    <p class="lead">Was nur einer Person wichtig ist. Kreis antippen = Markierung weg (gilt dann für alle), × = aus dem Plan.</p>${rmCardHtml()}
     ${tilt?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next)"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:15px;line-height:1.45;margin-top:2px">${esc(tilt.text.replace(/^Lotse: /,""))}</div><button class="btn pri" id="balance" style="margin-top:10px;height:40px;font-size:15px">Ausgleichen</button></div>`:""}
     ${ps.map(x=>{ const l=rowsFor(x.id); return `<div class="label" style="display:flex;align-items:center;gap:8px">${pdot(x.id,22)} FÜR ${esc(x.name.toUpperCase())} · ${fmtH(wb[x.id]||0)} H</div>${l.length?l.map(p=>`<div class="crow" style="position:relative"><span class="mono" style="font-size:11px;color:var(--muted);width:34px;flex:none">TAG ${p.days.join(",")}</span><a href="#/ort/${p.id}" style="flex:1;min-width:0;font-weight:700;text-decoration:none;color:var(--ink)">${esc(p.name)}</a>${whoCircles(p,26)}<button class="tkx" data-del="${p.id}" data-day="${p.days[0]}" style="position:static" aria-label="entfernen">×</button></div>`).join(""):`<div class="card" style="color:var(--muted);font-size:14px">Nichts markiert.</div>`}`; }).join("")}`;
 }
@@ -1707,7 +1716,7 @@ async function setTrip(a){
 const CHANGING=["set_wish","add_place","remove_place","move_place","update_place","set_trip","set_tempo","set_route_options"];
 function compactPlan(){
   const gs=planDuplicates();
-  return {tage:PLAN.days.map(d=>`Tag ${d.n}${d.tempo?" ("+TEMPO[d.tempo].name+")":""}: `+orderedPlaces(d).filter(p=>p.cat!=="park").map(p=>`${p.name} [${p.id}${p.cat==="bett"?", Übernachtung":""}]`).join(" → ")+` · ${dayCount(d)} Stopps${dayTooFull(d)?" · ZU VOLL":""}`),
+  return {tage:PLAN.days.map(d=>`Tag ${d.n}${d.tempo?" ("+TEMPO[d.tempo].name+")":""}: `+orderedPlaces(d).filter(p=>p.cat!=="park").map(p=>`${p.name} [${p.id}${p.cat==="bett"?", Übernachtung":""}]`).join(" → ")+` · ${dayCount(d)} Stopps${dayTooFull(d)?" · ZU VOLL":""}${dayTooEmpty(d)?" · PLATZ FÜR MEHR":""}`),
           doppelt:gs.length?gs.map(dupText).join("; "):"keine"};
 }
 async function runTool(name,a){
