@@ -73,6 +73,9 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .tk.past{opacity:.55}
 .tag{font-size:13px;font-weight:700;padding:3px 8px;border-radius:6px;background:#EADCC4;color:var(--ink);white-space:nowrap}
 .tempo{margin:12px 0 10px}.seg{display:flex;gap:6px;margin-top:6px}.seg button{flex:1;min-width:0;border:2px solid var(--line);background:var(--ticket);border-radius:12px;padding:8px 6px;text-align:left;cursor:pointer;color:var(--ink);font:inherit}.seg button b{display:block;font-size:15px}.seg button span{display:block;font-size:11.5px;color:var(--muted);line-height:1.25;margin-top:2px}.seg button.on{border-color:var(--acc);background:#FFF1E4}.seg button.on b{color:var(--acc)}.tsub{font-size:13px;color:var(--muted);margin-top:6px}
+.dtempo{display:flex;align-items:center;gap:6px;margin-top:8px}.dtempo span{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-right:2px}
+.dtempo button{height:30px;padding:0 11px;border-radius:15px;border:1.5px solid var(--line);background:var(--ticket);font:600 13px Archivo,Arial,sans-serif;color:var(--ink);cursor:pointer}
+.dtempo button.on{border-color:var(--acc);background:#FFF1E4;color:var(--acc)}
 .tag.ok{background:#E6EBDB;color:#3F5A2E}.tag.warn{background:#F3D2C6;color:#8A2F1C}.tag.info{background:#DCE8F0;color:#24465E}.tag.cheap{background:var(--next);color:#6E3414}
 .tag.src{background:transparent;border:1px solid var(--line);color:var(--muted);font-weight:500}
 .tag.src.lotse{border-color:#E8B48C;color:#8A3A16}
@@ -660,7 +663,8 @@ const TEMPO={
 const tempo=()=>TEMPO[PLAN&&PLAN.tempo]||TEMPO.viel;
 const tempoKey=()=>TEMPO[PLAN&&PLAN.tempo]?PLAN.tempo:"viel";
 const dayCount=d=>orderedPlaces(d).filter(p=>!["park","bett","grenze"].includes(p.cat)).length;
-const dayTooFull=d=>{ const m=dayLoad(d); return (m&&m>tempo().h*60)||dayCount(d)>tempo().max; };
+const dayTempo=d=>TEMPO[d&&d.tempo]||tempo();
+const dayTooFull=d=>{ const m=dayLoad(d), T=dayTempo(d); return (m&&m>T.h*60)||dayCount(d)>T.max; };
 const fmtH=m=>(Math.round(m/30)/2).toLocaleString("de-AT");
 function dayLoad(d){
   const ri=routeInfo[d.n]; if(!ri&&d.mode) return 0;
@@ -746,7 +750,7 @@ function render(keepScroll){
     const d1=dayDate(1), dn=dayDate(PLAN.days.length);
     h=`<div class="titlebox"><div class="over">${d1.getDate()}.–${dn.getDate()}. ${dn.toLocaleDateString("de-AT",{month:"long",year:"numeric"}).toUpperCase()}</div><h1>${esc(PLAN.title)}</h1>
         <div class="stats"><span class="tag">${PLAN.days.length} Tage</span>${drive.length?`<span class="tag info">Fahrzeit ${fmtDur(s)} · ${fmtKm(m)}</span>`:""}${(PLAN.tags||[]).map(([t,c])=>`<span class="tag ${c||""}">${esc(t)}</span>`).join("")}</div></div>
-      <div class="tempo"><div class="over" style="font-size:11px">TEMPO · WIE VIEL PRO TAG?</div><div class="seg">${Object.entries(TEMPO).map(([k,t])=>`<button data-tempo="${k}" class="${tempoKey()===k?"on":""}"><b>${t.name}</b><span>ca. ${t.pts.replace(" am Tag","")}</span></button>`).join("")}</div><div class="tsub">Lotse plant ca. ${tempo().pts} und sagt dir, wenn ein Tag zu voll wird.</div></div>
+      <div class="tempo"><div class="over" style="font-size:11px">TEMPO · WIE VIEL PRO TAG?</div><div class="seg">${Object.entries(TEMPO).map(([k,t])=>`<button data-tempo="${k}" class="${tempoKey()===k?"on":""}"><b>${t.name}</b><span>ca. ${t.pts.replace(" am Tag","")}</span></button>`).join("")}</div><div class="tsub">Lotse plant ca. ${tempo().pts} und sagt dir, wenn ein Tag zu voll wird.</div>${PLAN.days.some(d=>d.tempo)?`<div class="tsub">Eigenes Tempo: ${PLAN.days.filter(d=>d.tempo).map(d=>`Tag ${d.n} ${TEMPO[d.tempo].name.toLowerCase()}`).join(", ")}. Hier tippen gilt für alle Tage.</div>`:""}</div>
       ${strip("all")}
       <div class="mapslot sticky" style="height:230px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
       <div class="label">DIE TAGE · ANTIPPEN FÜR DETAILS</div>
@@ -754,7 +758,7 @@ function render(keepScroll){
         const ri=routeInfo[d.n], night=nightOf(d), n=orderedPlaces(d).filter(p=>p.cat!=="park").length;
         const drv=ri?`${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)} · `:"";
         return `<a class="tk${isPast(d.n)?" past":""}${isToday(d.n)?" next":""}" data-day="${d.n}" href="#/tag/${d.n}"><div class="l"><div class="big">Tag ${d.n}</div><div class="sm">${fmtD(dayDate(d.n))}</div></div>
-          <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(d.title)}</div><div class="n">${drv}${n} Orte</div>${night||dayTooFull(d)?`<div class="tags">${dayTooFull(d)?`<span class="tag warn">zu voll für „${tempo().name}“</span>`:""}${night?`<span class="tag">Nacht: ${esc(shortName(night))}</span>`:""}</div>`:""}</div></a>`;
+          <div class="r"><div class="t" style="text-decoration:underline;text-underline-offset:3px">${esc(d.title)}</div><div class="n">${drv}${n} Orte</div>${night||dayTooFull(d)||d.tempo?`<div class="tags">${dayTooFull(d)?`<span class="tag warn">zu voll für „${dayTempo(d).name}“</span>`:""}${d.tempo?`<span class="tag">Tempo ${TEMPO[d.tempo].name.toLowerCase()}</span>`:""}${night?`<span class="tag">Nacht: ${esc(shortName(night))}</span>`:""}</div>`:""}</div></a>`;
       }).join("")}
       <div class="foot"><span id="syncline">${syncLabel()}</span><br>Prototyp · Parkangaben vor der Reise prüfen.${PLAN.id!==TRIP.id?`<br><button class="btn" id="deltrip" style="height:40px;font-size:15px;margin-top:10px">Diese Reise löschen</button>`:""}</div>`;
     fit=allPts();
@@ -778,7 +782,8 @@ function render(keepScroll){
     h=`${strip(d.n)}${sb}${warn}
       <div class="titlebox" style="padding-top:12px"><div class="over">${dayDate(d.n).toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"}).toUpperCase()}</div><h1 style="font-size:26px">${esc(d.title)}</h1>
         <p class="lead">${esc(d.sum||"")}</p>
-        <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag ${dayCount(d)>tempo().max?"warn":""}">${dayCount(d)} Stopps · Tempo ${tempo().name.toLowerCase()}</span>${dayLoad(d)?`<span class="tag ${dayLoad(d)>tempo().h*60?"warn":""}">ca. ${fmtH(dayLoad(d))} h unterwegs</span>`:""}${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}${(d.via||[]).length?`<span class="tag info">über ${esc(d.via.map(v=>v.name).join(", "))}</span>`:""}</div>
+        <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag ${dayCount(d)>dayTempo(d).max?"warn":""}">${dayCount(d)} Stopp${dayCount(d)===1?"":"s"}</span>${dayLoad(d)?`<span class="tag ${dayLoad(d)>dayTempo(d).h*60?"warn":""}">ca. ${fmtH(dayLoad(d))} h unterwegs</span>`:""}${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}${(d.via||[]).length?`<span class="tag info">über ${esc(d.via.map(v=>v.name).join(", "))}</span>`:""}</div>
+        <div class="dtempo"><span>Tempo Tag ${d.n}</span>${Object.entries(TEMPO).map(([k,t])=>`<button data-dtempo="${k}" class="${(d.tempo||tempoKey())===k?"on":""}">${t.name}</button>`).join("")}</div>
         ${d.mode==="DRIVE"?`<div class="acts" style="margin-top:10px"><button class="btn" id="hwb" style="height:38px;font-size:14px;${d.avoidHw?"background:var(--ink);color:var(--ticket)":""}">${d.avoidHw?"✓ Autobahn meiden":"Autobahn meiden"}</button>${(d.via||[]).length?`<button class="btn" id="viab" style="height:38px;font-size:14px">Wegpunkte entfernen</button>`:""}</div>`:""}</div>
       <div class="mapslot sticky" style="height:210px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
       ${list||'<div class="card">Für diesen Tag ist noch nichts eingetragen. Sag Lotse, was du vorhast.</div>'}
@@ -845,12 +850,53 @@ function render(keepScroll){
   if(r.name!=="ort"&&r.name!=="chat") selId=null;
   if(keepScroll) $("view").scrollTop=st;
 }
-function setTempo(k,byUser){
-  if(!TEMPO[k]) return false; PLAN.tempo=k; savePlan();
+// Tempo umstellen: Lotse passt den Plan sofort an. Zurück aufs alte Tempo holt den alten Stand zurück,
+// solange dazwischen nichts anderes geändert wurde. Übersicht = alle Tage, Tagesansicht = nur dieser Tag.
+const TORDER=["ruhig","mittel","viel"];
+const tmem={};   // je Reise: {hash, snaps:{"all:viel":…, "4:mittel":…}}
+const planHash=()=>JSON.stringify([PLAN.places.map(p=>p.id+p.days.join()),PLAN.days.map(d=>(d.stops||[]).join())]);
+function setTempo(k,byUser,dayN){
+  if(!TEMPO[k]) return false;
+  const d=dayN?dayOf(dayN):null;
+  const from=d?(d.tempo||tempoKey()):tempoKey();
+  if(d){ if(k===tempoKey()) delete d.tempo; else d.tempo=k; } else { PLAN.tempo=k; PLAN.days.forEach(x=>delete x.tempo); }
   Object.keys(dayWarn).forEach(n=>delete dayWarn[n]);
-  const full=PLAN.days.filter(dayTooFull).map(d=>d.n);
-  if(byUser){ pendingNotes.push(`[Info: Ich habe das Tempo auf „${TEMPO[k].name}“ gestellt (${TEMPO[k].pts}).]`); toast(`Tempo „${TEMPO[k].name}“${full.length?" · zu voll: Tag "+full.join(", "):""}`); }
-  render(true); return full;
+  savePlan();
+  const full=PLAN.days.filter(dayTooFull).map(x=>x.n);
+  if(!byUser||from===k||!PLAN.days.length){ render(true); return full; }
+  const scope=d?String(d.n):"all", m=tmem[PLAN.id]||(tmem[PLAN.id]={hash:"",snaps:{}});
+  if(m.hash!==planHash()) m.snaps={};
+  const snapNow=d?{places:PLAN.places.filter(p=>p.cat!=="bett"&&p.days.length===1&&p.days[0]===d.n),stops:[...(d.stops||[])]}:{places:PLAN.places,days:PLAN.days};
+  const back=m.snaps[scope+":"+k];
+  m.snaps[scope+":"+from]=JSON.parse(JSON.stringify(snapNow));
+  if(back){   // alter Stand für dieses Tempo vorhanden: ohne Lotse zurückholen
+    resetMapState();
+    if(d){ const ids=new Set(snapNow.places.map(p=>p.id)); PLAN.places=PLAN.places.filter(p=>!ids.has(p.id)).concat(back.places); d.stops=back.stops.filter(id=>PLAN.places.some(p=>p.id===id)); }
+    else { PLAN.places=back.places; PLAN.days=back.days.map(x=>({...x,tempo:undefined})); }
+    changed(); syncMarkers(); m.hash=planHash();
+    toast(`Tempo „${TEMPO[k].name}“: ${d?"Tag "+d.n:"Plan"} wie vorher`); return full;
+  }
+  pendingNotes.push(`[Info: Ich habe das Tempo ${d?"für Tag "+d.n:"der Reise"} auf „${TEMPO[k].name}“ gestellt (${TEMPO[k].pts}).]`);
+  render(true);
+  adjustToTempo(k,TORDER.indexOf(k)<TORDER.indexOf(from)?"down":"up",d?[d.n]:PLAN.days.map(x=>x.n),scope);
+  return full;
+}
+async function adjustToTempo(k,dir,days,scope){
+  const T=TEMPO[k], m=tmem[PLAN.id];
+  const todo=dir==="down"?days.filter(n=>dayTooFull(dayOf(n))):days.filter(n=>{ const d=dayOf(n); return (d.stops||[]).length&&dayCount(d)<T.max-1&&!dayTooFull(d); });
+  if(!todo.length){ m.hash=planHash(); toast(dir==="down"?`Tempo „${T.name}“: passt schon, nichts zu kürzen`:`Tempo „${T.name}“: ${days.length>1?"die Tage sind":"der Tag ist"} schon gut gefüllt`); return; }
+  if(!LOTSE_SERVER||!pw){ needPw(); return; }
+  const before=new Set(PLAN.places.map(p=>p.id)), tl=todo.length>1?"die Tage "+todo.join(", "):"Tag "+todo[0];
+  const msg=dir==="down"
+    ?`Ich habe das Tempo für ${days.length>1?"die ganze Reise":"Tag "+days[0]} auf „${T.name}“ gestellt (${T.pts}). Pass den Plan jetzt ohne Rückfrage an: Kürze ${tl} auf höchstens ${T.max} Stopps (Übernachtung, Parken und Grenze zählen nicht), sodass ein Tag inklusive Fahrt etwa ${fmtH(T.h*60)} Stunden nicht überschreitet. Streich mit remove_place zuerst, was am wenigsten Eindruck macht; Highlights bleiben. Danach ein kurzer Satz pro Tag, was weg ist.`
+    :`Ich habe das Tempo für ${days.length>1?"die ganze Reise":"Tag "+days[0]} auf „${T.name}“ gestellt (${T.pts}). Pass den Plan jetzt ohne Rückfrage an: Ergänze für ${tl} mit add_place passende Stopps entlang der Route, bis der Tag etwa ${T.max-1}–${T.max} Stopps hat, passend zum Reiseprofil, ohne Lokale und Parkplätze. Danach ein kurzer Satz pro Tag, was dazugekommen ist.`;
+  busy2(true,dir==="down"?`Lotse kürzt ${tl} …`:`Lotse ergänzt ${tl} …`,`Tempo „${T.name}“: ${T.pts}. Tippst du danach wieder aufs vorige Tempo, kommt der alte Plan zurück.`);
+  await send(msg,{stay:true,label:`Tempo „${T.name}“ für ${days.length>1?"alle Tage":"Tag "+days[0]}`,maxTok:3000});
+  busy2(false);
+  m.hash=planHash();
+  const after=new Set(PLAN.places.map(p=>p.id)), rem=[...before].filter(id=>!after.has(id)).length, add=[...after].filter(id=>!before.has(id)).length;
+  toast(rem||add?`Tempo „${T.name}“: ${rem?rem+" Stopp"+(rem>1?"s":"")+" gestrichen":""}${rem&&add?", ":""}${add?add+" ergänzt":""} · Details im Gespräch`:"Lotse hat nichts geändert, siehe Gespräch");
+  if(route.name==="tag"||route.name==="reise") render(true);
 }
 /* ---------- Neue Reise: Start, „Das habe ich verstanden“, Schritt 1–3 ---------- */
 const MIC_SVG=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>`;
@@ -1132,6 +1178,7 @@ function bindView(){
   const nt=$("newtrip"); if(nt) nt.onclick=newTrip;
   const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; dt.style.color="var(--acc)"; return; } deleteTrip(PLAN.id); };
   document.querySelectorAll("[data-tempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.tempo,true));
+  document.querySelectorAll("[data-dtempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.dtempo,true,route.n));
   const tog=$("sugtog"); if(tog) tog.onclick=()=>{ sugOpen=!sugOpen; render(true); };
   const wc=$("warnchat"), wo=$("warnok");
   if(wo) wo.onclick=()=>{ delete dayWarn[route.n]; render(true); };
@@ -1296,7 +1343,7 @@ function buildSystem(){
   const days=PLAN.days.map(d=>{
     const r=routeInfo[d.n];
     const opt=(d.avoidHw?", Autobahn meiden":"")+((d.via||[]).length?", über "+d.via.map(v=>v.name).join(", "):"");
-    const head=`Tag ${d.n} (${fmtD(dayDate(d.n))}): ${d.title}${d.mode?` (${d.mode==="WALK"?"zu Fuß":"Auto"}${r?`, ${fmtDur(r.s)}, ${fmtKm(r.m)}`:""}${opt})`:""}`;
+    const head=`Tag ${d.n} (${fmtD(dayDate(d.n))})${d.tempo?" [eigenes Tempo: "+TEMPO[d.tempo].name+", "+TEMPO[d.tempo].pts+"]":""}: ${d.title}${d.mode?` (${d.mode==="WALK"?"zu Fuß":"Auto"}${r?`, ${fmtDur(r.s)}, ${fmtKm(r.m)}`:""}${opt})`:""}`;
     const ps=orderedPlaces(d).map(p=>`  - ${p.id} · ${p.name} · ${p.cat} · ${SRC[p.src||"testdaten"]}${p.note?" · "+p.note:""}`).join("\n");
     return head+"\n"+(ps||"  (noch keine Orte)");
   }).join("\n");
@@ -1488,7 +1535,7 @@ async function send(text,opts={}){
   try{
     for(let round=0;round<5;round++){
       repairHistory();
-      const res=await api("/chat",{method:"POST",body:JSON.stringify({system:sys,tools:TOOLS,messages:convo,max_tokens:PLAN.days.length?1500:4000})});
+      const res=await api("/chat",{method:"POST",body:JSON.stringify({system:sys,tools:TOOLS,messages:convo,max_tokens:opts.maxTok||(PLAN.days.length?1500:4000)})});
       convo.push({role:"assistant",content:res.content});
       const t=(res.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n").trim();
       if(t){ chatLog.push({who:"lotse",text:t}); spoken+=(spoken?" ":"")+t; renderChat(); if(route.name!=="chat") $("chatb").classList.add("new"); }
@@ -1525,7 +1572,7 @@ async function checkDayFull(n,name){
   const d=dayOf(n); if(!d) return;
   for(let i=0;i<40&&d.mode;i++){ const st=(d.stops||[]).filter(byId); if(lines[n]&&lines[n].key===routeKey(d,st)&&routeInfo[n]) break; await new Promise(r=>setTimeout(r,150)); }
   if(!dayTooFull(d)) return;
-  const m=dayLoad(d), T=tempo(), pts=dayCount(d);
+  const m=dayLoad(d), T=dayTempo(d), pts=dayCount(d);
   const why=pts>T.max?`${pts} Stopps, bei Tempo „${T.name}“ sind ${T.pts} gedacht`:`ca. ${fmtH(m)} Stunden unterwegs inklusive Aufenthalte, bei Tempo „${T.name}“ sind etwa ${fmtH(T.h*60)} gedacht`;
   const t=`Mit „${name}“ wird Tag ${n} zu voll: ${why}. Sollen wir uns anschauen, was weichen kann?`;
   dayWarn[n]=t; chatLog.push({who:"lotse",text:t}); pendingNotes.push(`[Info: Die App hat gewarnt, dass Tag ${n} für das Tempo „${T.name}“ zu voll ist (${pts} Stopps, ca. ${fmtH(m||0)} h).]`); saveChat(); renderChat();
