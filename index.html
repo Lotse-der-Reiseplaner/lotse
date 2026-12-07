@@ -250,7 +250,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 14:55";
+const VERSION = "7.12. 15:20";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -696,6 +696,7 @@ function parseRoute(){
   if(h[0]==="gespraech"&&h[1]) return {name:"gespraech",id:h[1]};
   if(h[0]==="leute") return {name:"leute"};
   if(h[0]==="wuensche") return {name:"wuensche"};
+  if(h[0]==="eckdaten") return PLAN&&PLAN.days.length?{name:"eckdaten"}:{name:"neu",step:"verstanden"};
   if(h[0]==="kosten") return h[1]==="abrechnung"?{name:"kosten",tab:"abr"}:h[1]==="k"&&COSTCAT[h[2]]?{name:"kosten",cat:h[2]}:{name:"kosten"};
   if(h[0]==="neu"&&["","verstanden","1","2","3"].includes(h[1]||"")) return {name:"neu",step:h[1]||""};
   // Tag oder Ort gibt es (nicht mehr): zur Übersicht der Reise statt zur Startseite
@@ -707,7 +708,7 @@ const navStack=[location.hash||"#/neu"];
 window.addEventListener("hashchange",()=>{
   const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
-  route=parseRoute(); if(route.name!=="kosten") costForm=null; if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
+  route=parseRoute(); if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
 });
 function goBack(parent){ if(navStack.length>1) history.back(); else go(parent); }
 
@@ -771,7 +772,7 @@ function render(keepScroll){
     const drive=Object.entries(routeInfo).filter(([n])=>(dayOf(+n)||{}).mode==="DRIVE");
     const s=drive.reduce((a,[,x])=>a+x.s,0), m=drive.reduce((a,[,x])=>a+x.m,0);
     const d1=dayDate(1), dn=dayDate(PLAN.days.length);
-    h=`<div class="titlebox"><div class="over">${d1.getDate()}.–${dn.getDate()}. ${dn.toLocaleDateString("de-AT",{month:"long",year:"numeric"}).toUpperCase()}</div><h1>${esc(PLAN.title)}</h1>
+    h=`<div class="titlebox"><a href="#/eckdaten" style="display:block;text-decoration:none;color:var(--ink)"><div class="over">${d1.getMonth()===dn.getMonth()?`${d1.getDate()}.–${dn.getDate()}.`:`${d1.getDate()}. ${MONTHS[d1.getMonth()].toUpperCase()} –${dn.getDate()}.`} ${dn.toLocaleDateString("de-AT",{month:"long",year:"numeric"}).toUpperCase()} · <span style="color:var(--acc)">ECKDATEN ÄNDERN ›</span></div><h1>${esc(PLAN.title)}</h1></a>
         <div class="stats"><span class="tag">${PLAN.days.length} Tage</span>${drive.length?`<span class="tag info">Fahrzeit ${fmtDur(s)} · ${fmtKm(m)}</span>`:""}${(PLAN.tags||[]).map(([t,c])=>`<span class="tag ${c||""}">${esc(t)}</span>`).join("")}</div></div>
       <div class="tempo"><div class="over" style="font-size:11px">TEMPO · WIE VIEL PRO TAG?</div><div class="seg">${Object.entries(TEMPO).map(([k,t])=>`<button data-tempo="${k}" class="${tempoKey()===k?"on":""}"><b>${t.name}</b><span>ca. ${t.pts.replace(" am Tag","")}</span></button>`).join("")}</div><div class="tsub">Lotse plant ca. ${tempo().pts} und sagt dir, wenn ein Tag zu voll wird.</div>${PLAN.days.some(d=>d.tempo)?`<div class="tsub">Eigenes Tempo: ${PLAN.days.filter(d=>d.tempo).map(d=>`Tag ${d.n} ${TEMPO[d.tempo].name.toLowerCase()}`).join(", ")}. Hier tippen gilt für alle Tage.</div>`:""}</div>
       ${(()=>{ const ps=people(), wb=wishBalance(), tot=costTotal();
@@ -865,6 +866,7 @@ function render(keepScroll){
     setBar("z. B. „Ich mag Thermen“");
   }
   else if(r.name==="kosten"){ hd=header(r.cat||r.tab?"kosten":"reise"); h=renderKosten(r); setBar("z. B. „Ana: 34 € Frühstück“"); }
+  else if(r.name==="eckdaten"){ hd=header("reise"); h=renderEckdaten(); setBar("z. B. „Wir fahren erst am 24.“"); }
   else if(r.name==="wuensche"){ hd=header("reise"); h=renderWuensche(); setBar("z. B. „Louvre ist für beide“"); }
   else if(r.name==="leute"){ hd=header("reise"); h=renderLeute(); setBar("z. B. „Ich reise mit Ana“"); }
   else if(r.name==="gespraeche"){
@@ -977,8 +979,10 @@ const WISH_CHIPS=["Aussichtspunkte","Gutes Essen","Zeitgeschichte","Strände","G
 const isoD=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const parseD=s=>s?new Date(s+"T12:00:00"):null;
 let calMonth=null, neuText="", neuTyping=false;
+let editTrip=false, eckNote=null;
 function draft(){ return PLAN&&!PLAN.days.length?PLAN:null; }
-function brief(){ const t=draft(); if(!t) return {}; if(!t.brief) t.brief={}; return t.brief; }
+const briefTrip=()=>editTrip&&PLAN&&PLAN.days.length?PLAN:draft();
+function brief(){ const t=briefTrip(); if(!t) return {}; if(!t.brief) t.brief={}; return t.brief; }
 function ensureDraft(fresh){
   // Eine angefangene Reise nie überschreiben: für einen Neustart nur einen leeren Entwurf wiederverwenden
   const empty=x=>!x.days.length&&!(x.brief&&Object.keys(x.brief).some(k=>k!=="frage"));
@@ -1061,7 +1065,7 @@ Heute ist ${now.toLocaleDateString("de-AT")}. Datumsangaben ohne Jahr meinen das
     if(route.name==="neu"&&route.step==="verstanden") render(true); else go("neu/verstanden");
   }catch(e){ busy2(false); if(e.status===401){ pw=""; lsSet(LS_PW,""); needPw(); } else toast("Lotse ist gerade nicht erreichbar: "+e.message); }
 }
-function stepNav(n,label){ const b=brief(); return (b.said&&b.said.length)?{label:"Übernehmen",go:"back"}:{label:n<3?"Weiter":"Route vorschlagen",go:n<3?"neu/"+(n+1):"plan"}; }
+function stepNav(n,label){ const b=brief(); if(editTrip) return {label:"Übernehmen",go:"eck"}; return (b.said&&b.said.length)?{label:"Übernehmen",go:"back"}:{label:n<3?"Weiter":"Route vorschlagen",go:n<3?"neu/"+(n+1):"plan"}; }
 function renderNeu(step){
   const b=brief(), back=(n)=>`<div style="display:flex;align-items:center;width:100%"><button class="back" data-back="${n}" aria-label="Zurück">${I.back}</button>${I.logo}</div>`;
   if(step===""){
@@ -1107,7 +1111,7 @@ function renderNeu(step){
     return [back("neu"),h];
   }
   const n=+step, nav=stepNav(n);
-  const top=`<div style="display:flex;align-items:center;width:100%"><button class="back" data-back="neu/verstanden" aria-label="Zurück">${I.back}</button>${I.logo}<span class="mono" style="margin-left:auto;font-size:14px;font-weight:500">SCHRITT ${n}/3</span></div>`;
+  const top=`<div style="display:flex;align-items:center;width:100%"><button class="back" data-back="${editTrip?"eckdaten":"neu/verstanden"}" aria-label="Zurück">${I.back}</button>${I.logo}<span class="mono" style="margin-left:auto;font-size:14px;font-weight:500">${editTrip?"ECKDATEN":`SCHRITT ${n}/3`}</span></div>`;
   const prog=`<div class="progress"><div style="width:${Math.round(n/3*100)}%"></div></div>`;
   const end=`<div class="end"><button class="bigbtn" id="stepgo">${nav.label}</button></div>`;
   if(n===1){
@@ -1155,16 +1159,96 @@ function renderNeu(step){
     <div class="chips">${WISH_CHIPS.map(c=>`<button class="chip" data-wish="${c}" style="height:40px">+ ${c}</button>`).join("")}</div>${end}</div>`;
   return [top,h];
 }
+function syncBriefFromTrip(){
+  const b=PLAN.brief||(PLAN.brief={}), e=dayDate(PLAN.days.length);
+  b.ziel={...(b.ziel||{}),wert:PLAN.title,status:"passt"};
+  b.zeitraum={start:PLAN.start,ende:isoD(e),status:"passt"}; b.zeitraum.wert=rangeText(b);
+  b.tempo={wert:tempoKey(),status:"passt"};
+  const others=people().filter(x=>x.id!=="du").map(x=>x.name);
+  b.mitwem={...(b.mitwem||{}),wert:others.length?(b.mitwem&&b.mitwem.wert&&b.mitwem.wert!=="allein"?b.mitwem.wert:(others.length===1?"zu_zweit":"gruppe")):"allein",namen:others,status:"passt"};
+  return b;
+}
+function renumberDays(){ PLAN.days.sort((a,b)=>a.n-b.n); const map={}; PLAN.days.forEach((d,i)=>{ map[d.n]=i+1; }); PLAN.days.forEach(d=>{ d.n=map[d.n]; d.label="Tag "+d.n; }); PLAN.places.forEach(p=>p.days=[...new Set(p.days.map(x=>map[x]).filter(Boolean))]); }
+function removeDay(n){
+  const d=dayOf(n); if(!d||PLAN.days.length<2) return false;
+  PLAN.places=PLAN.places.filter(p=>{ if(!p.days.includes(n)) return true; p.days=p.days.filter(x=>x!==n); return p.days.length>0; });
+  PLAN.days=PLAN.days.filter(x=>x!==d);
+  PLAN.places.forEach(p=>p.days=p.days.map(x=>x>n?x-1:x)); PLAN.days.forEach(x=>{ if(x.n>n){ x.n--; x.label="Tag "+x.n; } });
+  PLAN.days.forEach(x=>{ if(x.stops) x.stops=x.stops.filter(byId); });
+  const prev=dayOf(n-1), cur=dayOf(n);   // Anschluss: der Folgetag startet an der Übernachtung des Vortags
+  if(prev&&cur&&cur.stops&&prev.stops&&prev.stops.length){ const last=byId(prev.stops[prev.stops.length-1]);
+    if(last&&last.cat==="bett"){ const first=byId(cur.stops[0]); if(first&&first.cat==="bett") cur.stops[0]=last.id; else cur.stops.unshift(last.id); if(!last.days.includes(n)) last.days.push(n); } }
+  resetMapState(); changed(); syncMarkers(); return true;
+}
+function addDayBeforeEnd(){
+  const len=PLAN.days.length, last=dayOf(len), prev=dayOf(len-1)||last;
+  const bed=prev&&prev.stops&&prev.stops.length?byId(prev.stops[prev.stops.length-1]):null;
+  if(last) { last.n=len+1; last.label="Tag "+(len+1); PLAN.places.forEach(p=>p.days=p.days.map(x=>x===len?len+1:x)); }
+  const n=len; const d={n,label:"Tag "+n,title:"Zusätzlicher Tag",sum:"Noch frei. Lotse kann ihn füllen.",stops:bed&&bed.cat==="bett"?[bed.id]:[]};
+  if(bed&&bed.cat==="bett"&&!bed.days.includes(n)) bed.days.push(n);
+  PLAN.days.push(d); PLAN.days.sort((a,b)=>a.n-b.n); return n;
+}
+function setDates(start,end){
+  const oldLen=PLAN.days.length, a=parseD(start), e=parseD(end||start); if(!a||!e||e<a) return {error:"Ungültiger Zeitraum"};
+  const newLen=Math.round((e-a)/864e5)+1, oldStart=PLAN.start; PLAN.start=start;
+  if(newLen>oldLen){ const added=[]; for(let i=oldLen;i<newLen;i++) added.push(addDayBeforeEnd()); resetMapState(); changed(); syncMarkers(); eckNote={kind:"longer",added,from:oldStart}; }
+  else if(newLen<oldLen){ eckNote={kind:"shorter",need:oldLen-newLen,from:oldStart}; savePlan(); }
+  else { eckNote={kind:"moved",from:oldStart}; savePlan(); }
+  pendingNotes.push(`[Info: Neuer Zeitraum der Reise: ${start} bis ${end} (${newLen} Tage, vorher ${oldLen}).]`);
+  return {ok:true,tage_vorher:oldLen,tage_jetzt:newLen};
+}
+function applyEck(n){
+  const b=brief();
+  if(n===1){ if(b.ziel&&b.ziel.wert) PLAN.title=b.ziel.wert;
+    const z=b.zeitraum||{}; const oldEnd=isoD(dayDate(PLAN.days.length));
+    if(z.start&&(z.start!==PLAN.start||(z.ende&&z.ende!==oldEnd))) setDates(z.start,z.ende||isoD(new Date(parseD(z.start).getTime()+(PLAN.days.length-1)*864e5)));
+    else savePlan(); }
+  if(n===2){ const k=(b.tempo||{}).wert; if(TEMPO[k]&&k!==tempoKey()){ setTimeout(()=>setTempo(k,true),300); } eckNote=eckNote||{kind:"brief"}; savePlan(); }
+  if(n===3){ if(b.mitwem&&(b.mitwem.namen||[]).length) setPeopleFromNames(b.mitwem.namen); eckNote=eckNote||{kind:"brief"}; savePlan(); }
+}
+function renderEckdaten(){
+  const b=syncBriefFromTrip(), an=b.anreise||{}, u=b.unterwegs||{}, uz=b.uhrzeit||{}, w=b.wuensche||{};
+  const card=(k,go,val,id)=>`<a class="vcard" href="#/${go}" ${id?`id="${id}"`:""}><div style="flex:1;min-width:0"><div class="lab" style="font-size:12px">${k}</div><div class="v">${esc(val||"noch offen")}</div></div><span style="color:var(--acc);font-weight:700;font-size:14px">ändern ›</span></a>`;
+  const n=eckNote; let note="";
+  if(n){ const box=(t,acts)=>`<div class="card" style="background:#FFF1E4;border:2px solid var(--next)"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${t}</div><div class="acts" style="margin-top:10px">${acts}</div></div>`;
+    if(n.kind==="shorter") note=box(`Die Reise ist jetzt ${PLAN.days.length-n.need} Tage statt ${PLAN.days.length}. Welcher Tag soll wegfallen? Oder ich schlage vor, wie man zwei Tage zusammenlegt.`,PLAN.days.map(d=>`<button class="btn" data-dropday="${d.n}" style="height:38px;font-size:14px">Tag ${d.n} streichen</button>`).join("")+`<button class="btn pri" id="eckask" data-kind="shorter" style="height:38px;font-size:14px">Lotse soll vorschlagen</button>`);
+    else if(n.kind==="longer") note=box(`Die Reise ist länger geworden: ${n.added.length===1?"Tag "+n.added[0]+" ist":"Tag "+n.added.join(", ")+" sind"} neu und noch frei. Soll ich ${n.added.length===1?"ihn":"sie"} füllen?`,`<button class="btn pri" id="eckask" data-kind="longer" style="height:40px;font-size:15px">Ja, füllen</button><button class="btn" id="eckok" style="height:40px;font-size:15px">Später</button>`);
+    else if(n.kind==="moved") note=box(`Der Plan ist mitgewandert: jetzt ${esc(rangeText(b))}. Soll ich prüfen, ob sich dadurch etwas ändert, zum Beispiel Feiertage, Ruhetage von Museen oder kürzere Tage?`,`<button class="btn pri" id="eckask" data-kind="moved" style="height:40px;font-size:15px">Ja, prüfen</button><button class="btn" id="eckok" style="height:40px;font-size:15px">Passt</button>`);
+    else if(n.kind==="brief") note=box(`Eckdaten geändert. Soll ich den Plan daran anpassen?`,`<button class="btn pri" id="eckask" data-kind="brief" style="height:40px;font-size:15px">Ja, anpassen</button><button class="btn" id="eckok" style="height:40px;font-size:15px">Nein</button>`);
+  }
+  return `<div class="neu" style="gap:9px"><h1 style="margin:0 0 4px">Eckdaten der Reise</h1>${note}
+    ${card("REISEZIEL","neu/1",PLAN.title)}
+    ${card("ZEITRAUM","neu/1",`${rangeText(b)}`)}
+    ${card("ANREISE","neu/2",an.wert||ANREISE[an.art])}
+    ${card("VOR ORT UNTERWEGS","neu/2",u.wert||UNTERWEGS[u.art])}
+    ${card("TEMPO","neu/2",`${tempo().name} · ${tempo().pts.replace(" am Tag","")}${PLAN.days.some(d=>d.tempo)?" (einzelne Tage anders)":""}`)}
+    ${card("UHRZEIT","neu/2",uz.ab?`ab ${uz.ab}${uz.bis?" bis "+uz.bis:""}`:"")}
+    ${card("MIT WEM","leute",people().map(x=>x.name).join(", "))}
+    ${card("WÜNSCHE","neu/3",w.text||w.wert)}
+    <div class="foot">Ändert sich der Zeitraum, wandert der Plan mit. Wird die Reise kürzer oder länger, fragt Lotse nach.</div></div>`;
+}
+function bindEckdaten(){
+  editTrip=true; calMonth=null;
+  document.querySelectorAll("[data-dropday]").forEach(b=>b.onclick=()=>{ const n=+b.dataset.dropday, t=dayOf(n).title; removeDay(n); eckNote.need--; if(eckNote.need<=0) eckNote={kind:"moved",from:eckNote.from}; pendingNotes.push(`[Info: Ich habe Tag ${n} („${t}“) gestrichen, weil die Reise kürzer wird.]`); toast(`Tag ${n} gestrichen`); render(true); });
+  const ok=$("eckok"); if(ok) ok.onclick=()=>{ eckNote=null; render(true); };
+  const ask=$("eckask"); if(ask) ask.onclick=()=>{ const k=ask.dataset.kind, n=eckNote; eckNote=null; const b=PLAN.brief||{};
+    const ed=`Eckdaten jetzt: ${PLAN.title}, ${rangeText(b)}, Anreise ${(b.anreise||{}).wert||"offen"}, vor Ort ${(b.unterwegs||{}).wert||"offen"}, Tag von ${(b.uhrzeit||{}).ab||"?"} bis ${(b.uhrzeit||{}).bis||"?"}, Wünsche: ${(b.wuensche||{}).text||(b.wuensche||{}).wert||"keine besonderen"}.`;
+    const msg=k==="shorter"?`Die Reise wird um ${n.need} Tag${n.need>1?"e":""} kürzer (${ed}). Schlag mir vor, welche Tage man streicht oder zusammenlegt und was dabei wegfällt. Noch nichts ändern, erst fragen; Tage streichst du dann mit remove_day.`
+      :k==="longer"?`Die Reise ist länger geworden, Tag ${n.added.join(", ")} ist neu und leer (${ed}). Füll ${n.added.length>1?"diese Tage":"diesen Tag"} jetzt mit add_place passend zu Route, Tempo und Reiseprofil, ohne Rückfrage, und sag danach kurz, was du geplant hast.`
+      :k==="moved"?`Die Reise ist verschoben worden (${ed}). Prüf bitte, ob sich durch die neuen Daten etwas ändert: Feiertage, Ruhetage oder saisonale Schließungen der geplanten Orte, Tageslicht. Sag mir kurz, was betroffen ist, und schlag Lösungen vor.`
+      :`Ich habe die Eckdaten geändert (${ed}). Schau, ob der Plan dazu passt, und schlag mir Änderungen vor.`;
+    go("chat"); setTimeout(()=>send(msg),60); };
+}
 function saveStep(n){
-  const t=draft(); if(!t) return; const b=brief();
+  const t=briefTrip(); if(!t) return; const b=brief();
   if(n===1){ const v=$("ziel").value.trim(); if(v){ b.ziel={wert:v,status:"passt"}; t.title=v; } else b.ziel={status:"fehlt"};
-    if(b.zeitraum&&b.zeitraum.start){ b.zeitraum.status=b.zeitraum.ende?"passt":"prüfen"; b.zeitraum.wert=rangeText(b); b.zeitraum.hinweis=b.zeitraum.ende?"":"Bis wann?"; t.start=b.zeitraum.start; } }
+    if(b.zeitraum&&b.zeitraum.start){ b.zeitraum.status=b.zeitraum.ende?"passt":"prüfen"; b.zeitraum.wert=rangeText(b); b.zeitraum.hinweis=b.zeitraum.ende?"":"Bis wann?"; if(!editTrip) t.start=b.zeitraum.start; } }
   if(n===2){ const tm=x=>{ const m=String(x||"").match(/(\d{1,2})[:.h ]?(\d{2})?/); return m?String(Math.min(23,+m[1])).padStart(2,"0")+":"+(m[2]||"00"):""; };
     b.uhrzeit={ab:tm($("ab").value),bis:tm($("bis").value),status:"passt"};
     const own=$("mittel").value.trim(), art=(b.unterwegs||{}).art;
     b.unterwegs={art,wert:own||UNTERWEGS[art]||"",status:own||art?"passt":"fehlt"};
     if(b.anreise&&b.anreise.art){ b.anreise.status="passt"; if(!b.anreise.wert||Object.values(ANREISE).includes(b.anreise.wert)) b.anreise.wert=ANREISE[b.anreise.art]; }
-    if(b.tempo&&TEMPO[b.tempo.wert]){ b.tempo.status="passt"; t.tempo=b.tempo.wert; } }
+    if(b.tempo&&TEMPO[b.tempo.wert]){ b.tempo.status="passt"; if(!editTrip) t.tempo=b.tempo.wert; } }
   if(n===3){ if(b.mitwem&&b.mitwem.wert){ b.mitwem.status="passt"; b.mitwem.namen=($("names").value||"").split(/[,;]| und /).map(x=>x.trim()).filter(Boolean); } const v=$("wunsch").value.trim(); b.wuensche=v?{wert:v.length>60?v.slice(0,57)+" …":v,text:v,status:"passt"}:{status:"fehlt"}; }
   savePlan();
 }
@@ -1185,7 +1269,7 @@ async function planFromBrief(){
   else { toast("Das hat nicht geklappt. Schau im Gespräch, was Lotse sagt."); go("chat"); }
 }
 function bindNeu(step){
-  const t=draft();
+  const t=briefTrip();
   if(step===""){
     const mic=$("bigmic"), heard=$("heard"), lab=$("bigmicl");
     if(mic) mic.onclick=()=>{ if(!SR){ neuTyping=true; render(true); return; } if(dict){ dict.stop(); return; } ensureDraft(true); neuText=""; lab.textContent="Ich höre zu … zum Beenden nochmal tippen";
@@ -1206,7 +1290,7 @@ function bindNeu(step){
     return;
   }
   const n=+step, b=brief(), nav=stepNav(n);
-  const goNext=()=>{ saveStep(n); if(nav.go==="back") goBack("neu/verstanden"); else if(nav.go==="plan") planFromBrief(); else go(nav.go); };
+  const goNext=()=>{ saveStep(n); if(nav.go==="eck"){ applyEck(n); goBack("eckdaten"); return; } if(nav.go==="back") goBack("neu/verstanden"); else if(nav.go==="plan") planFromBrief(); else go(nav.go); };
   $("stepgo").onclick=goNext;
   if(n===1){
     $("zielmic").onclick=()=>dictate($("zielmic"),x=>$("ziel").value=x,()=>{});
@@ -1237,6 +1321,7 @@ function bindView(){
   document.querySelectorAll("[data-trip]").forEach(a=>a.onclick=e=>{ e.preventDefault(); switchTrip(a.dataset.trip); go(STORE.trips.find(t=>t.id===a.dataset.trip).days.length?"reise":"neu/verstanden"); });
   if(route.name==="neu") bindNeu(route.step);
   if(route.name==="kosten") bindKosten();
+  if(route.name==="eckdaten") bindEckdaten();
   if(route.name==="leute") bindLeute();
   const nt=$("newtrip"); if(nt) nt.onclick=newTrip;
   const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; dt.style.color="var(--acc)"; return; } deleteTrip(PLAN.id); };
@@ -1446,6 +1531,8 @@ const TOOLS=[
   {name:"set_wish",description:"Ordnet einen Ort Mitreisenden zu (wessen Wunsch). Leere Liste = gemeinsam. Nur auf Wunsch der Person.",input_schema:{type:"object",properties:{id:{type:"string"},who:{type:"array",items:{type:"string"},description:"Namen der Mitreisenden, z. B. ['Ana'] oder ['Du']"}},required:["id","who"]}},
   {name:"set_people",description:"Legt die Mitreisenden dieser Reise fest (die Person selbst heißt 'Du' und wird nicht genannt).",input_schema:{type:"object",properties:{names:{type:"array",items:{type:"string"}}},required:["names"]}},
   {name:"add_cost",description:"Trägt eine gemeinsame Ausgabe ein (wird zu gleichen Teilen geteilt). Nur wenn die Person eine Ausgabe nennt.",input_schema:{type:"object",properties:{amount:{type:"number",description:"Betrag in Euro"},title:{type:"string"},category:{type:"string",enum:["unterkunft","auto","benzin","maut","parken","eintritte","essen","sonst"]},payer:{type:"string",description:"Wer hat bezahlt: 'Du' oder Name"},fix:{type:"boolean",description:"Vorab bezahlte Fixkosten (Unterkunft, Mietauto)"}},required:["amount","title","category","payer"]}},
+  {name:"set_dates",description:"Ändert den Zeitraum der Reise. Gleiche Länge: der Plan wandert mit. Länger: neue, leere Tage vor dem letzten Tag. Kürzer: danach mit remove_day die wegfallenden Tage streichen (vorher die Person fragen).",input_schema:{type:"object",properties:{start:{type:"string",description:"JJJJ-MM-TT"},end:{type:"string",description:"JJJJ-MM-TT"}},required:["start","end"]}},
+  {name:"remove_day",description:"Streicht einen ganzen Tag samt seiner Orte (Übernachtungen, die auch an anderen Tagen vorkommen, bleiben). Die Tage danach rücken nach. Nur auf ausdrücklichen Wunsch.",input_schema:{type:"object",properties:{day:{type:"integer",minimum:1}},required:["day"]}},
   {name:"set_tempo",description:"Stellt das Tempo der Reise um: viel (5–6 Stopps am Tag), mittel (3–4), ruhig = gemäßigt (2–3). Nur auf Wunsch der Person. Gibt zurück, welche Tage danach zu voll sind.",
    input_schema:{type:"object",properties:{tempo:{type:"string",enum:Object.keys(TEMPO)}},required:["tempo"]}},
   {name:"remove_place",description:"Entfernt einen Ort aus dem Plan. Nur auf ausdrücklichen Wunsch.",input_schema:{type:"object",properties:{id:{type:"string"}},required:["id"]}},
@@ -1488,7 +1575,8 @@ ${PROFILE_PROMPT}
 
 Tempo dieser Reise: ${PLAN.tempo?`„${tempo().name}“ (${tempo().pts})`:"noch nicht gewählt"}. Plane und schlag nur so viel vor, wie zu diesem Tempo passt; Highlights zählen trotzdem mit echter Zeit. Bei einer neuen Reise fragst du zuerst nach dem Tempo: viel (5–6 Stopps am Tag), mittel (3–4) oder gemäßigt (2–3). Wenn es hilft, darfst du die eigenen Reisen der Person als Beispiel nennen (viel wie allein in Galicien, mittel wie auf Sizilien, gemäßigt wie auf Ibiza). Will die Person es ändern, nutze set_tempo.
 
-${PLAN.days.length?`Die Reise: ${PLAN.title}, ${fmtD(dayDate(1))} bis ${fmtD(dayDate(PLAN.days.length))} ${dayDate(1).getFullYear()}, ${PLAN.days.length} Tage. ${PLAN.info||""}
+${PLAN.days.length?`Die Reise: ${PLAN.title}, ${fmtD(dayDate(1))} bis ${fmtD(dayDate(PLAN.days.length))} ${dayDate(1).getFullYear()}, ${PLAN.days.length} Tage. ${PLAN.info||""}${(()=>{ const b=PLAN.brief||{}; const x=[(b.anreise||{}).wert&&"Anreise: "+b.anreise.wert,(b.unterwegs||{}).wert&&"vor Ort: "+b.unterwegs.wert,(b.uhrzeit||{}).ab&&`Tagesprogramm ${b.uhrzeit.ab}–${b.uhrzeit.bis||"?"}`,((b.wuensche||{}).text||(b.wuensche||{}).wert)&&"Wünsche: "+((b.wuensche||{}).text||b.wuensche.wert)].filter(Boolean); return x.length?" Eckdaten: "+x.join("; ")+".":""; })()}
+Verschiebt sich die Reise oder ändert sich ihre Länge, nutze set_dates. Wird sie kürzer, frag zuerst, welcher Tag wegfällt, dann remove_day.
 Eine Reise komplett neu anlegen (set_trip) nur, wenn die Person ausdrücklich alles neu planen will.`:NEW_TRIP_PROMPT()}
 Kategorien: kultur, natur, strand, essen, bett (Übernachtung), park (Parken), grenze.
 Herkunft der Orte: „von dir“ = von der Person gewünscht, „Vorschlag von Lotse“ = übernommener Vorschlag, „Testdaten“ = Startdaten.
@@ -1717,7 +1805,7 @@ async function setTrip(a){
   return {ok:true,titel:PLAN.title,tage:days.length,orte:places.length,nicht_gefunden:missing,doppelt_weggelassen:dups,zu_voll:full,hinweis:"Der Plan ist angelegt. Fahrzeiten berechnet die App gerade."};
 }
 // Nach jeder Änderung bekommt Lotse den aktuellen Stand aller Tage zurück, damit er in derselben Antwort nicht mit altem Stand weiterplant
-const CHANGING=["set_wish","add_place","remove_place","move_place","update_place","set_trip","set_tempo","set_route_options"];
+const CHANGING=["set_dates","remove_day","set_wish","add_place","remove_place","move_place","update_place","set_trip","set_tempo","set_route_options"];
 function compactPlan(){
   const gs=planDuplicates();
   return {tage:PLAN.days.map(d=>`Tag ${d.n}${d.tempo?" ("+TEMPO[d.tempo].name+")":""}: `+orderedPlaces(d).filter(p=>p.cat!=="park").map(p=>`${p.name} [${p.id}${p.cat==="bett"?", Übernachtung":""}]`).join(" → ")+` · ${dayCount(d)} Stopps${dayTooFull(d)?" · ZU VOLL":""}${dayTooEmpty(d)?" · PLATZ FÜR MEHR":""}`),
@@ -1774,6 +1862,8 @@ async function runTool(name,a){
     return {ok:true,neu:fmtDur(ri.s)+", "+fmtKm(ri.m),vorher:before?fmtDur(before):null,unterschied_min:before?Math.round((ri.s-before)/60):null};
   }
   if(name==="set_trip") return await setTrip(a);
+  if(name==="set_dates"){ const r=setDates(a.start,a.end); if(r.error) return r; render(true); return {...r,hinweis:r.tage_jetzt<r.tage_vorher?`Die Reise hat noch ${r.tage_vorher} Tage im Plan. Frag die Person, welche ${r.tage_vorher-r.tage_jetzt} Tag(e) wegfallen sollen, und streich sie mit remove_day.`:r.tage_jetzt>r.tage_vorher?"Neue Tage sind leer; biete an, sie zu füllen.":"Der Plan ist mitgewandert; prüf Feiertage und Ruhetage."}; }
+  if(name==="remove_day"){ const d=dayOf(a.day); if(!d) return {error:`Tag ${a.day} gibt es nicht.`}; const t=d.title; removeDay(a.day); if(eckNote&&eckNote.kind==="shorter"){ eckNote.need--; if(eckNote.need<=0) eckNote=null; } return {ok:true,gestrichen:`Tag ${a.day} (${t})`,tage_jetzt:PLAN.days.length}; }
   if(name==="set_wish"){ const p=byId(a.id); if(!p) return {error:"Unbekannte id "+a.id}; const ids=(a.who||[]).map(n=>{ const m=people().find(x=>normName(x.name)===normName(n)||(normName(n)==="ich"&&x.id==="du")); return m&&m.id; }).filter(Boolean);
     if((a.who||[]).length&&!ids.length) return {error:"Unbekannte Person. Mitreisende: "+people().map(x=>x.name).join(", ")+". Neue Person zuerst mit set_people anlegen."};
     p.who=ids.length>=people().length?[]:ids; changed(); return {ok:true,ort:p.name,wunsch_von:p.who.length?p.who.map(id=>pById(id).name):"gemeinsam"}; }
