@@ -250,7 +250,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 14:00";
+const VERSION = "7.12. 14:20";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -694,6 +694,7 @@ function parseRoute(){
   if(["reise","chat","profil","reisen","gespraeche"].includes(h[0])) return {name:h[0]};
   if(h[0]==="gespraech"&&h[1]) return {name:"gespraech",id:h[1]};
   if(h[0]==="leute") return {name:"leute"};
+  if(h[0]==="wuensche") return {name:"wuensche"};
   if(h[0]==="kosten") return h[1]==="abrechnung"?{name:"kosten",tab:"abr"}:h[1]==="k"&&COSTCAT[h[2]]?{name:"kosten",cat:h[2]}:{name:"kosten"};
   if(h[0]==="neu"&&["","verstanden","1","2","3"].includes(h[1]||"")) return {name:"neu",step:h[1]||""};
   return {name:"neu",step:""};
@@ -763,7 +764,7 @@ function render(keepScroll){
     setBar("Wohin soll es gehen?");
   }
   else if(r.name==="reise"){
-    hd=header("reisen",`<button class="back" data-go="reisen" aria-label="Meine Reisen" style="margin:0">${I.menu}</button>`);
+    hd=header("reisen",`<a class="roundbtn" href="#/kosten" aria-label="Kosten" title="Kosten" style="text-decoration:none;font:800 19px Archivo,Arial,sans-serif;width:42px;height:42px">€</a><button class="back" data-go="reisen" aria-label="Meine Reisen" style="margin:0">${I.menu}</button>`);
     const drive=Object.entries(routeInfo).filter(([n])=>(dayOf(+n)||{}).mode==="DRIVE");
     const s=drive.reduce((a,[,x])=>a+x.s,0), m=drive.reduce((a,[,x])=>a+x.m,0);
     const d1=dayDate(1), dn=dayDate(PLAN.days.length);
@@ -771,8 +772,9 @@ function render(keepScroll){
         <div class="stats"><span class="tag">${PLAN.days.length} Tage</span>${drive.length?`<span class="tag info">Fahrzeit ${fmtDur(s)} · ${fmtKm(m)}</span>`:""}${(PLAN.tags||[]).map(([t,c])=>`<span class="tag ${c||""}">${esc(t)}</span>`).join("")}</div></div>
       <div class="tempo"><div class="over" style="font-size:11px">TEMPO · WIE VIEL PRO TAG?</div><div class="seg">${Object.entries(TEMPO).map(([k,t])=>`<button data-tempo="${k}" class="${tempoKey()===k?"on":""}"><b>${t.name}</b><span>ca. ${t.pts.replace(" am Tag","")}</span></button>`).join("")}</div><div class="tsub">Lotse plant ca. ${tempo().pts} und sagt dir, wenn ein Tag zu voll wird.</div>${PLAN.days.some(d=>d.tempo)?`<div class="tsub">Eigenes Tempo: ${PLAN.days.filter(d=>d.tempo).map(d=>`Tag ${d.n} ${TEMPO[d.tempo].name.toLowerCase()}`).join(", ")}. Hier tippen gilt für alle Tage.</div>`:""}</div>
       ${(()=>{ const ps=people(), wb=wishBalance(), tot=costTotal();
-        const wbar=wb&&ps.length>1?(()=>{ const sum=Object.values(wb).reduce((a,b)=>a+b,0)||1; return `<div style="margin-top:8px"><div style="font-size:13px;color:var(--muted)">Eure Wünsche: ${ps.map(x=>`${esc(x.name)} ${fmtH(wb[x.id]||0)} h`).join(" · ")}</div><div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:4px;background:#E5D5BA">${ps.map((x,i)=>`<div style="width:${(wb[x.id]||0)/sum*100}%;background:${["#B9511F","#5E9E95","#8A6FB0","#C49A2C"][i%4]}"></div>`).join("")}</div></div>`; })():"";
-        return `<div class="card" style="margin-top:10px;padding:10px 12px"><div style="display:flex;align-items:center;gap:8px"><a href="#/leute" style="flex:1;min-width:0;text-decoration:none;color:var(--ink);display:flex;align-items:center;gap:8px"><span class="whos">${ps.map(x=>`<span class="wc on" style="width:26px;height:26px;cursor:pointer">${esc(initial(x))}</span>`).join("")}</span><span style="font-size:15px;font-weight:700">${ps.length>1?ps.map(x=>esc(x.name)).join(", "):"Allein · Mitreisende +"}</span></a><a href="#/kosten" style="font-size:15px;font-weight:700;color:var(--acc);text-decoration:none;white-space:nowrap">Kosten${tot?" "+fmtEur(tot):""} ›</a></div>${wbar}</div>`; })()}
+        const wbar=wb&&ps.length>1?(()=>{ const sum=Object.values(wb).reduce((a,b)=>a+b,0)||1; return `<div style="margin-top:8px"><div style="font-size:13px;color:var(--muted);display:flex"><span style="flex:1">Eure Wünsche: ${ps.map(x=>`${esc(x.name)} ${fmtH(wb[x.id]||0)} h`).join(" · ")}</span><span style="font-size:18px;line-height:1">›</span></div><div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:4px;background:#E5D5BA">${ps.map(x=>`<div style="width:${(wb[x.id]||0)/sum*100}%;background:${pcol(x.id)}"></div>`).join("")}</div></div>`; })():"";
+        const tilt=wishTilt();
+        return `<div class="card" style="margin-top:10px;padding:10px 12px"><a href="#/leute" style="text-decoration:none;color:var(--ink);display:flex;align-items:center;gap:8px"><span class="whos">${ps.map(x=>`<span class="pdot" style="width:26px;height:26px;background:${pcol(x.id)}">${esc(initial(x))}</span>`).join("")}</span><span style="font-size:15px;font-weight:700;flex:1">${ps.length>1?ps.map(x=>esc(x.name)).join(", "):"Allein · Mitreisende +"}</span><span style="color:var(--muted);font-size:20px">›</span></a>${wbar?`<a href="#/wuensche" style="display:block;text-decoration:none;color:var(--ink)">${wbar}</a>`:""}${tilt?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px"><span style="flex:1;color:#8A2F1C">${tilt.short}</span><button class="btn" id="balance" style="height:36px;font-size:14px;white-space:nowrap">Ausgleichen</button></div>`:""}</div>`; })()}
       ${(()=>{ const gs=planDuplicates(); return gs.length?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">DOPPELT IM PLAN</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${esc(gs.map(dupText).join(", "))}. Ich behalte jeweils den ersten Eintrag.</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="dedup" style="height:42px;font-size:15px">Doppelte entfernen</button></div></div>`:""; })()}
       ${strip("all")}
       <div class="mapslot sticky" style="height:230px"><button class="mapbtn" id="zoomtog" style="display:none"></button></div>
@@ -860,6 +862,7 @@ function render(keepScroll){
     setBar("z. B. „Ich mag Thermen“");
   }
   else if(r.name==="kosten"){ hd=header(r.cat||r.tab?"kosten":"reise"); h=renderKosten(r); setBar("z. B. „Ana: 34 € Frühstück“"); }
+  else if(r.name==="wuensche"){ hd=header("reise"); h=renderWuensche(); setBar("z. B. „Louvre ist für beide“"); }
   else if(r.name==="leute"){ hd=header("reise"); h=renderLeute(); setBar("z. B. „Ich reise mit Ana“"); }
   else if(r.name==="gespraeche"){
     hd=header("chat");
@@ -1233,7 +1236,8 @@ function bindView(){
   const nt=$("newtrip"); if(nt) nt.onclick=newTrip;
   const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; dt.style.color="var(--acc)"; return; } deleteTrip(PLAN.id); };
   document.querySelectorAll("[data-tempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.tempo,true));
-  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const p=byId(b.dataset.del); if(!p) return; const n=route.n, d=dayOf(n);
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const p=byId(b.dataset.del); if(!p) return; const n=route.name==="tag"?route.n:+(b.dataset.day||p.days[0]);
+    if(route.name!=="tag"){ removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); toast(`„${p.name}“ entfernt`); render(true); return; }
     lastRemoved={p:JSON.parse(JSON.stringify(p)),day:n,stops:PLAN.days.map(x=>({n:x.n,stops:[...(x.stops||[])]}))};
     removePlace(p.id); pendingNotes.push(`[Info: Ich habe „${p.name}“ (Tag ${n}) selbst aus dem Plan entfernt.]`); render(true); });
   const ra=$("rmalt"), rn=$("rmno"), ru=$("rmundo");
@@ -1241,6 +1245,7 @@ function bindView(){
   if(ru) ru.onclick=()=>{ const L=lastRemoved; lastRemoved=null; PLAN.places.push(L.p); L.stops.forEach(x=>{ const d=dayOf(x.n); if(d&&d.stops) d.stops=x.stops; }); pendingNotes.push(`[Info: „${L.p.name}“ ist doch wieder im Plan.]`); changed(); toast(`„${L.p.name}“ ist wieder da`); };
   if(ra) ra.onclick=()=>{ const L=lastRemoved; lastRemoved=null; const c=CAT[L.p.cat]||CAT.kultur; go("chat"); setTimeout(()=>send(`Ich habe „${L.p.name}“ (${c.name}) an Tag ${L.day} gestrichen, ich will da nicht mehr hin. Schlag mir 2–3 Alternativen in der Nähe vor, die zeitlich in den Tag passen.`),60); };
   document.querySelectorAll("[data-wp]").forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const p=byId(b.dataset.wp); if(!p) return; const w=new Set(p.who||[]); w.has(b.dataset.wid)?w.delete(b.dataset.wid):w.add(b.dataset.wid); p.who=[...w]; if(p.who.length>=people().length) p.who=[]; savePlan(); render(true); });
+  const bal=$("balance"); if(bal) bal.onclick=()=>{ const t=wishTilt(); if(!t) return; go("chat"); setTimeout(()=>send(`Die Wünsche sind ungleich verteilt (${people().map(x=>x.name+" "+fmtH((wishBalance()||{})[x.id]||0)+" h").join(", ")}). Gleich das bitte aus: Schlag 2–3 Orte für ${t.lo.id==="du"?"mich":t.lo.name} vor, die zur Route passen, oder einen Zeitraum, in dem wir uns aufteilen. Markiere sie als Wunsch von ${t.lo.id==="du"?"mir":t.lo.name}, wenn ich sie übernehme.`),60); };
   const dd=$("dedup"); if(dd) dd.onclick=()=>{ const n=removeDuplicates(); toast(`${n} doppelte${n>1?"":"r"} Eintr${n>1?"äge":"ag"} entfernt`); };
   document.querySelectorAll("[data-dtempo]").forEach(b=>b.onclick=()=>setTempo(b.dataset.dtempo,true,route.n));
   const tog=$("sugtog"); if(tog) tog.onclick=()=>{ sugOpen=!sugOpen; render(true); };
@@ -1600,6 +1605,14 @@ function bindKosten(){
   const us=$("unsettle"); if(us) us.onclick=e=>{ e.preventDefault(); PLAN.settled=[]; savePlan(); render(true); };
   bindCostForm();
 }
+function renderWuensche(){
+  const ps=people(), wb=wishBalance()||{}, tilt=wishTilt();
+  const rowsFor=id=>PLAN.places.filter(p=>isWishable(p)&&(p.who||[]).includes(id)).sort((a,b)=>a.days[0]-b.days[0]);
+  return `<div class="titlebox"><div class="over">${esc(PLAN.title.toUpperCase())}</div><h1>Eure Wünsche</h1></div>
+    <p class="lead">Was nur einer Person wichtig ist. Kreis antippen = Markierung weg (gilt dann für alle), × = aus dem Plan.</p>
+    ${tilt?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next)"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:15px;line-height:1.45;margin-top:2px">${esc(tilt.text.replace(/^Lotse: /,""))}</div><button class="btn pri" id="balance" style="margin-top:10px;height:40px;font-size:15px">Ausgleichen</button></div>`:""}
+    ${ps.map(x=>{ const l=rowsFor(x.id); return `<div class="label" style="display:flex;align-items:center;gap:8px">${pdot(x.id,22)} FÜR ${esc(x.name.toUpperCase())} · ${fmtH(wb[x.id]||0)} H</div>${l.length?l.map(p=>`<div class="crow" style="position:relative"><span class="mono" style="font-size:11px;color:var(--muted);width:34px;flex:none">TAG ${p.days.join(",")}</span><a href="#/ort/${p.id}" style="flex:1;min-width:0;font-weight:700;text-decoration:none;color:var(--ink)">${esc(p.name)}</a>${whoCircles(p,26)}<button class="tkx" data-del="${p.id}" data-day="${p.days[0]}" style="position:static" aria-label="entfernen">×</button></div>`).join(""):`<div class="card" style="color:var(--muted);font-size:14px">Nichts markiert.</div>`}`; }).join("")}`;
+}
 function renderLeute(){
   const ps=people();
   return `<div class="titlebox"><div class="over">${esc(PLAN.title.toUpperCase())}</div><h1>Mitreisende</h1></div>
@@ -1626,8 +1639,13 @@ function wishBalance(){ // Minuten je Person für Orte, die nur einzelnen gehör
   PLAN.places.forEach(p=>{ const w=(p.who||[]).filter(pById); if(!w.length||w.length>=ps.length||!isWishable(p)) return; any=true; const m=VISIT[p.cat]||60; w.forEach(id=>t[id]+=m/w.length); });
   return any?t:null;
 }
+function wishTilt(){ const wb=wishBalance(), ps=people(); if(!wb||ps.length<2) return null;
+  const arr=ps.map(x=>({x,v:wb[x.id]||0})).sort((a,b)=>b.v-a.v), hi=arr[0], lo=arr[arr.length-1];
+  if(hi.v-lo.v<120||hi.v<lo.v*1.6) return null;
+  return {hi:hi.x,lo:lo.x,short:`Ungleich: ${hi.x.id==="du"?"deine":esc(hi.x.name)+"s"} Wünsche überwiegen.`,text:`Lotse: Das ist ungleich, ${hi.x.id==="du"?"deine":esc(hi.x.name)+"s"} Wünsche überwiegen. Soll ich für ${lo.x.id==="du"?"dich":lo.x.name} etwas einplanen oder einen Programmpunkt zum Aufteilen vorschlagen?`};
+}
 const whoCircles=(p,size)=>{ const ps=people(); if(ps.length<2||!isWishable(p)) return ""; const w=p.who||[]; const z=size||26;
-  return `<span class="whos" data-whop="${p.id}">${ps.map(x=>`<button class="wc${w.includes(x.id)?" on":""}" data-wp="${p.id}" data-wid="${x.id}" title="${esc(x.name)}" style="width:${z}px;height:${z}px">${esc(initial(x))}</button>`).join("")}</span>`; };
+  return `<span class="whos" data-whop="${p.id}">${ps.map(x=>`<button class="wc${w.includes(x.id)?" on":""}" data-wp="${p.id}" data-wid="${x.id}" title="${esc(x.name)}" style="width:${z}px;height:${z}px;${w.includes(x.id)?`background:${pcol(x.id)};border-color:${pcol(x.id)}`:""}">${esc(initial(x))}</button>`).join("")}</span>`; };
 function planDuplicates(){
   const out=[], seen=[];
   const order=[]; PLAN.days.forEach(d=>orderedPlaces(d).forEach(p=>{ if(!order.includes(p)) order.push(p); }));
