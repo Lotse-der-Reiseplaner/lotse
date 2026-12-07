@@ -240,7 +240,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 12:40";
+const VERSION = "7.12. 12:55";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -541,7 +541,7 @@ function showSuggMarkers(){
   if(!map) return;
   chatLog.filter(m=>m.who==="sugg").map(m=>m.s).filter(s=>!s.done&&isFinite(s.lat)&&isFinite(s.lng)).forEach(s=>{
     const el=suggPin(s); el.style.cursor="pointer"; el.onclick=()=>{ sugOpen=true; if(route.name==="tag") render(true); };
-    const m=new AdvancedMarker({map:null,position:{lat:s.lat,lng:s.lng},content:el,title:"Vorschlag: "+s.name,zIndex:500}); m.day=s.day;
+    const m=new AdvancedMarker({map:null,position:{lat:s.lat,lng:s.lng},content:el,title:"Vorschlag: "+s.name,zIndex:500}); m.day=s.day; m.key=s.key;
     suggMarkers.push(m);
   });
   refresh();
@@ -633,7 +633,7 @@ function refresh(){
     l.casing.setOptions({strokeOpacity:l.walk||!mine?0:1,zIndex:mine?3:1});
   });
   // Vorschläge nur in der Tagesansicht des passenden Tages
-  suggMarkers.forEach(m=>{ m.map=route.name==="tag"&&m.day===route.n?map:null; });
+  suggMarkers.forEach(m=>{ m.map=route.name==="tag"&&m.day===route.n&&(!previewSugg||m.key===previewSugg)?map:null; });
 }
 // Die eine Karte wandert in den Kartenplatz der aktuellen Ansicht
 const MAPEL=document.getElementById("map");
@@ -691,7 +691,7 @@ const navStack=[location.hash||"#/neu"];
 window.addEventListener("hashchange",()=>{
   const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
-  route=parseRoute(); render(); if(route.name!=="chat") $("view").scrollTop=0;
+  route=parseRoute(); if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
 });
 function goBack(parent){ if(navStack.length>1) history.back(); else go(parent); }
 
@@ -776,18 +776,23 @@ function render(keepScroll){
     const d=dayOf(r.n), ri=routeInfo[d.n], places=orderedPlaces(d), stops=(d.stops||[]).filter(byId);
     hd=header("reise");
     let list="", idx=0;
+    const pv=previewSugg?(chatLog.find(x=>x.s&&x.s.key===previewSugg&&!x.s.done&&x.s.day===d.n)||{}).s:null, pvs=pv?bestSlot(pv):null;
+    const ghost=pv?`<div class="tk ghost" style="border:2px dashed var(--acc);background:#FFF6EC"><div class="l"><div class="big"><span class="spin lt" style="width:24px;height:24px;margin:0 auto"><b>${pv.letter||"?"}</b></span></div><div class="sm">${pvs?pvs.time:"Vorschlag"}</div></div><div class="r"><div class="t">${esc(pv.name)}</div><div class="n">Vorschlag · noch nicht im Plan · ${esc(slotText(pvs)||"")}</div>${pv.rating?`<div class="tags"><span class="tag info">${String(pv.rating).replace(".",",")} ★${pv.reviews?" · "+Number(pv.reviews).toLocaleString("de-AT"):""}</span>${pv.price?`<span class="tag">${esc(pv.price)}</span>`:""}</div>`:""}<div class="acts" style="margin-top:8px"><button class="btn pri" data-sacc="${pv.key}" data-after="${pvs?pvs.after:""}" style="height:38px;font-size:14px">Hier übernehmen</button><button class="btn" data-sno="${pv.key}" style="height:38px;font-size:14px">Nein danke</button></div></div></div>`:"";
+    if(pv&&!pvs) list+=ghost;
     places.forEach(p=>{
       const c=CAT[p.cat]||CAT.kultur, src=p.src||"testdaten", i=stops.indexOf(p.id);
       const left=p.cat==="bett"?`<div class="big">${i===0?"Start":"Nacht"}</div><div class="sm">${c.short}</div>`:(i>=0?`<div class="big">${++idx}</div><div class="sm">${c.short}</div>`:`<div class="big"><span class="catdot" style="background:${c.color}">${c.icon}</span></div><div class="sm">${c.short}</div>`);
       list+=`<div class="tk" data-pid="${p.id}"><div class="l">${left}</div><div class="r"><a class="t" href="#/ort/${p.id}">${esc(p.name)}</a>${p.note?`<div class="n">${esc(p.note)}</div>`:""}
         <div class="tags">${p.cost?`<span class="tag ${p.cls||""}">${esc(p.cost)}</span>`:""}<span class="tag src ${src}">${SRC[src]||src}</span>${p.loc==="ca"?'<span class="tag warn">Lage ungefähr</span>':""}</div></div></div>`;
+      if(pvs&&pvs.after===p.id){ list+=ghost; return; }
       if(ri&&i>=0&&i<stops.length-1&&ri.legs[i]) list+=`<div class="leg">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}</div>`;
     });
-    const pend=chatLog.filter(m=>m.who==="sugg"&&!m.s.done&&m.s.day===d.n).map(m=>m.s);
+    const pend=pv?[]:chatLog.filter(m=>m.who==="sugg"&&!m.s.done&&m.s.day===d.n).map(m=>m.s);
+    const pvbar=pv?`<div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>Vorschau: <b>${esc(pv.name)}</b>, gestrichelt in deinem Tag</span><a href="#" id="pvclose" style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">schließen ×</a></div>`:"";
     const sugCard=sg=>{ const c=CAT[sg.category]||CAT.kultur; return `<div class="sugg" style="margin-top:8px"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${sg.letter?`<span class="lbadge">${sg.letter}</span>`:""}${esc(sg.name)}</div><div class="s">${c.name}<br>${esc(sg.reason||"")}</div>${sg.rating?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(sg.rating).replace(".",",")} ★${sg.reviews?" · "+Number(sg.reviews).toLocaleString("de-AT"):""}</span><span class="tag src">laut Google</span></div>`:""}<div class="acts" style="margin-top:10px"><button class="pri" data-sacc="${sg.key}">Übernehmen</button><button data-sno="${sg.key}">Nein danke</button></div></div></div>`; };
     const sb=pend.length?`<button id="sugtog" style="display:flex;width:100%;align-items:center;gap:8px;margin-top:10px;padding:8px 0;border:0;background:none;font-size:14px;color:var(--ink);cursor:pointer;text-align:left"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>${pend.length===1?"1 offener Vorschlag":pend.length+" offene Vorschläge"}${pend.some(x=>x.letter)?" ("+pend.map(x=>x.letter||"·").join(", ")+")":""} · orange auf der Karte, noch nicht im Plan</span><span style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">${sugOpen?"zuklappen ▴":"ansehen ▾"}</span></button>${sugOpen?pend.map(sugCard).join(""):""}`:"";
     const warn=dayWarn[d.n]?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${esc(dayWarn[d.n])}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="warnchat" style="height:40px;font-size:15px">Mit Lotse besprechen</button><button class="btn" id="warnok" style="height:40px;font-size:15px">Passt schon</button></div></div>`:"";
-    h=`${strip(d.n)}${sb}${warn}
+    h=`${strip(d.n)}${pvbar}${sb}${warn}
       <div class="titlebox" style="padding-top:12px"><div class="over">${dayDate(d.n).toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"}).toUpperCase()}</div><h1 style="font-size:26px">${esc(d.title)}</h1>
         <p class="lead">${esc(d.sum||"")}</p>
         <div class="stats">${ri?`<span class="tag info">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.s)} · ${fmtKm(ri.m)}</span>`:""}<span class="tag ${dayCount(d)>dayTempo(d).max?"warn":""}">${dayCount(d)} Stopp${dayCount(d)===1?"":"s"}</span>${dayLoad(d)?`<span class="tag ${dayLoad(d)>dayTempo(d).h*60?"warn":""}">ca. ${fmtH(dayLoad(d))} h unterwegs</span>`:""}${nightOf(d)?`<span class="tag">Nacht: ${esc(shortName(nightOf(d)))}</span>`:""}${(d.via||[]).length?`<span class="tag info">über ${esc(d.via.map(v=>v.name).join(", "))}</span>`:""}</div>
@@ -1194,7 +1199,8 @@ function bindNeu(step){
 function bindView(){
   document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
   document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>goBack(b.dataset.back));
-  document.querySelectorAll("#view [data-sacc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.sacc));
+  document.querySelectorAll("#view [data-sacc]").forEach(b=>b.onclick=()=>acceptSuggestion(b.dataset.sacc,null,b.dataset.after||undefined));
+  const pvc=$("pvclose"); if(pvc) pvc.onclick=e=>{ e.preventDefault(); previewSugg=null; render(true); };
   document.querySelectorAll("#view [data-sno]").forEach(b=>b.onclick=()=>{ dismissSuggestion(b.dataset.sno); render(true); });
   document.querySelectorAll("[data-say]").forEach(b=>b.onclick=()=>{ go("chat"); setTimeout(()=>{ $("cin").value=b.dataset.say; autoSize(); $("cin").focus(); },50); });
   document.querySelectorAll("[data-trip]").forEach(a=>a.onclick=e=>{ e.preventDefault(); switchTrip(a.dataset.trip); go(STORE.trips.find(t=>t.id===a.dataset.trip).days.length?"reise":"neu/verstanden"); });
@@ -1662,13 +1668,38 @@ async function send(text,opts={}){
   busy=false; saveChat(true); renderChat();
   if(spoken&&(opts.voice||talkMode)) speak(spoken,()=>{ if(talkMode) listen(); });
 }
-function acceptSuggestion(key,dayOverride){
+// Wo passt ein Vorschlag am besten in die Stopps? Kleinster Umweg, bei Lokalen nahe Mittag oder Abend.
+let previewSugg=null;
+const hm=m=>`${String(Math.floor(m/60)%24).padStart(2,"0")}:${String(Math.round(m%60)).padStart(2,"0")}`;
+function bestSlot(sg){
+  const d=dayOf(sg.day); if(!d||!isFinite(sg.lat)) return null;
+  const st=(d.stops||[]).filter(byId).map(byId); if(!st.length) return null;
+  const walk=d.mode==="WALK"||!d.mode, ri=routeInfo[d.n];
+  const trav=(a,b,i)=>ri&&ri.legs[i]&&i!=null?ri.legs[i].s/60:kmBetween(a,b)*(walk?14:1.4)+5;
+  const ab=((PLAN.brief||{}).uhrzeit||{}).ab||"09:00", t0=(+ab.split(":")[0])*60+(+ab.split(":")[1]||0);
+  const here={lat:sg.lat,lng:sg.lng}, essen=sg.category==="essen";
+  let t=t0, best=null;
+  const last=st.length>1?st.length-1:1;
+  for(let i=0;i<last;i++){
+    if(i>0) t+=trav(st[i-1],st[i],i-1)+(st[i].cat==="bett"?0:(VISIT[st[i].cat]||45));
+    const a=st[i], b=st[i+1];
+    const det=b?kmBetween(a,here)+kmBetween(here,b)-kmBetween(a,b):kmBetween(a,here);
+    const arr=t+(i===0&&a.cat==="bett"?0:(VISIT[a.cat]||45)*(i===0?0:0))+kmBetween(a,here)*(walk?14:1.4)+5;
+    const pen=essen?Math.min(Math.abs(arr-13*60),Math.abs(arr-19.5*60))/60*1.5:0;
+    const score=det*(walk?2:0.3)+pen;
+    if(!best||score<best.score) best={score,after:a.id,afterName:a.name,beforeName:b?b.name:"",time:hm(arr),det};
+  }
+  return best;
+}
+const slotText=b=>b?`passt am besten ${b.beforeName?`zwischen „${b.afterName}“ und „${b.beforeName}“`:`nach „${b.afterName}“`}, ca. ${b.time}${b.det>=0.1?` · Umweg ca. ${fmtKm(b.det*1000)}`:""}`:"";
+function acceptSuggestion(key,dayOverride,afterId){
   const s=suggestions.find(x=>x.key===key)||(chatLog.find(x=>x.s&&x.s.key===key)||{}).s; if(!s||s.done) return;
   s.done=true; if(preview===s.key) preview=null; const day=dayOverride||s.day;
   findPlace(s.query||s.name,s.lat,s.lng).then(f=>{
     const du=findDup(s.name,f.lat,f.lng,s.category); if(du){ chatLog.push({who:"note",text:`„${s.name}“ steht schon im Plan (Tag ${du.days[0]}), nicht doppelt eingetragen.`}); saveChat(); renderChat(); return; }
     const p={id:newId(),name:s.name,q:s.query,cat:CAT[s.category]?s.category:"kultur",lat:f.lat,lng:f.lng,days:[day],note:s.reason||"",src:"lotse",addr:f.address,loc:f.how};
-    addPlace(p);
+    const bs=afterId||(!dayOverride&&(bestSlot(s)||{}).after)||undefined;
+    addPlace(p,bs); previewSugg=null;
     pendingNotes.push(`[Info: Ich habe deinen Vorschlag „${s.name}“ auf Tag ${day} übernommen (id ${p.id}).]`);
     chatLog.push({who:"note",text:`✓ „${s.name}“ auf Tag ${day} übernommen`});
     chatLog.push({who:"link",go:"tag/"+day,text:`Tag ${day} ansehen`});
@@ -1701,7 +1732,7 @@ function renderChat(){
       const firstOpen=grp[0]===s;
       const mapHtml=firstOpen?`<div class="minimap" data-key="${s.key}" style="height:200px;margin-top:10px;border-radius:12px;overflow:hidden;background:#BFDCD0;border:1px solid #A9CFC2;position:relative"></div><div style="font-size:12px;color:var(--muted);margin-top:4px">${grp.length>1?`Orange Nadeln ${grp.map(x=>x.letter).join(", ")}: die Vorschläge`:"Orange Nadel: Vorschlag"} · bunte Punkte und Linie: dein Tag ${s.day}</div>`:"";
       const state=s.done?(s.no?"<div class='s'>abgelehnt</div>":"<div class='s'>✓ übernommen</div>")
-        :`${mapHtml}<div class="acts" style="margin-top:10px"><button class="pri" data-acc="${s.key}">Übernehmen</button><button data-no="${s.key}">Nein danke</button></div><a href="#" data-show="${s.key}" style="display:inline-block;margin-top:8px;font-size:14px;font-weight:700;color:var(--acc)">Ganzen Tag ${s.day} ansehen ›</a>`;
+        :`${mapHtml}<div class="acts" style="margin-top:10px"><button class="pri" data-acc="${s.key}">Übernehmen</button><button data-no="${s.key}">Nein danke</button></div>${bestSlot(s)?`<div style="font-size:13px;color:var(--muted);margin-top:8px">Tag ${s.day}: ${esc(slotText(bestSlot(s)))}</div>`:""}<a href="#" data-show="${s.key}" style="display:inline-block;margin-top:6px;font-size:14px;font-weight:700;color:var(--acc)">In Tag ${s.day} ansehen ›</a>`;
       return `<div class="sugg${s.done?" done":""}"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${s.letter&&!s.done?`<span class="lbadge">${s.letter}</span>`:""}${esc(s.name)}</div><div class="s">Vorschlag · ${c.name} · Tag ${s.day}<br>${esc(s.reason||"")}</div>${s.rating?`<div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(s.rating).replace(".",",")} ★${s.reviews?" · "+Number(s.reviews).toLocaleString("de-AT")+" Bewertungen":""}</span>${s.price?`<span class="tag">${esc(s.price)}</span>`:""}<span class="tag src">laut Google</span></div>`:""}${state}</div></div>`;
     }
     if(m.who==="link") return `<div style="align-self:flex-start"><a class="btn" style="height:40px;font-size:15px" href="#/${m.go}">${esc(m.text)} ›</a></div>`;
@@ -1718,7 +1749,7 @@ function renderChat(){
     const mm=miniMap(sg); if(mm){ slot.appendChild(mm.el); mm.fit(); }
     else slot.innerHTML=`<div class="mapnote" style="font-size:13px">${hasKey()?"Karte wird geladen …":"Keine Karte ohne Google-Schlüssel"}</div>`;
   });
-  L.querySelectorAll("[data-show]").forEach(b=>b.onclick=(e)=>{ e.preventDefault(); const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s; if(!s) return; if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); sugOpen=false; go("tag/"+s.day); const os=chatLog.filter(x=>x.who==="sugg"&&!x.s.done&&x.s.day===s.day).map(x=>({lat:x.s.lat,lng:x.s.lng})); setTimeout(()=>map&&fitTo(os.concat(dayPts(s.day))),350); });
+  L.querySelectorAll("[data-show]").forEach(b=>b.onclick=(e)=>{ e.preventDefault(); const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s; if(!s) return; if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); sugOpen=false; previewSugg=s.key; go("tag/"+s.day); setTimeout(()=>{ if(!map) return; const b=bestSlot(s), a=b&&byId(b.after); fitTo([{lat:s.lat,lng:s.lng}].concat(a?[{lat:a.lat,lng:a.lng}]:dayPts(s.day))); const g=document.querySelector(".tk.ghost"); if(g) g.scrollIntoView({block:"center",behavior:"smooth"}); },400); });
   const v=$("view"); v.scrollTop=v.scrollHeight;
 }
 // Eigene kleine Karte je Vorschlag, bleibt erhalten, solange der Vorschlag offen ist
