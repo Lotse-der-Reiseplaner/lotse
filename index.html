@@ -152,6 +152,9 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .pinw.sugg{background:#fff;color:var(--c);border:2.5px dashed var(--c)}
 .spin{width:26px;height:26px;margin-bottom:4px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--acc);border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.35);display:grid;place-items:center}
 .spin:after{content:"";width:8px;height:8px;border-radius:4px;background:#fff}
+.spin.lt:after{display:none}.spin.lt b{transform:rotate(45deg);color:#fff;font:800 13px Archivo,Arial,sans-serif}
+.spin.lt.dim{background:#E8A27E}
+.lbadge{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:11px;background:var(--acc);color:#fff;font:800 13px Archivo,Arial,sans-serif;margin-right:6px;vertical-align:2px}
 
 #toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--ticket);font-size:14px;padding:10px 16px;border-radius:10px;z-index:9;display:none;max-width:86%;line-height:1.4;text-align:center}
 .foot{font-size:12px;color:var(--muted);margin:18px 4px 4px;line-height:1.45}
@@ -237,7 +240,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 12:25";
+const VERSION = "7.12. 12:40";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -532,11 +535,12 @@ function syncMarkers(){
     mk.marker.position={lat:p.lat,lng:p.lng}; mk.marker.title=p.name;
   });
 }
+const suggPin=(s,dim)=>{ const el=document.createElement("div"); el.className="spin"+(s.letter?" lt":"")+(dim?" dim":""); if(s.letter) el.innerHTML=`<b>${s.letter}</b>`; return el; };
 function showSuggMarkers(){
   suggMarkers.forEach(m=>m.map=null); suggMarkers=[];
   if(!map) return;
   chatLog.filter(m=>m.who==="sugg").map(m=>m.s).filter(s=>!s.done&&isFinite(s.lat)&&isFinite(s.lng)).forEach(s=>{
-    const el=document.createElement("div"); el.className="spin";
+    const el=suggPin(s); el.style.cursor="pointer"; el.onclick=()=>{ sugOpen=true; if(route.name==="tag") render(true); };
     const m=new AdvancedMarker({map:null,position:{lat:s.lat,lng:s.lng},content:el,title:"Vorschlag: "+s.name,zIndex:500}); m.day=s.day;
     suggMarkers.push(m);
   });
@@ -780,8 +784,8 @@ function render(keepScroll){
       if(ri&&i>=0&&i<stops.length-1&&ri.legs[i]) list+=`<div class="leg">${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}</div>`;
     });
     const pend=chatLog.filter(m=>m.who==="sugg"&&!m.s.done&&m.s.day===d.n).map(m=>m.s);
-    const sugCard=sg=>{ const c=CAT[sg.category]||CAT.kultur; return `<div class="sugg" style="margin-top:8px"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${esc(sg.name)}</div><div class="s">${c.name}<br>${esc(sg.reason||"")}</div>${sg.rating?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(sg.rating).replace(".",",")} ★${sg.reviews?" · "+Number(sg.reviews).toLocaleString("de-AT"):""}</span><span class="tag src">laut Google</span></div>`:""}<div class="acts" style="margin-top:10px"><button class="pri" data-sacc="${sg.key}">Übernehmen</button><button data-sno="${sg.key}">Nein danke</button></div></div></div>`; };
-    const sb=pend.length?`<button id="sugtog" style="display:flex;width:100%;align-items:center;gap:8px;margin-top:10px;padding:8px 0;border:0;background:none;font-size:14px;color:var(--ink);cursor:pointer;text-align:left"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>${pend.length===1?"1 offener Vorschlag":pend.length+" offene Vorschläge"} von Lotse · noch nicht im Plan</span><span style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">${sugOpen?"zuklappen ▴":"ansehen ▾"}</span></button>${sugOpen?pend.map(sugCard).join(""):""}`:"";
+    const sugCard=sg=>{ const c=CAT[sg.category]||CAT.kultur; return `<div class="sugg" style="margin-top:8px"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${sg.letter?`<span class="lbadge">${sg.letter}</span>`:""}${esc(sg.name)}</div><div class="s">${c.name}<br>${esc(sg.reason||"")}</div>${sg.rating?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(sg.rating).replace(".",",")} ★${sg.reviews?" · "+Number(sg.reviews).toLocaleString("de-AT"):""}</span><span class="tag src">laut Google</span></div>`:""}<div class="acts" style="margin-top:10px"><button class="pri" data-sacc="${sg.key}">Übernehmen</button><button data-sno="${sg.key}">Nein danke</button></div></div></div>`; };
+    const sb=pend.length?`<button id="sugtog" style="display:flex;width:100%;align-items:center;gap:8px;margin-top:10px;padding:8px 0;border:0;background:none;font-size:14px;color:var(--ink);cursor:pointer;text-align:left"><span class="spin" style="width:16px;height:16px;border-width:1.5px;flex:none"></span><span>${pend.length===1?"1 offener Vorschlag":pend.length+" offene Vorschläge"}${pend.some(x=>x.letter)?" ("+pend.map(x=>x.letter||"·").join(", ")+")":""} · orange auf der Karte, noch nicht im Plan</span><span style="margin-left:auto;color:var(--acc);font-weight:700;white-space:nowrap">${sugOpen?"zuklappen ▴":"ansehen ▾"}</span></button>${sugOpen?pend.map(sugCard).join(""):""}`:"";
     const warn=dayWarn[d.n]?`<div class="card" style="background:#FFF1E4;border:2px solid var(--next);margin-top:10px"><div class="over" style="color:var(--acc)">LOTSE</div><div style="font-size:16px;line-height:1.45;margin-top:2px">${esc(dayWarn[d.n])}</div><div class="acts" style="margin-top:10px"><button class="btn pri" id="warnchat" style="height:40px;font-size:15px">Mit Lotse besprechen</button><button class="btn" id="warnok" style="height:40px;font-size:15px">Passt schon</button></div></div>`:"";
     h=`${strip(d.n)}${sb}${warn}
       <div class="titlebox" style="padding-top:12px"><div class="over">${dayDate(d.n).toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"}).toUpperCase()}</div><h1 style="font-size:26px">${esc(d.title)}</h1>
@@ -1529,7 +1533,11 @@ async function runTool(name,a){
     return {ok:true,id:p.id,lage:f.how==="google"?"von Google gefunden: "+f.address:"nur ungefähre Lage"};
   }
   if(name==="suggest_places"){
-    const dupl=[]; const list=(a.places||[]).filter(x=>{ const du=findDup(x.name,x.lat,x.lng,x.category); if(du) dupl.push(`${x.name} (schon an Tag ${du.days[0]})`); return !du; }).slice(0,3).map(s=>({...s,key:newId(),done:false}));
+    const raw=(a.places||[]).slice(0,3);
+    // genaue Lage von Google holen; Lotses Koordinaten dienen nur als Hinweis, wo gesucht wird
+    await Promise.all(raw.map(async x=>{ const d=dayOf(x.day), c=d?dayPts(d.n):[]; const bl=isFinite(x.lat)?x.lat:(c[0]||{}).lat, bg=isFinite(x.lng)?x.lng:(c[0]||{}).lng;
+      const f=await findPlace(x.query||x.name,bl,bg); if(isFinite(f.lat)&&isFinite(f.lng)){ x.lat=f.lat; x.lng=f.lng; x.loc=f.how; } }));
+    const g=newId(), dupl=[]; const list=raw.filter(x=>isFinite(x.lat)&&isFinite(x.lng)).filter(x=>{ const du=findDup(x.name,x.lat,x.lng,x.category); if(du) dupl.push(`${x.name} (schon an Tag ${du.days[0]})`); return !du; }).map((s,i)=>({...s,key:newId(),done:false,g,letter:"ABC"[i]}));
     if(!list.length) return {error:"Alle Vorschläge stehen schon im Plan: "+dupl.join(", ")+". Schlag etwas anderes vor."};
     suggestions=suggestions.filter(s=>!s.done).concat(list).slice(-6);
     list.forEach(s=>chatLog.push({who:"sugg",s}));
@@ -1689,9 +1697,12 @@ function renderChat(){
   else h=chatLog.map(m=>{
     if(m.who==="sugg"){
       const s=m.s, c=CAT[s.category]||CAT.kultur;
+      const grp=s.g?chatLog.filter(x=>x.who==="sugg"&&x.s.g===s.g&&!x.s.done).map(x=>x.s):[s];
+      const firstOpen=grp[0]===s;
+      const mapHtml=firstOpen?`<div class="minimap" data-key="${s.key}" style="height:200px;margin-top:10px;border-radius:12px;overflow:hidden;background:#BFDCD0;border:1px solid #A9CFC2;position:relative"></div><div style="font-size:12px;color:var(--muted);margin-top:4px">${grp.length>1?`Orange Nadeln ${grp.map(x=>x.letter).join(", ")}: die Vorschläge`:"Orange Nadel: Vorschlag"} · bunte Punkte und Linie: dein Tag ${s.day}</div>`:"";
       const state=s.done?(s.no?"<div class='s'>abgelehnt</div>":"<div class='s'>✓ übernommen</div>")
-        :`<div class="minimap" data-key="${s.key}" style="height:180px;margin-top:10px;border-radius:12px;overflow:hidden;background:#BFDCD0;border:1px solid #A9CFC2;position:relative"></div><div style="font-size:12px;color:var(--muted);margin-top:4px">Orange Nadel: Vorschlag · Linie: deine Route an Tag ${s.day}</div><div class="acts" style="margin-top:10px"><button class="pri" data-acc="${s.key}">Übernehmen</button><button data-no="${s.key}">Nein danke</button></div><a href="#" data-show="${s.key}" style="display:inline-block;margin-top:8px;font-size:14px;font-weight:700;color:var(--acc)">Ganzen Tag ${s.day} ansehen ›</a>`;
-      return `<div class="sugg${s.done?" done":""}"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${esc(s.name)}</div><div class="s">Vorschlag · ${c.name} · Tag ${s.day}<br>${esc(s.reason||"")}</div>${s.rating?`<div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(s.rating).replace(".",",")} ★${s.reviews?" · "+Number(s.reviews).toLocaleString("de-AT")+" Bewertungen":""}</span>${s.price?`<span class="tag">${esc(s.price)}</span>`:""}<span class="tag src">laut Google</span></div>`:""}${state}</div></div>`;
+        :`${mapHtml}<div class="acts" style="margin-top:10px"><button class="pri" data-acc="${s.key}">Übernehmen</button><button data-no="${s.key}">Nein danke</button></div><a href="#" data-show="${s.key}" style="display:inline-block;margin-top:8px;font-size:14px;font-weight:700;color:var(--acc)">Ganzen Tag ${s.day} ansehen ›</a>`;
+      return `<div class="sugg${s.done?" done":""}"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div class="t">${s.letter&&!s.done?`<span class="lbadge">${s.letter}</span>`:""}${esc(s.name)}</div><div class="s">Vorschlag · ${c.name} · Tag ${s.day}<br>${esc(s.reason||"")}</div>${s.rating?`<div class="tags" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag info">${String(s.rating).replace(".",",")} ★${s.reviews?" · "+Number(s.reviews).toLocaleString("de-AT")+" Bewertungen":""}</span>${s.price?`<span class="tag">${esc(s.price)}</span>`:""}<span class="tag src">laut Google</span></div>`:""}${state}</div></div>`;
     }
     if(m.who==="link") return `<div style="align-self:flex-start"><a class="btn" style="height:40px;font-size:15px" href="#/${m.go}">${esc(m.text)} ›</a></div>`;
     return `<div class="bub ${m.who}">${md(m.text)}</div>`;
@@ -1704,34 +1715,32 @@ function renderChat(){
   L.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>dismissSuggestion(b.dataset.no));
   L.querySelectorAll(".minimap").forEach(slot=>{
     const sg=(chatLog.find(m=>m.s&&m.s.key===slot.dataset.key)||{}).s; if(!sg) return;
-    const mm=miniMap(sg); if(mm) slot.appendChild(mm.el);
+    const mm=miniMap(sg); if(mm){ slot.appendChild(mm.el); mm.fit(); }
     else slot.innerHTML=`<div class="mapnote" style="font-size:13px">${hasKey()?"Karte wird geladen …":"Keine Karte ohne Google-Schlüssel"}</div>`;
   });
-  L.querySelectorAll("[data-show]").forEach(b=>b.onclick=(e)=>{ e.preventDefault(); const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s; if(!s) return; if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); go("tag/"+s.day); setTimeout(()=>map&&fitTo([{lat:s.lat,lng:s.lng}].concat(dayPts(s.day).slice(0,1))),150); });
+  L.querySelectorAll("[data-show]").forEach(b=>b.onclick=(e)=>{ e.preventDefault(); const s=(chatLog.find(x=>x.s&&x.s.key===b.dataset.show)||{}).s; if(!s) return; if(!suggestions.includes(s)) suggestions.push(s); showSuggMarkers(); sugOpen=false; go("tag/"+s.day); const os=chatLog.filter(x=>x.who==="sugg"&&!x.s.done&&x.s.day===s.day).map(x=>({lat:x.s.lat,lng:x.s.lng})); setTimeout(()=>map&&fitTo(os.concat(dayPts(s.day))),350); });
   const v=$("view"); v.scrollTop=v.scrollHeight;
 }
 // Eigene kleine Karte je Vorschlag, bleibt erhalten, solange der Vorschlag offen ist
 const miniMaps={};
 function miniMap(sg){
-  if(miniMaps[sg.key]) return miniMaps[sg.key];
+  const opts=chatLog.filter(m=>m.who==="sugg"&&m.s.g&&m.s.g===sg.g&&!m.s.done).map(m=>m.s);
+  const group=opts.length?opts:[sg], key=sg.g||sg.key;
+  if(miniMaps[key]){ miniMaps[key].fit(); return miniMaps[key]; }
   if(!map||!AdvancedMarker) return null;
   const el=document.createElement("div"); el.style.cssText="position:absolute;inset:0";
-  const mm=new google.maps.Map(el,{center:{lat:sg.lat,lng:sg.lng},zoom:11,mapId:"DEMO_MAP_ID",disableDefaultUI:true,zoomControl:true,gestureHandling:"cooperative",clickableIcons:false});
-  const d=dayOf(sg.day), here={lat:sg.lat,lng:sg.lng};
-  const l=lines[sg.day];
-  if(l&&l.pts.length) new google.maps.Polyline({map:mm,path:l.pts,strokeColor:"#C9592A",strokeWeight:5,clickable:false});
+  const mm=new google.maps.Map(el,{center:{lat:sg.lat,lng:sg.lng},zoom:13,mapId:"DEMO_MAP_ID",disableDefaultUI:true,zoomControl:true,gestureHandling:"cooperative",clickableIcons:false});
+  const d=dayOf(sg.day), l=lines[sg.day];
+  if(l&&l.pts.length) new google.maps.Polyline({map:mm,path:l.pts,strokeColor:"#C9592A",strokeWeight:4,strokeOpacity:.8,clickable:false});
   const dayPlaces=d?orderedPlaces(d).filter(p=>p.cat!=="park"):[];
   dayPlaces.forEach(p=>{ const e=document.createElement("div"); const c=CAT[p.cat]||CAT.kultur; e.className="pinw"; e.style.setProperty("--c",c.color); e.style.transform="scale(.75)"; e.textContent=c.icon; new AdvancedMarker({map:mm,position:{lat:p.lat,lng:p.lng},content:e,title:p.name}); });
-  // Ausschnitt: Vorschlag plus das nahe Stück der Route, nicht der ganze Tag
-  const km=(a,b)=>{ const R=6371,dLa=(b.lat-a.lat)*Math.PI/180,dLo=(b.lng-a.lng)*Math.PI/180,x=Math.sin(dLa/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); };
-  const cand=(l&&l.pts.length?l.pts:[]).concat(dayPlaces.map(p=>({lat:p.lat,lng:p.lng})));
-  let near=cand.filter(p=>km(here,p)<=12);
-  if(near.length<2) near=cand.slice().sort((a,b)=>km(here,a)-km(here,b)).slice(0,2).filter(p=>km(here,p)<=40);
-  const pts=[here].concat(near);
-  const se=document.createElement("div"); se.className="spin";
-  new AdvancedMarker({map:mm,position:{lat:sg.lat,lng:sg.lng},content:se,title:sg.name,zIndex:999});
-  setTimeout(()=>{ const b=new google.maps.LatLngBounds(); pts.forEach(p=>b.extend(p)); if(pts.length===1){ b.extend({lat:sg.lat+.004,lng:sg.lng+.006}); b.extend({lat:sg.lat-.004,lng:sg.lng-.006}); } mm.fitBounds(b,{top:28,left:28,right:28,bottom:28}); google.maps.event&&google.maps.event.addListenerOnce&&google.maps.event.addListenerOnce(mm,"idle",()=>{ if(mm.getZoom()>14) mm.setZoom(14); if(mm.getZoom()<9) mm.setZoom(9); }); },50);
-  return miniMaps[sg.key]={el,map:mm};
+  group.forEach(o=>new AdvancedMarker({map:mm,position:{lat:o.lat,lng:o.lng},content:suggPin(o),title:o.name,zIndex:999}));
+  // Ausschnitt: alle Optionen plus die nahen Orte des Tages
+  const here=group.map(o=>({lat:o.lat,lng:o.lng}));
+  const near=dayPlaces.map(p=>({lat:p.lat,lng:p.lng})).filter(p=>here.some(h=>kmBetween(h,p)<=6));
+  const pts=here.concat(near);
+  const fit=()=>setTimeout(()=>{ if(!el.isConnected) return; const b=new google.maps.LatLngBounds(); pts.forEach(p=>b.extend(p)); if(pts.length===1){ b.extend({lat:pts[0].lat+.004,lng:pts[0].lng+.006}); b.extend({lat:pts[0].lat-.004,lng:pts[0].lng-.006}); } mm.fitBounds(b,{top:30,left:30,right:30,bottom:30}); google.maps.event&&google.maps.event.addListenerOnce(mm,"idle",()=>{ if(mm.getZoom()>16) mm.setZoom(16); }); },80);
+  return miniMaps[key]={el,map:mm,fit};
 }
 function renderQuick(){
   const q=!PLAN.days.length?(chatLog.length?["Passt so, leg es an","Lieber gemütlicher","Mehr Küste, weniger Stadt"]:["Ein Wochenende in Triest, mit dem Zug","Eine Woche Kreta mit fester Basis","Roadtrip durch Schottland, 10 Tage"])
