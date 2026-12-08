@@ -222,7 +222,7 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .tkmenu .dd{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
 .tkmenu .dd button{width:36px;height:36px;border-radius:18px;border:1.5px solid var(--ink);background:none;font:700 15px Archivo,Arial,sans-serif;color:var(--ink);cursor:pointer}
 .tkmenu .dd button.cur{opacity:.3;pointer-events:none}
-.tkmenu .row{display:flex;gap:6px;flex-wrap:wrap}.tkmenu .row button{flex:1;min-width:90px;height:40px;border-radius:20px;border:1.5px solid var(--ink);background:none;font-weight:700;font-size:14px;color:var(--ink);cursor:pointer}
+.tkmenu .row{display:flex;gap:6px;flex-wrap:wrap;border-bottom:0;padding:0}.tkmenu .row button{flex:1;min-width:90px;height:40px;border-radius:20px;border:1.5px solid var(--ink);background:none;font-weight:700;font-size:14px;color:var(--ink);cursor:pointer}
 .pdot{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font:800 13px Archivo,Arial,sans-serif;flex:none}
 .crow{display:flex;align-items:center;gap:10px;padding:12px;background:var(--ticket);border-radius:12px;margin-top:8px;text-decoration:none;color:var(--ink)}
 .seg2{display:flex;gap:6px;margin-top:12px}.seg2 a{flex:1;height:40px;display:grid;place-items:center;border-radius:20px;border:1.5px solid var(--ink);text-decoration:none;color:var(--ink);font-weight:700;font-size:15px}.seg2 a.on{background:var(--ink);color:var(--ticket)}
@@ -324,7 +324,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "8.12. 18:40";
+const VERSION = "8.12. 18:50";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -2377,6 +2377,7 @@ function bindGestures(){
     initWheels($("legmenu"));
     const gapTime=()=>{ const d=dayOf(r.n), [wa,we]=dayWindow(d), st=(d.stops||[]).filter(byId), k=st.indexOf(legMenu);
       const span=Math.max(60,we-wa), t=wa+Math.round(span*(k+1)/Math.max(2,st.length)/30)*30; return Math.min(we-60,Math.max(wa,t)); };
+    const lst=$("lgstop"); if(lst) lst.onclick=()=>{ legType=null; legSub=legSub&&legSub.k==="stop"?null:{k:"stop"}; render(true); setTimeout(()=>{ const m=$("legmenu"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },80); };
     const lpz=$("lgpause"); if(lpz) lpz.onclick=()=>{ const d=dayOf(r.n); legType=null; legSub=legSub&&legSub.k==="pause"?null:{k:"pause",m:(d.pauses||{})[legMenu]||30}; render(true); setTimeout(()=>{ const m=$("pzok"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },80); };
     const lbk=$("lgblock"); if(lbk) lbk.onclick=()=>{ legType=null; const f=gapTime(); legSub=legSub&&legSub.k==="block"?null:{k:"block",from:f,to:f+60,label:""}; render(true); setTimeout(()=>{ const m=$("bkok"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },80); };
     ["pzh","pzm"].forEach(id=>{ const w=$(id); if(w) w.onwheelset=()=>{ legSub.m=wheelVal("pzh")*60+wheelVal("pzm"); }; });
@@ -2397,7 +2398,7 @@ function bindGestures(){
       setTimeout(()=>{ const m=$("legmenu"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },60); });
     const gapOf=()=>{ const d=dayOf(r.n), st=(d.stops||[]).filter(byId), a=byId(legMenu), b=byId(st[st.indexOf(legMenu)+1]);
       return {day:r.n,after:legMenu,between:[a&&a.name,b&&b.name],lat:b?(a.lat+b.lat)/2:a.lat,lng:b?(a.lng+b.lng)/2:a.lng}; };
-    const lt=$("lgtype"); if(lt) lt.onclick=()=>{ legSub=null; legType=legType?null:{q:"",res:null}; render(true); setTimeout(()=>{ const q=$("lgq"); if(q){ q.focus(); q.scrollIntoView({block:"center",behavior:"smooth"}); } },80); };
+    const lt=$("lgtype"); if(lt) lt.onclick=()=>{ legType=legType?null:{q:"",res:null}; render(true); setTimeout(()=>{ const q=$("lgq"); if(q){ q.focus(); q.scrollIntoView({block:"center",behavior:"smooth"}); } },80); };
     const doSearch=async()=>{ const q=$("lgq"); if(!q||!q.value.trim()) return; const G=gapOf(); legType={q:q.value.trim(),busy:true}; render(true);
       try{ const res=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":API_KEY,"X-Goog-FieldMask":"places.displayName,places.location,places.types,places.formattedAddress,places.primaryTypeDisplayName"},
           body:JSON.stringify({textQuery:legType.q,languageCode:"de",maxResultCount:4,locationBias:{circle:{center:{latitude:G.lat,longitude:G.lng},radius:20000}}})});
@@ -2507,11 +2508,11 @@ function initWheels(root){ (root||document).querySelectorAll(".wheel").forEach(w
 function legMenuHtml(d,a,b){
   const cur=(d.pauses||{})[a.id];
   return `<div class="tkmenu" id="legmenu" style="position:relative"><div class="over" style="padding-right:30px">ZWISCHEN „${esc(a.name)}“ UND „${esc(b?b.name:"")}“</div>
-    <div style="font-size:14px;font-weight:700;margin-top:8px">Stopp einfügen</div>
-    <div class="row" style="margin:6px 0 ${legType?"8px":"12px"};display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="lgmap">Auf der Karte</button><button id="lgtype"${legType?' style="background:var(--ink);color:var(--ticket)"':""}>Eintippen</button><button id="lgfoto">Foto oder Bild</button><button id="lgadd">Lotse fragen</button></div>
+    <div class="row" style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px"><button id="lgstop"${legSub&&legSub.k==="stop"?' style="background:var(--ink);color:var(--ticket)"':""}>Stopp</button><button id="lgpause"${legSub&&legSub.k==="pause"?' style="background:var(--ink);color:var(--ticket)"':""}>${cur?fmtMin(cur):"Pause"}</button><button id="lgblock"${legSub&&legSub.k==="block"?' style="background:var(--ink);color:var(--ticket)"':""}>Zeit</button></div>
+    ${legSub&&legSub.k==="stop"?`<div style="margin-top:10px">
+    <div class="row" style="margin:0 0 ${legType?"8px":"0"};display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="lgmap">Auf der Karte</button><button id="lgtype"${legType?' style="background:var(--ink);color:var(--ticket)"':""}>Eintippen</button><button id="lgfoto">Foto oder Bild</button><button id="lgadd">Lotse fragen</button></div>
     ${legType?`<div style="display:flex;gap:6px;margin-bottom:8px"><input id="lgq" enterkeyhint="search" placeholder="Name oder Adresse" value="${esc(legType.q||"")}" style="flex:1;min-width:0;height:42px;border:1.5px solid var(--line);border-radius:21px;padding:0 14px;font-size:16px;background:#fff"><button id="lgsearch" class="btn pri" style="height:42px;font-size:14px;padding:0 14px">Suchen</button></div>
-      <div id="lgres">${legType.busy?`<div style="font-size:14px;color:var(--muted);padding:4px 2px">Suche …</div>`:legType.err?`<div style="font-size:14px;color:var(--muted);padding:4px 2px">${esc(legType.err)}</div>`:(legType.res||[]).map((x,k)=>`<button data-lgpick="${k}" style="display:flex;width:100%;text-align:left;gap:8px;align-items:flex-start;border:0;border-top:1px dashed var(--line);background:none;padding:8px 2px;cursor:pointer;color:var(--ink)"><span style="flex:1;min-width:0"><b style="font-size:15px">${esc(x.name)}</b><span style="display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc([x.kind,x.addr].filter(Boolean).join(" · "))}</span></span><span style="font-weight:700;color:var(--acc);font-size:14px;padding-top:2px">Einfügen</span></button>`).join("")}</div>`:""}
-    <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="lgpause"${legSub&&legSub.k==="pause"?' style="background:var(--ink);color:var(--ticket)"':""}>${cur?`Pause ${fmtMin(cur)}`:"Pause"}</button><button id="lgblock"${legSub&&legSub.k==="block"?' style="background:var(--ink);color:var(--ticket)"':""}>Zeit blockieren</button></div>
+      <div id="lgres">${legType.busy?`<div style="font-size:14px;color:var(--muted);padding:4px 2px">Suche …</div>`:legType.err?`<div style="font-size:14px;color:var(--muted);padding:4px 2px">${esc(legType.err)}</div>`:(legType.res||[]).map((x,k)=>`<button data-lgpick="${k}" style="display:flex;width:100%;text-align:left;gap:8px;align-items:flex-start;border:0;border-top:1px dashed var(--line);background:none;padding:8px 2px;cursor:pointer;color:var(--ink)"><span style="flex:1;min-width:0"><b style="font-size:15px">${esc(x.name)}</b><span style="display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc([x.kind,x.addr].filter(Boolean).join(" · "))}</span></span><span style="font-weight:700;color:var(--acc);font-size:14px;padding-top:2px">Einfügen</span></button>`).join("")}</div>`:""}</div>`:""}
     ${legSub&&legSub.k==="pause"?`<div style="margin-top:10px;text-align:center">${durWheels("pz",legSub.m)}
       <div class="row" style="display:grid;grid-template-columns:${cur?"1fr 1fr":"1fr"};gap:6px"><button id="pzok" style="background:var(--acc);border-color:var(--acc);color:#fff">Pause einplanen</button>${cur?`<button id="pzdel">Pause entfernen</button>`:""}</div></div>`:""}
     ${legSub&&legSub.k==="block"?`<div style="margin-top:10px"><div style="display:flex;justify-content:center;gap:10px">${timeWheels("bkf",legSub.from,"VON")}${timeWheels("bkt",legSub.to,"BIS")}</div>
