@@ -193,6 +193,8 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .wheels .sep{font:700 22px "DM Mono",monospace;padding:0 2px}.wheels .unit{font-size:13px;color:var(--muted);padding:0 8px 0 2px}
 .wgroup{display:flex;flex-direction:column;align-items:center}.wgroup label{font:600 11px "DM Mono",monospace;color:var(--muted);letter-spacing:.06em}
 .tkmenu,#blockform,#rmhere,.mappick,#pzok,#bkok{scroll-margin-bottom:104px;scroll-margin-top:250px}
+#app:not(.floatbar) #testbadge{top:62px;bottom:auto;left:50%;transform:translateX(-50%)}
+#testbadge{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));left:16px;z-index:30;border:0;background:#2B6CB0;color:#fff;font:600 12px "DM Mono",monospace;letter-spacing:.04em;padding:5px 12px;border-radius:12px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap}
 .swwrap{position:relative}
 .swbg{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;padding:0 18px;color:#fff;font-weight:700;font-size:15px;background:#E9DDC9}
 .swbg button{margin-left:auto;height:100%;border:0;background:none;color:#fff;font:700 15px Archivo,Arial,sans-serif;padding:0 6px;cursor:pointer}
@@ -301,6 +303,7 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 <body>
 <div id="app">
   <div id="hdr"></div>
+  <button id="testbadge" style="display:none" aria-label="Testmodus – zu den Einstellungen"></button>
   <div id="view"></div>
   <div id="bar">
     <button class="rb" id="talk" title="Gesprächsmodus fürs Auto: Lotse liest vor und hört danach wieder zu" aria-label="Gesprächsmodus"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l1.6-4.3A2 2 0 0 1 8.5 5.4h7a2 2 0 0 1 1.9 1.3L19 11"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M6 17v2.5M18 17v2.5"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/></svg></button>
@@ -324,7 +327,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "8.12. 18:50";
+const VERSION = "8.12. 22:45";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -473,7 +476,35 @@ function asStore(x){
   if(x.places){ const t=ensureMeta(x); return {v:2,updated:t.updated||0,active:t.id,trips:[t],legacy:true}; }
   return null;
 }
+/* ---------- Testmodus (nur für Bauen und Vorführen): Kopie der Reise, vorgetäuschte Zeit und Standort ---------- */
+const LS_TEST="lotse:test:v1";
+let TEST=(()=>{ try{ return JSON.parse(lsGet(LS_TEST)||"null")||{on:false}; }catch(e){ return {on:false}; } })();
+const devOn=()=>lsGet("lotse:dev")==="1";
+function saveTest(){ lsSet(LS_TEST,JSON.stringify(TEST)); }
+function tripDayDate(t,n){ const d=parseD(t.start); d.setDate(d.getDate()+n-1); return d; }
+function appNow(){ if(!TEST.on) return new Date(); return new Date(TEST.base+(Date.now()-TEST.setAt)); }
+function testDay(){ if(!TEST.on) return 0; const t=TEST.trip, now=appNow(); for(const d of t.days){ const a=tripDayDate(t,d.n); if(a.toDateString()===now.toDateString()) return d.n; } return 0; }
+function setTestTime(n,min){ const d=tripDayDate(TEST.trip,n); d.setHours(Math.floor(min/60),min%60,0,0); TEST.base=d.getTime(); TEST.setAt=Date.now(); saveTest(); }
+function startTest(){
+  const orig=PLAN; if(!orig||!orig.days.length||!orig.start){ toast("Diese Reise hat noch keine Tage"); return; }
+  const copy=JSON.parse(JSON.stringify(orig)); copy.id="test-"+orig.id; copy.test=true; copy.title=orig.title;
+  TEST={on:true,orig:orig.id,trip:copy,pos:null,posLabel:""}; setTestTime(1,9*60);
+  lsSet(LS_CHAT+":"+copy.id,""); resetMapState(); PLAN=copy; loadChat(); saveTest(); toast("Testmodus läuft – dein Original bleibt unberührt");
+}
+function restartTest(){ const o=STORE.trips.find(t=>t.id===TEST.orig); if(!o) return endTest(); const keepDay=testDay()||1, keepMin=appNow().getHours()*60+appNow().getMinutes();
+  const copy=JSON.parse(JSON.stringify(o)); copy.id="test-"+o.id; copy.test=true; TEST.trip=copy; TEST.pos=null; TEST.posLabel=""; setTestTime(keepDay,keepMin);
+  lsSet(LS_CHAT+":"+copy.id,""); resetMapState(); PLAN=copy; loadChat(); saveTest(); toast("Kopie ist wieder frisch"); }
+function endTest(silent){ const orig=TEST.orig; lsSet(LS_CHAT+":test-"+orig,""); TEST={on:false}; saveTest(); resetMapState(); activate(orig||STORE.active); loadChat(); if(!silent) toast("Testmodus beendet"); }
+function testBadge(){ const b=$("testbadge"); if(!b) return; if(!TEST.on){ b.style.display="none"; return; }
+  const n=testDay(), t=appNow(); b.style.display="block"; b.textContent=`TEST · ${n?"Tag "+n:t.toLocaleDateString("de-AT")} · ${t.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}`; }
+setInterval(testBadge,20000);
+let posMarker=null;
+function showPos(){ try{ if(!map||!window.AdvancedMarker) return; const p=TEST.on&&TEST.pos;
+  if(!p){ if(posMarker){ posMarker.map=null; posMarker=null; } return; }
+  if(!posMarker){ const el=document.createElement("div"); el.style.cssText="width:18px;height:18px;border-radius:9px;background:#2B6CB0;border:3px solid #fff;box-shadow:0 0 0 6px rgba(43,108,176,.25)"; posMarker=new AdvancedMarker({map,position:p,content:el,zIndex:999}); }
+  else { posMarker.position=p; posMarker.map=map; } }catch(e){} }
 function activate(id){
+  if(TEST.on&&TEST.trip&&id===TEST.trip.id){ PLAN=TEST.trip; return; }
   PLAN=STORE.trips.find(t=>t.id===id)||STORE.trips[0]; STORE.active=PLAN.id;
 }
 function saveLocal(){ lsSet(LS_STORE,JSON.stringify(STORE)); }
@@ -484,7 +515,7 @@ function adoptServer(s){
     if(i<0) STORE.trips.push(a); else if((a.updated||0)>(STORE.trips[i].updated||0)) STORE.trips[i]=a; else return false;
     return true;
   }
-  if((s.updated||0)>(STORE.updated||0)){ const cur=PLAN&&PLAN.id; STORE=s; activate(s.trips.find(t=>t.id===cur)?cur:s.active); return true; }
+  if((s.updated||0)>(STORE.updated||0)){ const cur=PLAN&&PLAN.id; STORE=s; if(TEST.on) PLAN=TEST.trip; else activate(s.trips.find(t=>t.id===cur)?cur:s.active); return true; }
   return false;
 }
 async function loadPlan(){
@@ -492,7 +523,7 @@ async function loadPlan(){
   try{ local=asStore(JSON.parse(lsGet(LS_STORE)||"null")); }catch(e){}
   if(!local){ try{ local=asStore(JSON.parse(lsGet(LS_PLAN)||"null")); }catch(e){} if(local) delete local.legacy; }
   STORE=local||{v:2,updated:0,active:TRIP.id,trips:[defaultPlan()]};
-  activate(STORE.active); loadChat();
+  activate(TEST.on&&TEST.trip?TEST.trip.id:STORE.active); loadChat();
   setSync("local");
   if(!serverOn()) return;
   try{
@@ -504,6 +535,7 @@ async function loadPlan(){
 }
 let saveT=null, saving=false;
 function savePlan(now){
+  if(TEST.on&&PLAN===TEST.trip){ PLAN.updated=Date.now(); saveTest(); return; }
   PLAN.updated=STORE.updated=Date.now(); saveLocal();
   if(!serverOn()){ setSync("local"); return; }
   clearTimeout(saveT); saving=true;
@@ -523,6 +555,7 @@ function resetMapState(){
   suggMarkers.forEach(m=>m.map=null); suggMarkers=[]; suggestions=[]; selId=null;
 }
 function switchTrip(id){
+  if(TEST.on) endTest(true);
   if(PLAN&&PLAN.id===id) return;
   resetMapState(); activate(id); saveLocal(); loadChat();
   syncMarkers(); showSuggMarkers(); syncRoutes();
@@ -733,6 +766,7 @@ function placeMap(fitWhat){
   }
   slot.prepend(MAPEL);
   if(mapFull&&slot.classList.contains("sticky")) applyFull(slot); else mapSmall();
+  showPos();
   refresh();
   if(fitWhat) fitTo(fitWhat);
 }
@@ -816,6 +850,7 @@ function strip(active){
   return `<div class="strip"><a class="ov${active==="all"?" on":""}" href="#/reise">${I.grid} Übersicht</a><div class="days">${ds}</div></div>`;
 }
 function setBar(ph,chat){
+  testBadge();
   if(chat&&!pendingImg) ph="Schreib Lotse …";
   $("app").classList.toggle("floatbar",!chat); showCtxChip();
   $("cin").placeholder=ph; $("talk").style.display=chat&&SR&&(!STORE||settings().autoKnopf)?"grid":"none"; $("chatb").style.display=chat?"none":"grid";
@@ -1713,13 +1748,13 @@ const chatData=()=>({convo,log:chatLog,archive:chatArchive,last:chatLast,rev:cha
 function saveChat(touch){
   if(chatLog.length>80) chatLog=chatLog.slice(-80); if(touch) chatLast=Date.now(); chatRev=Date.now();
   lsSet(chatKeyOf(PLAN.id),JSON.stringify(chatData()));
-  if(!serverOn()||chatSyncOff) return;
+  if(!serverOn()||chatSyncOff||PLAN.test) return;
   const id=PLAN.id, body=JSON.stringify(chatData()); clearTimeout(chatSaveT);
   chatSaveT=setTimeout(()=>api("/gespraeche?reise="+encodeURIComponent(id),{method:"PUT",body}).catch(e=>{ if(e.status===404) chatSyncOff=true; }),1500);
 }
 // Gespräche auf allen Geräten: der neuere Stand gewinnt
 async function pullChat(){
-  if(!serverOn()||chatSyncOff||busy||!PLAN) return;
+  if(!serverOn()||chatSyncOff||busy||!PLAN||PLAN.test) return;
   const id=PLAN.id;
   try{
     const c=await api("/gespraeche?reise="+encodeURIComponent(id));
@@ -1827,7 +1862,7 @@ ${days}
 
 Von der App geprüft (verlässlich, nimm das statt eigener Vermutungen): ${(()=>{ const gs=planDuplicates(); return gs.length?"Doppelt im Plan: "+gs.map(g=>dupText(g)+" – ids "+[g.keep,...g.dup].map(p=>p.id).join(", ")).join("; ")+". Zum Entfernen remove_place mit der id des späteren Eintrags; steht ein Eintrag an mehreren Tagen, mit move_place auf einen Tag setzen.":"Keine doppelten Orte im Plan."; })()} Stopps je Tag: ${PLAN.days.map(d=>`Tag ${d.n}: ${dayCount(d)}${dayTooFull(d)?" (zu voll)":dayTooEmpty(d)?" (Platz für mehr)":""}`).join(", ")}.
 
-Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}. Die Person sieht gerade: ${ctxLabel()}.
+${TEST.on?`TESTMODUS (Vorführung, die Person ist nicht wirklich unterwegs; spiel mit, als wäre es echt): Es ist ${appNow().toLocaleDateString("de-AT")} ${appNow().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}${testDay()?`, also Reisetag ${testDay()}`:""}. Standort: ${TEST.pos?TEST.posLabel+` (${TEST.pos.lat.toFixed(4)}, ${TEST.pos.lng.toFixed(4)})`:"unbekannt"}.`:`Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}.`} Die Person sieht gerade: ${ctxLabel()}.
 
 WICHTIG: Der Plan oben und die Prüfung der App sind der aktuelle, vollständige Stand. Du kannst den Plan immer vollständig lesen. Fragt die Person, ob etwas doppelt ist, antworte klar mit dem Ergebnis der App-Prüfung (${planDuplicates().length?"es gibt Doppelte, siehe oben":"es ist nichts doppelt"}), ohne Vorbehalt. Hast du dich früher im Gespräch anders geäußert, gilt jetzt dieser Stand; sag das kurz.`;
 }
@@ -1884,7 +1919,41 @@ function renderEinstellungen(){
     <div class="setrow"><div style="flex:1"><div class="st1">Tipps für Gesten</div><div class="st2">Kurze Hinweise beim ersten Mal, z. B. für die Präsentation</div></div><button class="btn" id="tipsreset" style="height:36px;font-size:13px;padding:0 12px">Wieder zeigen</button></div>
     <div class="card"><div class="st1">${pw?"Mit Lotse verbunden":"Nicht verbunden"}</div><div class="st2">Abmelden löscht das Passwort und alle Reisen und Gespräche auf diesem Gerät. Beim Vermittler bleibt alles gespeichert; nach dem nächsten Anmelden ist es wieder da. Gut für fremde Rechner.</div>
       ${pw?`<button class="btn" id="logout" style="margin-top:10px;height:42px;font-size:15px;color:#8A2F1C">Abmelden</button>`:`<a class="btn pri" href="#/chat" style="margin-top:10px;height:42px;font-size:15px">Anmelden</a>`}</div>
-    <div class="foot">Lotse-Version ${VERSION}</div>`;
+    ${devOn()||TEST.on?testSection():""}
+    <div class="foot" id="verfoot" style="user-select:none">Lotse-Version ${VERSION}</div>`;
+}
+function testSection(){
+  if(!TEST.on) return `<div class="label" id="testsec">VORFÜHRUNG · TESTMODUS</div>
+    <div class="card"><div class="st2">Spielt „Unterwegs“ mit einer <b>Kopie</b> der Reise durch: Zeit und Standort sind vorgetäuscht, dein Original bleibt unberührt. Für Tests und die Präsentation.</div>
+    <button class="btn pri" id="tston" style="width:100%;margin-top:10px;height:42px;font-size:15px">Testmodus starten mit „${esc(PLAN.title)}“</button>
+    <button class="btn" id="tsthide" style="width:100%;margin-top:8px;height:38px;font-size:13px;border-color:transparent">Diesen Bereich ausblenden</button></div>`;
+  const t=TEST.trip, n=testDay()||1, d=t.days.find(x=>x.n===n)||t.days[0], now=appNow(), min=now.getHours()*60+now.getMinutes();
+  const st=orderedPlaces(d).filter(p=>p.lat!=null);
+  const opts=[`<option value="">kein Standort</option>`].concat(st.flatMap((p,i)=>[`<option value="at:${p.id}"${TEST.posLabel===`bei ${p.name}`?" selected":""}>bei ${esc(p.name)}</option>`].concat(st[i+1]?[`<option value="go:${p.id}"${TEST.posLabel===`unterwegs von ${p.name} nach ${st[i+1].name}`?" selected":""}>unterwegs: ${esc(p.name)} → ${esc(st[i+1].name)}</option>`]:[])));
+  return `<div class="label" id="testsec">VORFÜHRUNG · TESTMODUS LÄUFT</div>
+    <div class="card"><div class="st2">Kopie von „${esc(t.title)}“. Änderungen bleiben in der Kopie.</div>
+      <div class="over" style="margin-top:12px">TAG</div>
+      <div class="dd" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px">${t.days.map(x=>`<button data-tday="${x.n}" style="width:36px;height:36px;border-radius:18px;border:1.5px solid var(--ink);font:700 15px Archivo,Arial,sans-serif;cursor:pointer;${x.n===n?"background:var(--ink);color:var(--ticket)":"background:none;color:var(--ink)"}">${x.n}</button>`).join("")}</div>
+      <div class="over" style="margin-top:10px">UHRZEIT</div>
+      <div style="display:flex;align-items:center;gap:10px">${timeWheels("tst",min,"")}<div style="display:flex;flex-direction:column;gap:6px;flex:1"><button class="btn" id="tstset" style="height:38px;font-size:14px">Uhrzeit setzen</button><div style="display:flex;gap:6px"><button class="btn" data-tadd="15" style="flex:1;height:36px;font-size:13px;padding:0">+15 min</button><button class="btn" data-tadd="60" style="flex:1;height:36px;font-size:13px;padding:0">+1 h</button></div></div></div>
+      <div class="over" style="margin-top:10px">STANDORT</div>
+      <select id="tstpos" style="width:100%;height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 10px;font-size:15px;background:#fff;margin-top:6px">${opts.join("")}</select>
+      <div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="tstre" style="flex:1;height:40px;font-size:14px">Neu starten</button><button class="btn" id="tstoff" style="flex:1;height:40px;font-size:14px;color:#8A2F1C">Beenden</button></div></div>`;
+}
+function bindTest(){
+  const f=$("verfoot"); if(f){ let n=0,t=null; f.onclick=()=>{ n++; clearTimeout(t); t=setTimeout(()=>n=0,1500); if(n>=5&&!devOn()){ lsSet("lotse:dev","1"); toast("Vorführ-Einstellungen sind sichtbar"); render(true); } }; }
+  const on=$("tston"); if(on) on.onclick=()=>{ startTest(); render(true); };
+  const hide=$("tsthide"); if(hide) hide.onclick=()=>{ lsSet("lotse:dev",""); render(true); };
+  initWheels($("testsec")&&$("testsec").nextElementSibling);
+  document.querySelectorAll("[data-tday]").forEach(b=>b.onclick=()=>{ const m=appNow().getHours()*60+appNow().getMinutes(); setTestTime(+b.dataset.tday,m); TEST.pos=null; TEST.posLabel=""; saveTest(); render(true); });
+  const ts=$("tstset"); if(ts) ts.onclick=()=>{ setTestTime(testDay()||1,wheelVal("tsth")*60+wheelVal("tstm")); render(true); toast("Uhrzeit gesetzt"); };
+  document.querySelectorAll("[data-tadd]").forEach(b=>b.onclick=()=>{ TEST.base+= +b.dataset.tadd*60000; saveTest(); render(true); });
+  const sp=$("tstpos"); if(sp) sp.onchange=()=>{ const v=sp.value; if(!v){ TEST.pos=null; TEST.posLabel=""; }
+    else { const [k,id]=v.split(":"), d=TEST.trip.days.find(x=>x.n===(testDay()||1)), st=orderedPlaces(d).filter(p=>p.lat!=null), i=st.findIndex(p=>p.id===id), a=st[i], b=st[i+1];
+      if(k==="at"){ TEST.pos={lat:a.lat,lng:a.lng}; TEST.posLabel=`bei ${a.name}`; } else { TEST.pos={lat:(a.lat+b.lat)/2,lng:(a.lng+b.lng)/2}; TEST.posLabel=`unterwegs von ${a.name} nach ${b.name}`; } }
+    saveTest(); showPos(); toast(TEST.posLabel||"Kein Standort"); };
+  const re=$("tstre"); if(re) re.onclick=()=>{ restartTest(); render(true); };
+  const off=$("tstoff"); if(off) off.onclick=()=>{ endTest(); render(true); };
 }
 /* ---------- Datensicherung: frühere Stände ---------- */
 let SICH={liste:null,err:"",stand:{},armed:null,undo:null};
@@ -1947,6 +2016,7 @@ function bindSicherungen(){
     savePlan(true); render(true); toast("Rückgängig gemacht"); };
 }
 function bindEinstellungen(){
+  bindTest();
   const tr=$("tipsreset"); if(tr) tr.onclick=()=>{ lsSet("lotse:tips:v1","[]"); toast("Tipps kommen wieder"); };
   document.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{ const v=b.dataset.val; setSetting(b.dataset.set,isNaN(+v)?v:+v); render(true); });
   document.querySelectorAll("[data-tog]").forEach(b=>b.onclick=()=>{ if(b.disabled) return; const k=b.dataset.tog; setSetting(k,!settings()[k]); render(true); });
@@ -2884,6 +2954,7 @@ document.addEventListener("input",e=>{ const t=e.target; if(!t.matches||!t.match
 });
 $("cin").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); sendInput(); } });
 $("sendb").onclick=sendInput;
+$("testbadge").onclick=()=>{ go("einstellungen"); setTimeout(()=>{ const t=$("testsec"); if(t) t.scrollIntoView({block:"start",behavior:"smooth"}); },150); };
 $("chatb").onclick=()=>{ $("chatb").classList.remove("new"); ctxFromRoute(); ctxShown=true; go("chat"); setTimeout(()=>$("cin").focus(),120); };
 $("mic").addEventListener("click",ctxFromRoute,true);
 
