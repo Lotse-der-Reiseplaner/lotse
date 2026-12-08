@@ -315,7 +315,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "8.12. 17:30";
+const VERSION = "8.12. 18:00";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -774,6 +774,7 @@ function parseRoute(){
   if(h[0]==="leute") return {name:"leute"};
   if(h[0]==="wuensche") return {name:"wuensche"};
   if(h[0]==="einstellungen") return {name:"einstellungen"};
+  if(h[0]==="sicherungen") return {name:"sicherungen",id:h[1]||""};
   if(h[0]==="hinweise") return {name:"hinweise"};
   if(h[0]==="eckdaten") return PLAN&&PLAN.days.length?{name:"eckdaten"}:{name:"neu",step:"verstanden"};
   if(h[0]==="kosten") return h[1]==="abrechnung"?{name:"kosten",tab:"abr"}:h[1]==="k"&&COSTCAT[h[2]]?{name:"kosten",cat:h[2]}:{name:"kosten"};
@@ -787,7 +788,7 @@ const navStack=[location.hash||"#/neu"];
 window.addEventListener("hashchange",()=>{
   const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
-  route=parseRoute(); if(route.name!=="tagedit") blockForm=null; if(route.name!=="tag"||(lastMoved&&route.n!==lastMoved.from)) lastMoved=null; if(route.name!=="tag"){ tkMenu=null; legMenu=null; } if(route.name!=="gespraeche") gMenu=null; if(!["tag","reise"].includes(route.name)) mapFull=false; mapPick=null; if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
+  route=parseRoute(); if(route.name!=="tagedit") blockForm=null; if(route.name!=="tag"||(lastMoved&&route.n!==lastMoved.from)) lastMoved=null; if(route.name!=="tag"){ tkMenu=null; legMenu=null; } if(route.name!=="gespraeche") gMenu=null; if(route.name!=="sicherungen"){ SICH.liste=null; SICH.stand={}; SICH.armed=null; SICH.undo=null; SICH.err=""; } if(!["tag","reise"].includes(route.name)) mapFull=false; mapPick=null; if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
 });
 function goBack(parent){ if(navStack.length>1) history.back(); else go(parent); }
 
@@ -968,6 +969,7 @@ function render(keepScroll){
   else if(r.name==="tagedit"){ hd=header("tag/"+r.n); h=renderTagAnpassen(dayOf(r.n)); setBar("z. B. „Ab 14 Uhr belegt“"); }
   else if(r.name==="hinweise"){ hd=header("reise"); h=renderHinweise(); setBar("Frag Lotse …"); }
   else if(r.name==="einstellungen"){ hd=header("reisen"); h=renderEinstellungen(); setBar("Frag Lotse …"); }
+  else if(r.name==="sicherungen"){ hd=header(r.id?"sicherungen":"einstellungen"); h=renderSicherungen(r); setBar("Frag Lotse …"); }
   else if(r.name==="eckdaten"){ hd=header("reise"); h=renderEckdaten(); setBar("z. B. „Erst ab 24.“"); }
   else if(r.name==="wuensche"){ hd=header("reise"); h=renderWuensche(); setBar("z. B. „Louvre ist für beide“"); }
   else if(r.name==="leute"){ hd=header("reise"); h=renderLeute(); setBar("z. B. „Ich reise mit Ana“"); }
@@ -1495,6 +1497,7 @@ function bindView(){
   bindGestures();
   if(route.name==="eckdaten") bindEckdaten();
   if(route.name==="einstellungen") bindEinstellungen();
+  if(route.name==="sicherungen") bindSicherungen();
   if(route.name==="leute") bindLeute();
   const nt=$("newtrip"); if(nt) nt.onclick=newTrip;
   const dt=$("deltrip"); if(dt) dt.onclick=()=>{ if(!dt.classList.contains("armed")){ dt.classList.add("armed"); dt.textContent="Wirklich löschen? Nochmal tippen"; dt.style.color="var(--acc)"; return; } deleteTrip(PLAN.id); };
@@ -1864,6 +1867,7 @@ function renderEinstellungen(){
     <div class="label">DATEN</div>
     <div class="card">
       <div class="setrow"><div style="flex:1"><div class="st1">Speicher</div><div class="st2">${syncLabel()}</div></div></div>
+      <a class="setrow" href="#/sicherungen" style="text-decoration:none;color:var(--ink)"><div style="flex:1"><div class="st1">Frühere Stände</div><div class="st2">Automatische Sicherung, höchstens alle 15 Minuten, die letzten 20. Eine Reise lässt sich einzeln zurückholen.</div></div><span style="font-size:20px">›</span></a>
       <div class="setrow"><div style="flex:1"><div class="st1">Standort</div><div class="st2">Nur solange Lotse sichtbar ist; bleibt am Handy. Kommt mit „Unterwegs“.</div></div></div>
       <div class="setrow"><div style="flex:1"><div class="st1">Fotos</div><div class="st2">Nur Wikipedia und Wikimedia Commons, mit Urheber und Lizenz</div></div><span class="tag">fix</span></div></div>
     <div class="label">DIESES GERÄT</div>
@@ -1871,6 +1875,66 @@ function renderEinstellungen(){
     <div class="card"><div class="st1">${pw?"Mit Lotse verbunden":"Nicht verbunden"}</div><div class="st2">Abmelden löscht das Passwort und alle Reisen und Gespräche auf diesem Gerät. Beim Vermittler bleibt alles gespeichert; nach dem nächsten Anmelden ist es wieder da. Gut für fremde Rechner.</div>
       ${pw?`<button class="btn" id="logout" style="margin-top:10px;height:42px;font-size:15px;color:#8A2F1C">Abmelden</button>`:`<a class="btn pri" href="#/chat" style="margin-top:10px;height:42px;font-size:15px">Anmelden</a>`}</div>
     <div class="foot">Lotse-Version ${VERSION}</div>`;
+}
+/* ---------- Datensicherung: frühere Stände ---------- */
+let SICH={liste:null,err:"",stand:{},armed:null,undo:null};
+function whenLabel(t){ const d=new Date(t), n=new Date(), hm=d.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});
+  const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(), diff=(day(n)-day(d))/864e5;
+  return diff===0?`heute ${hm}`:diff===1?`gestern ${hm}`:`${d.getDate()}.${d.getMonth()+1}. ${hm}`; }
+function tripsOf(st){ return Array.isArray(st&&st.trips)?st.trips:(st&&st.days?[{...st,id:st.id||"andalusien"}]:[]); }
+async function loadSich(id){
+  try{
+    if(id){ if(!SICH.stand[id]) SICH.stand[id]=await api("/sicherungen?id="+id); }
+    else SICH.liste=(await api("/sicherungen")).sicherungen||[];
+    SICH.err="";
+  }catch(e){ SICH.err=e.status===404&&!id?"Der Vermittler kann noch keine Sicherungen. Bitte die neue worker.js bei Cloudflare einfügen (Anleitung im Lotse-Dokument).":e.status===401?"Bitte zuerst bei Lotse anmelden.":"Gerade nicht erreichbar: "+e.message; }
+  if(route.name==="sicherungen") render(true);
+}
+function renderSicherungen(r){
+  if(!LOTSE_SERVER||!pw) return `<div class="titlebox"><div class="over">EINSTELLUNGEN</div><h1>Frühere Stände</h1></div><div class="card">Bitte zuerst bei Lotse anmelden, dann sind die Sicherungen hier.</div>`;
+  if(!r.id){
+    if(SICH.liste===null&&!SICH.err) setTimeout(()=>loadSich(),0);
+    const L=SICH.liste||[];
+    return `<div class="titlebox"><div class="over">EINSTELLUNGEN · DATENSICHERUNG</div><h1>Frühere Stände</h1>
+      <div style="font-size:14px;color:var(--muted);margin-top:4px">Der Vermittler hebt automatisch frühere Stände auf, höchstens alle 15 Minuten, die letzten 20. Gespräche mit Lotse sind nicht dabei.</div></div>
+      ${SICH.err?`<div class="card" style="background:#FFF1E4">${esc(SICH.err)}</div>`:SICH.liste===null?`<div class="card">Lade die Sicherungen …</div>`:!L.length?`<div class="card">Noch keine Sicherung. Die erste entsteht, sobald du nach dem Einfügen der neuen worker.js etwas änderst.</div>`:
+      L.map(x=>`<a class="card" href="#/sicherungen/${x.id}" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);margin-top:10px"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">${whenLabel(x.t)}</div><div style="font-size:13px;color:var(--muted);margin-top:2px">${(x.reisen||[]).map(t=>`${esc(t.titel)} · ${t.tage} T · ${t.orte} Orte`).join("<br>")||"–"}</div></div><span style="font-size:20px">›</span></a>`).join("")}`;
+  }
+  const st=SICH.stand[r.id], meta=(SICH.liste||[]).find(x=>x.id===r.id);
+  if(!st&&!SICH.err) setTimeout(()=>loadSich(r.id),0);
+  const head=`<div class="titlebox"><div class="over">FRÜHERER STAND</div><h1>${meta?whenLabel(meta.t):"Stand"}</h1><div style="font-size:14px;color:var(--muted);margin-top:4px">Hol eine Reise einzeln zurück. Die anderen Reisen bleiben, wie sie jetzt sind. Der jetzige Stand wird vorher gesichert.</div></div>`;
+  if(SICH.err) return head+`<div class="card" style="background:#FFF1E4">${esc(SICH.err)}</div>`;
+  if(!st) return head+`<div class="card">Lade diesen Stand …</div>`;
+  return head+tripsOf(st).map(t=>{
+    const now=STORE.trips.find(x=>x.id===t.id), np=now?(now.places||[]).length:0, nd=now?(now.days||[]).length:0;
+    const cmp=now?`Jetzt: ${nd} Tage · ${np} Orte`:"Diese Reise gibt es jetzt nicht mehr";
+    const same=now&&JSON.stringify(now.days)===JSON.stringify(t.days)&&JSON.stringify(now.places)===JSON.stringify(t.places);
+    return `<div class="card" style="margin-top:10px"><div style="font-weight:700;font-size:17px">${esc(t.title||"Reise")}</div>
+      <div style="font-size:14px;margin-top:2px">Damals: ${(t.days||[]).length} Tage · ${(t.places||[]).length} Orte</div>
+      <div style="font-size:13px;color:var(--muted)">${cmp}</div>
+      ${SICH.undo&&SICH.undo.id===t.id?`<div style="display:flex;align-items:center;gap:8px;margin-top:10px;background:#EEF5EF;border-radius:12px;padding:8px 10px"><div style="flex:1;font-size:14px">Zurückgeholt.</div><button class="btn" id="sichundo" style="height:36px;font-size:13px;padding:0 12px">Rückgängig</button></div>`:
+      same?`<div style="font-size:13px;margin-top:8px;color:var(--muted)">Gleich wie jetzt</div>`:
+      `<button class="btn${SICH.armed===t.id?" pri":""}" data-restore="${esc(t.id)}" style="width:100%;margin-top:10px;height:42px;font-size:15px">${SICH.armed===t.id?"Wirklich? Nochmal tippen":"Diese Reise zurückholen"}</button>`}</div>`;
+  }).join("");
+}
+function bindSicherungen(){
+  document.querySelectorAll("[data-restore]").forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.restore; if(SICH.armed!==id){ SICH.armed=id; render(true); return; }
+    SICH.armed=null; const st=SICH.stand[route.id], t=st&&tripsOf(st).find(x=>x.id===id); if(!t) return;
+    b.disabled=true; b.textContent="Hole zurück …";
+    try{ await api("/sicherungen",{method:"POST"}); }catch(e){ toast("Jetziger Stand konnte nicht extra gesichert werden"); }
+    const i=STORE.trips.findIndex(x=>x.id===id), before=i>=0?STORE.trips[i]:null, copy=JSON.parse(JSON.stringify(t));
+    if(i>=0) STORE.trips[i]=copy; else STORE.trips.push(copy);
+    SICH.undo={id,before};
+    const wasActive=PLAN&&PLAN.id===id; if(wasActive){ PLAN=copy; resetMapState(); }
+    savePlan(true); if(wasActive){ syncMarkers(); syncRoutes(); }
+    pendingNotes.push(`[Info: Die Reise „${copy.title}“ wurde aus einer früheren Sicherung zurückgeholt.]`);
+    render(true); toast(`„${copy.title}“ ist zurückgeholt`);
+  });
+  const u=$("sichundo"); if(u) u.onclick=()=>{ const U=SICH.undo; SICH.undo=null; if(!U) return; const i=STORE.trips.findIndex(x=>x.id===U.id);
+    if(U.before){ if(i>=0) STORE.trips[i]=U.before; } else if(i>=0) STORE.trips.splice(i,1);
+    if(PLAN&&PLAN.id===U.id){ PLAN=U.before||STORE.trips[0]; STORE.active=PLAN.id; resetMapState(); syncMarkers(); syncRoutes(); }
+    savePlan(true); render(true); toast("Rückgängig gemacht"); };
 }
 function bindEinstellungen(){
   const tr=$("tipsreset"); if(tr) tr.onclick=()=>{ lsSet("lotse:tips:v1","[]"); toast("Tipps kommen wieder"); };

@@ -6,6 +6,8 @@
 //               bleibt hier geheim und steht nie im Seitencode.
 //   2. /plan  – speichert den Reiseplan, damit Handy und Laptop denselben Stand haben.
 //   3. /gespraeche?reise=… – speichert die Gespräche mit Lotse je Reise, ebenfalls für alle Geräte.
+//   4. /sicherungen – frühere Stände der Reisen (Datensicherung). Höchstens alle 15 Minuten
+//               ein Stand, die letzten 20 bleiben, jeder höchstens 60 Tage.
 //
 // Einstellungen im Cloudflare-Dashboard (Worker → Settings → Variables and Secrets):
 //   ANTHROPIC_API_KEY  (Secret)  dein Claude-API-Schlüssel
@@ -80,9 +82,33 @@ export default {
         const body = await req.text();
         if (body.length > 500000) return json({ error: "Plan ist zu groß" }, 413);
         try { JSON.parse(body); } catch (e) { return json({ error: "Kein gültiger Plan" }, 400); }
+        // Datensicherung: den bisherigen Stand aufheben, bevor er überschrieben wird
+        try {
+          const alt = await env.LOTSE_KV.get("plan");
+          if (alt && alt !== body) await sichern(env, alt, false);
+        } catch (e) { /* Sicherung darf das Speichern nie verhindern */ }
         await env.LOTSE_KV.put("plan", body);
         return json({ ok: true });
       }
+    }
+
+    // ---- Datensicherung: Liste und einzelner Stand ----
+    if (url.pathname === "/sicherungen" && req.method === "GET") {
+      if (!env.LOTSE_KV) return json({ error: "Speicher LOTSE_KV ist nicht verbunden" }, 500);
+      const id = (url.searchParams.get("id") || "").replace(/[^0-9]/g, "");
+      if (id) {
+        const s = await env.LOTSE_KV.get("sicherung:" + id);
+        return s ? new Response(s, { headers: { ...cors, "Content-Type": "application/json" } }) : json({ error: "Diesen Stand gibt es nicht mehr" }, 404);
+      }
+      const liste = JSON.parse((await env.LOTSE_KV.get("sicherungen")) || "[]");
+      return json({ sicherungen: liste });
+    }
+    // Den jetzigen Stand sofort sichern (z. B. bevor ein alter Stand zurückgeholt wird)
+    if (url.pathname === "/sicherungen" && req.method === "POST") {
+      if (!env.LOTSE_KV) return json({ error: "Speicher LOTSE_KV ist nicht verbunden" }, 500);
+      const jetzt = await env.LOTSE_KV.get("plan");
+      if (jetzt) await sichern(env, jetzt, true);
+      return json({ ok: true });
     }
 
     // ---- Gespräch mit Claude ----
@@ -114,3 +140,27 @@ export default {
     return json({ error: "Unbekannte Adresse" }, 404);
   }
 };
+
+// Einen Stand aufheben. Ohne „sofort“ höchstens alle 15 Minuten, damit der Speicher
+// (gratis: 1000 Schreibvorgänge am Tag) nicht volläuft.
+async function sichern(env, body, sofort) {
+  const liste = JSON.parse((await env.LOTSE_KV.get("sicherungen")) || "[]");
+  const jetzt = Date.now();
+  if (!sofort && liste.length && jetzt - liste[0].t < 15 * 60 * 1000) return;
+  let reisen = [];
+  try {
+    const d = JSON.parse(body);
+    const trips = Array.isArray(d.trips) ? d.trips : (d.days ? [d] : []);
+    reisen = trips.map(t => ({
+      id: t.id || "", titel: (t.title || "Reise").slice(0, 60),
+      tage: (t.days || []).length, orte: (t.places || []).length
+    }));
+  } catch (e) {}
+  let n = jetzt; while (liste.some(x => x.id === String(n))) n++;
+  const id = String(n);
+  await env.LOTSE_KV.put("sicherung:" + id, body, { expirationTtl: 60 * 24 * 3600 });
+  liste.unshift({ id, t: jetzt, reisen });
+  const weg = liste.splice(20);
+  for (const w of weg) { try { await env.LOTSE_KV.delete("sicherung:" + w.id); } catch (e) {} }
+  await env.LOTSE_KV.put("sicherungen", JSON.stringify(liste));
+}
