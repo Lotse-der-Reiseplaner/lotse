@@ -129,8 +129,25 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 
 /* Untere Leiste */
 #bar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:var(--sand);border-top:1.5px solid var(--line)}
+#cinw{flex:1;min-width:0;position:relative;display:flex}
+#camb{position:absolute;right:5px;bottom:5px;width:40px;height:40px;border-radius:20px;border:0;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+#bar{position:relative}
+#chips{position:absolute;left:16px;right:16px;bottom:calc(100% + 8px);display:flex;gap:8px;justify-content:space-between;pointer-events:none}
+#app.floatbar #chips{display:none}
+#ctxchip,#imgchip{pointer-events:auto;min-width:0;display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--ticket);font-size:13px;font-weight:600;border-radius:14px;padding:4px 4px 4px 12px;max-width:calc(100% - 16px);white-space:nowrap}
+#imgchip{background:var(--acc);margin-left:auto;flex:none}
+#ctxchip span,#imgchip span{overflow:hidden;text-overflow:ellipsis}
+#ctxchip button,#imgchip button{width:24px;height:24px;border:0;background:none;color:inherit;font-size:16px;cursor:pointer;flex:none}
+#imgchip img{width:28px;height:28px;border-radius:6px;object-fit:cover}
+#app.floatbar #bar{position:absolute;right:0;bottom:0;background:none;border:0;padding:0 16px calc(16px + env(safe-area-inset-bottom));pointer-events:none;gap:12px;z-index:20}
+#app.floatbar #bar .rb{pointer-events:auto;box-shadow:0 4px 14px rgba(60,40,20,.3)}
+#app.floatbar #cinw,#app.floatbar #sendb{display:none!important}
+#app.floatbar #chatb{background:var(--ticket)}
+#app.floatbar #view{padding-bottom:96px}
+#app.floatbar #toast{bottom:96px}
+#livecap{position:absolute;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:21;background:var(--ticket);border:2px solid var(--acc);border-radius:16px;padding:12px 14px;font-size:16px;line-height:1.4;box-shadow:0 6px 20px rgba(60,40,20,.25)}
 #cin::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cin{flex:1;min-width:0;min-height:50px;max-height:120px;resize:none;border:1.5px solid var(--line);border-radius:25px;background:var(--ticket);padding:13px 16px;font-size:16px;line-height:1.4;outline:none}
+#cin{flex:1;min-width:0;padding-right:48px!important;min-height:50px;max-height:120px;resize:none;border:1.5px solid var(--line);border-radius:25px;background:var(--ticket);padding:13px 16px;font-size:16px;line-height:1.4;outline:none}
 #cin:focus{border-color:var(--acc)}
 .rb{flex:none;width:50px;height:50px;border-radius:25px;border:0;display:grid;place-items:center;cursor:pointer}
 #mic{background:var(--acc);color:#fff}
@@ -174,6 +191,8 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 #view.swdays{touch-action:pan-y;-webkit-user-select:none;user-select:none}
 @keyframes slinL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}@keyframes slinR{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
 #view.slL>*:not(.mapslot){animation:slinL .22s ease-out}#view.slR>*:not(.mapslot){animation:slinR .22s ease-out}
+.legadd{flex:none;width:30px;height:30px;margin-right:4px;border-radius:15px;border:1.5px dashed var(--route,#5B8A8A);background:var(--ticket);color:var(--ink);font:700 18px/1 Archivo,Arial,sans-serif;display:grid;place-items:center;cursor:pointer}
+.legadd.on{background:var(--ink);color:var(--ticket);border-style:solid}
 .leg{min-height:10px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .pause{display:flex;align-items:center;gap:8px;margin:8px 0 -2px 22px;font-size:14px;font-weight:700;color:var(--ink);background:#EFE3CF;border-radius:14px;padding:4px 4px 4px 12px;width:max-content}
 .pause button{width:28px;height:28px;border:0;background:none;color:#A2927A;font-size:18px;cursor:pointer}
@@ -277,10 +296,11 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
   <div id="bar">
     <button class="rb" id="talk" title="Gesprächsmodus fürs Auto: Lotse liest vor und hört danach wieder zu" aria-label="Gesprächsmodus"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l1.6-4.3A2 2 0 0 1 8.5 5.4h7a2 2 0 0 1 1.9 1.3L19 11"/><rect x="3" y="11" width="18" height="6" rx="2"/><path d="M6 17v2.5M18 17v2.5"/><circle cx="7.5" cy="14" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="14" r="1" fill="currentColor" stroke="none"/></svg></button>
     <button class="rb" id="chatb" aria-label="Zum Gespräch mit Lotse" title="Zum Gespräch"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
-    <textarea id="cin" rows="1" placeholder="Frag Lotse …" aria-label="Nachricht an Lotse"></textarea>
+    <div id="chips"><div id="ctxchip" style="display:none"></div><div id="imgchip" style="display:none"></div></div><div id="cinw"><textarea id="cin" rows="1" placeholder="Frag Lotse …" aria-label="Nachricht an Lotse"></textarea><button id="camb" aria-label="Bild oder Foto schicken" title="Bild, Foto oder Screenshot schicken"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><input type="file" id="camf" accept="image/*" hidden></div>
     <button class="rb" id="sendb" aria-label="Senden"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     <button class="rb" id="mic" aria-label="Sprechen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   </div>
+  <div id="livecap" style="display:none"></div>
   <div id="maphome"><div id="map"></div></div>
   <div id="toast"></div>
   <div id="busyov"><div class="loader"></div><div id="busyt">Lotse denkt nach …</div><div class="sm" id="busys"></div></div>
@@ -295,7 +315,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "7.12. 21:00";
+const VERSION = "8.12. 17:30";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -786,6 +806,8 @@ function strip(active){
   return `<div class="strip"><a class="ov${active==="all"?" on":""}" href="#/reise">${I.grid} Übersicht</a><div class="days">${ds}</div></div>`;
 }
 function setBar(ph,chat){
+  if(chat&&!pendingImg) ph="Schreib Lotse …";
+  $("app").classList.toggle("floatbar",!chat); showCtxChip();
   $("cin").placeholder=ph; $("talk").style.display=chat&&SR&&(!STORE||settings().autoKnopf)?"grid":"none"; $("chatb").style.display=chat?"none":"grid";
 }
 
@@ -878,7 +900,7 @@ function render(keepScroll){
       if(rmInline&&lastRemoved.after===p.id) list+=rmInline;
       if(pvs&&pvs.after===p.id){ list+=ghost; return; }
       if(i>=0&&i<stops.length-1){
-        list+=`<div class="leg" data-after="${p.id}">${ri&&ri.legs[i]?`${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}`:""}</div>`;
+        list+=`<div class="leg" data-after="${p.id}"><span style="flex:1">${ri&&ri.legs[i]?`${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}`:""}</span><button class="legadd${legMenu===p.id?" on":""}" data-legadd="${p.id}" aria-label="Zwischen diesen Stopps etwas einfügen" title="Stopp, Pause oder Zeit einfügen">+</button></div>`;
         const pz=(d.pauses||{})[p.id]; if(pz) list+=`<div class="pause">☕ Pause ${pz} min<button data-unpause="${p.id}" aria-label="Pause entfernen">×</button></div>`;
         if(legMenu===p.id) list+=legMenuHtml(d,p,byId(stops[i+1]));
       }
@@ -1762,6 +1784,7 @@ So arbeitest du:
 - Schlag nichts vor und trag nichts ein, was schon im Plan steht (auch nicht an einem anderen Tag); die App weist Doppeltes zurück. Ein Übernachtungsort darf mehrmals vorkommen (z. B. Start und Ende in derselben Stadt), die Programmpunkte dort sind aber an jedem Tag andere.
 - Löschen und Verschieben nur auf ausdrücklichen Wunsch. Nach jeder Änderung kurz bestätigen, was du gemacht hast.
 - Ist unklar, welcher Tag oder welcher Ort gemeint ist, frag kurz nach.
+- Bilder (Reiseführer-Seite, Buchungsbestätigung, Screenshot, Foto): Lies nur heraus, was zum Planen nötig ist: Orte, Datum, Uhrzeit, Dauer, Treffpunkt, Preis. Namen von Personen, Adressen von Personen, Telefonnummern, E-Mail-Adressen, Zahlungsdaten und Buchungsnummern übernimmst du nicht und wiederholst sie auch nicht (Buchungsnummer nur, wenn die Person es ausdrücklich will). Fasse zuerst kurz zusammen, was du gelesen hast. Orte aus Reiseführern oder Screenshots schlägst du mit suggest_places vor. Bei einer Buchung (Tour, Ticket, Termin) frag, ob du sie eintragen sollst; nach Ja: add_place am richtigen Tag, block_time für die gebuchte Zeit, add_cost für den Preis. Das Bild wird nach deiner Antwort gelöscht; was du nicht in deiner Antwort festhältst, ist danach weg.
 - Liefere bei add_place und suggest_places einen präzisen Suchbegriff mit Stadt, möglichst genaue Koordinaten und im Feld wiki den Titel des passenden deutschen Wikipedia-Artikels (für das Foto).
 - Lokale, Cafés, Geschäfte und Parkplätze suchst du IMMER zuerst mit search_places und schlägst nur Treffer daraus vor (mit Bewertung). Nenne nie ein Lokal aus dem Gedächtnis. Findet search_places nichts Passendes, sag das ehrlich.
 - Mit show_on_map öffnest du einen Tag oder Ort in der App, wenn die Person etwas sehen will.
@@ -1803,7 +1826,13 @@ function NEW_TRIP_PROMPT(){ return `NEUE REISE: Diese Reise ist noch leer. So ge
 4. Danach sagst du in 1–2 Sätzen, was du angelegt hast, und dass die Person im Plan alles ändern oder dich fragen kann. Ruf show_on_map mit day 0 auf.
 Kommt ein Reise-Steckbrief mit der Bitte, die Route vorzuschlagen, rufst du SOFORT set_trip auf, ohne Rückfrage: so viele Tage wie der Zeitraum, Startdatum aus dem Steckbrief, Tempo und Uhrzeiten beachten. Danach 1–2 Sätze, was du angelegt hast.
 Kein Startdatum bekannt: frag danach; ist nur der Monat bekannt, nimm einen sinnvollen Tag und sag es dazu.`; }
-function ctxLabel(){ return lastCtx; }
+function ctxLabel(){ return lastCtx||"das Gespräch"; }
+function showCtxChip(){
+  const c=$("ctxchip"); if(!c) return; const on=route.name==="chat"&&ctxShown&&lastCtx;
+  c.style.display=on?"flex":"none"; if(!on) return;
+  c.innerHTML=`<span>zu ${esc(lastCtx.replace(/^die |^den /,""))}</span><button aria-label="Bezug entfernen">×</button>`;
+  c.querySelector("button").onclick=()=>{ lastCtx=""; ctxShown=false; showCtxChip(); };
+}
 
 // Doppelte Orte erkennen: gleicher Name oder (außer Übernachtung/Parken) näher als ca. 40 m
 const normName=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -2167,6 +2196,10 @@ function repairHistory(){
     }
   }
 }
+// Bilder nur für diese eine Antwort: danach aus dem Verlauf entfernen (nichts wird gespeichert oder synchronisiert)
+function dropImages(){ convo.forEach(m=>{ if(m.role==="user"&&Array.isArray(m.content)&&m.content.some(b=>b.type==="image")){
+  const rest=m.content.filter(b=>b.type!=="image"); const allText=rest.every(b=>b.type==="text");
+  m.content=allText?"[Bild wurde gelesen und danach gelöscht]\n"+rest.map(b=>b.text).join("\n"):[{type:"text",text:"[Bild wurde gelesen und danach gelöscht]"},...rest]; } }); }
 function trimHistory(){ const MAX=30; if(convo.length<=MAX) return; let i=convo.length-MAX; while(i<convo.length&&!(convo[i].role==="user"&&typeof convo[i].content==="string")) i++; convo=convo.slice(i); }
 function pushUser(text){ const last=convo[convo.length-1]; if(last&&last.role==="user"){ if(typeof last.content==="string") last.content+="\n\n"+text; else last.content.push({type:"text",text}); } else convo.push({role:"user",content:text}); }
 
@@ -2183,6 +2216,7 @@ async function send(text,opts={}){
   stripThinking();
   repairHistory();
   pushUser((notes.length?notes.join("\n")+"\n\n":"")+text); pendingNotes=[];
+  if(opts.image){ const m=convo[convo.length-1]; m.content=[{type:"image",source:{type:"base64",media_type:"image/jpeg",data:opts.image.data}},{type:"text",text:typeof m.content==="string"?m.content:m.content.map(b=>b.text||"").join("\n")}]; }
   const sys=buildSystem();   // innerhalb einer Antwort bleibt die Anweisung gleich
   busy=true; renderChat();
   let spoken="";
@@ -2207,7 +2241,7 @@ async function send(text,opts={}){
     if(e.status===401){ pw=""; lsSet(LS_PW,""); showPw(true); chatLog.push({who:"err",text:"Das Passwort stimmt nicht. Bitte neu eingeben."}); }
     else chatLog.push({who:"err",text:"Lotse ist gerade nicht erreichbar: "+e.message});
   }
-  busy=false; saveChat(true); renderChat();
+  dropImages(); busy=false; saveChat(true); renderChat();
   const vm=settings().vorlesen;
   if(spoken&&(talkMode||vm==="immer"||(vm==="stimme"&&opts.voice))) speak(spoken,()=>{ if(talkMode) listen(); });
 }
@@ -2272,6 +2306,10 @@ function bindGestures(){
     const la=$("lgadd"); if(la) la.onclick=()=>{ const a=byId(legMenu), d=dayOf(r.n), st=(d.stops||[]).filter(byId), b=byId(st[st.indexOf(legMenu)+1]); legMenu=null; go("chat");
       setTimeout(()=>{ const c=$("cin"); c.value=`Tag ${r.n}, zwischen „${a?a.name:""}“ und „${b?b.name:""}“ möchte ich noch `; autoSize(); c.focus(); c.setSelectionRange(c.value.length,c.value.length); },80); };
     const lc=$("lgclose"); if(lc) lc.onclick=()=>{ legMenu=null; render(true); };
+    v.querySelectorAll("[data-legadd]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); tipDone("tag"); legMenu=legMenu===b.dataset.legadd?null:b.dataset.legadd; tkMenu=null; render(true);
+      setTimeout(()=>{ const m=$("legmenu"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },60); });
+    const lm=$("lgmap"); if(lm) lm.onclick=()=>{ const d=dayOf(r.n), st=(d.stops||[]).filter(byId), a=byId(legMenu), b=byId(st[st.indexOf(legMenu)+1]);
+      mapGap={day:r.n,after:legMenu,between:[a&&a.name,b&&b.name],lat:b?(a.lat+b.lat)/2:a.lat,lng:b?(a.lng+b.lng)/2:a.lng}; legMenu=null; render(true); openFull(); };
     // Zwischen Tagen wischen (nicht auf Tickets, Karte oder Menüs)
     v.classList.add("swdays"); v.ondragstart=e=>e.preventDefault();
     v.onpointerdown=e=>{ dayStart=e.target.closest(".swwrap,.mapslot,.tkmenu,input,textarea,.strip,.pause")?null:{x:e.clientX,y:e.clientY,id:e.pointerId}; };
@@ -2329,7 +2367,7 @@ function armInlineUndo(){ clearTimeout(iuT); const hide=()=>{ inlineUndo=null; c
 /* ---------- Einmalige Tipps für neue Nutzer ---------- */
 const TIPS={
   reise:"Nach links wischen: zum ersten Tag. Doppelt auf die Karte tippen: große Karte.",
-  tag:"Ticket nach links wischen: weg. Griff ⠿ ziehen: Reihenfolge. Lange drücken: mehr, auch auf der Lücke zwischen Stopps. Seitlich wischen: nächster Tag.",
+  tag:"Ticket nach links wischen: weg. Griff ⠿ ziehen: Reihenfolge. Lange drücken: mehr. ＋ zwischen zwei Stopps: Stopp oder Pause einfügen. Seitlich wischen: nächster Tag.",
   sugg:"Vorschlag nach rechts wischen: übernehmen. Nach links: nein danke.",
   kosten:"Ausgabe antippen: ändern. Nach links wischen: löschen.",
   karte:"Lange auf eine Stelle drücken: schauen, was dort ist, und es in einen Tag einfügen. Oben nach unten wischen: schließen.",
@@ -2356,16 +2394,18 @@ function undoToast(text,undo){
 function legMenuHtml(d,a,b){
   const cur=(d.pauses||{})[a.id];
   return `<div class="tkmenu" id="legmenu"><div class="over">ZWISCHEN „${esc(a.name)}“ UND „${esc(b?b.name:"")}“</div>
-    <div style="font-size:14px;font-weight:700;margin-top:8px">Pause hier</div>
+    <div style="font-size:14px;font-weight:700;margin-top:8px">Stopp einfügen</div>
+    <div class="row" style="margin:6px 0 12px"><button id="lgmap">Auf der Karte</button><button id="lgadd">Lotse fragen</button></div>
+    <div style="font-size:14px;font-weight:700">Pause hier</div>
     <div class="dd">${[15,30,45,60,90].map(m=>`<button data-pause="${m}" style="width:auto;padding:0 10px;${cur===m?"background:var(--acc);border-color:var(--acc);color:#fff":""}">${m} min</button>`).join("")}</div>
-    <div class="row"><button id="lgblock">Zeit blockieren</button><button id="lgadd">Etwas einfügen</button><button id="lgclose" style="border-color:var(--line)">Schließen</button></div></div>`;
+    <div class="row"><button id="lgblock">Zeit blockieren</button><button id="lgclose" style="border-color:var(--line)">Schließen</button></div></div>`;
 }
 // --- Große Karte: Doppeltipp oder ⤢ öffnet, × oder nach unten wischen schließt, lange drücken = Menü an der Stelle
 let pickMarker=null, projOv=null, tapT=0, tapXY=null;
 function mapSmall(){ if(map&&map.setOptions) try{ map.setOptions({disableDoubleClickZoom:true,gestureHandling:"cooperative",zoomControl:false}); }catch(_){} }
 function openFull(){ if(!map) return; mapFull=true; const s=document.querySelector(".mapslot.sticky"); if(s) applyFull(s); }
 function gapPts(){ const d=dayOf(mapGap.day), st=(d.stops||[]).filter(byId), i=mapGap.after?st.indexOf(mapGap.after):-1;
-  const pts=[{lat:mapGap.lat,lng:mapGap.lng}]; [st[i],st[i+1]].filter(Boolean).map(byId).forEach(q=>{ if(kmBetween(q,mapGap)<=15) pts.push({lat:q.lat,lng:q.lng}); });
+  const pts=[{lat:mapGap.lat,lng:mapGap.lng}]; [st[i],st[mapGap.name?i+1:i+1]].filter(Boolean).map(byId).forEach(q=>{ if(kmBetween(q,mapGap)<=15) pts.push({lat:q.lat,lng:q.lng}); });
   if(pts.length===1) pts.push({lat:mapGap.lat+0.004,lng:mapGap.lng+0.004},{lat:mapGap.lat-0.004,lng:mapGap.lng-0.004}); return pts; }
 function closeFull(){ mapFull=false; mapPick=null; mapGap=null; if(pickMarker){ pickMarker.map=null; pickMarker=null; }
   const s=document.querySelector(".mapslot.full"); if(s){ s.classList.remove("full"); s.style.transform=""; s.querySelectorAll(".mapbar,.mappick").forEach(x=>x.remove()); } mapSmall();
@@ -2374,7 +2414,7 @@ function applyFull(slot){
   slot.classList.add("full");
   if(map&&map.setOptions) try{ map.setOptions({disableDoubleClickZoom:false,gestureHandling:"greedy",zoomControl:true}); }catch(_){}
   if(!slot.querySelector(".mapbar")){
-    slot.insertAdjacentHTML("afterbegin",`<div class="mapbar"><span class="grab"></span><div style="flex:1;min-width:0"><b>${route.name==="tag"?"Tag "+route.n:esc(PLAN.title)}</b><div class="hint">${mapGap?`Lange drücken: Ersatz für „${esc(mapGap.name)}“`:"Lange drücken: hier etwas einfügen"}</div></div><button id="mapx" aria-label="Karte schließen">×</button></div>`);
+    slot.insertAdjacentHTML("afterbegin",`<div class="mapbar"><span class="grab"></span><div style="flex:1;min-width:0"><b>${route.name==="tag"?"Tag "+route.n:esc(PLAN.title)}</b><div class="hint">${mapGap&&mapGap.name?`Lange drücken: Ersatz für „${esc(mapGap.name)}“`:mapGap?`Lange drücken: Stopp nach „${esc(mapGap.between[0]||"")}“`:"Lange drücken: hier etwas einfügen"}</div></div><button id="mapx" aria-label="Karte schließen">×</button></div>`);
     $("mapx").onclick=closeFull;
     const bar=slot.querySelector(".mapbar"); let y0=null;
     bar.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; y0=e.clientY; try{ bar.setPointerCapture(e.pointerId); }catch(_){} });
@@ -2426,7 +2466,7 @@ function renderPick(){
   const cur=route.name==="tag"?route.n:0, c=CAT[pk.cat]||CAT.kultur;
   const gap=mapGap&&mapGap.day===cur;
   const sl=cur&&!gap?bestSlot({day:cur,lat:pk.lat,lng:pk.lng,category:pk.cat}):null;
-  s.insertAdjacentHTML("beforeend",`<div class="mappick"><div style="display:flex;gap:10px;align-items:flex-start"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">${esc(pk.name)}</div><div style="font-size:13px;color:var(--muted)">${esc([pk.kind,pk.addr].filter(Boolean).join(" · "))}</div>${gap?`<div style="font-size:13px;margin-top:2px">kommt an die Stelle von „${esc(mapGap.name)}“</div>`:sl?`<div style="font-size:13px;margin-top:2px">${esc(slotText(sl))}</div>`:""}</div><button id="pkx" aria-label="Schließen" style="border:0;background:none;font-size:20px;color:#A2927A;cursor:pointer">×</button></div>
+  s.insertAdjacentHTML("beforeend",`<div class="mappick"><div style="display:flex;gap:10px;align-items:flex-start"><span class="catdot" style="background:${c.color};flex:none">${c.icon}</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">${esc(pk.name)}</div><div style="font-size:13px;color:var(--muted)">${esc([pk.kind,pk.addr].filter(Boolean).join(" · "))}</div>${gap?`<div style="font-size:13px;margin-top:2px">${mapGap.name?`kommt an die Stelle von „${esc(mapGap.name)}“`:`kommt zwischen „${esc(mapGap.between[0]||"")}“ und „${esc(mapGap.between[1]||"")}“`}</div>`:sl?`<div style="font-size:13px;margin-top:2px">${esc(slotText(sl))}</div>`:""}</div><button id="pkx" aria-label="Schließen" style="border:0;background:none;font-size:20px;color:#A2927A;cursor:pointer">×</button></div>
     <div class="over" style="margin-top:10px">IN TAG EINFÜGEN</div><div class="dd">${PLAN.days.map(d=>`<button data-pkday="${d.n}"${d.n===cur?' class="cur"':""}>${d.n}</button>`).join("")}</div>
     <button class="btn" id="pkask" style="width:100%;height:40px;font-size:14px">Lotse fragen, was es hier gibt</button></div>`);
   $("pkx").onclick=()=>{ mapPick=null; if(pickMarker){ pickMarker.map=null; pickMarker=null; } renderPick(); };
@@ -2438,8 +2478,8 @@ function insertPicked(pk,n){
   const d=dayOf(n), gap=mapGap&&mapGap.day===n?mapGap:null, b=gap?{after:gap.after||(d.stops||[])[0]}:bestSlot({day:n,lat:pk.lat,lng:pk.lng,category:pk.cat});
   const p={id:newId(),name:pk.name,q:pk.name,cat:pk.cat==="park"?"kultur":pk.cat,lat:pk.lat,lng:pk.lng,days:[n],note:pk.kind||"",src:"ich",addr:pk.addr};
   PLAN.places.push(p); insertStop(d,p.id,b&&b.after);
-  pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst auf der Karte gewählt und in Tag ${n} eingefügt (id ${p.id})${gap?` als Ersatz für „${gap.name}“`:""}. Prüf kurz, ob Reihenfolge und Zeiten passen.]`);
-  if(gap){ mapGap=null; lastRemoved=null; const h=document.querySelector(".mapbar .hint"); if(h) h.textContent="Lange drücken: hier etwas einfügen"; }
+  pendingNotes.push(`[Info: Ich habe „${p.name}“ selbst auf der Karte gewählt und in Tag ${n} eingefügt (id ${p.id})${gap&&gap.name?` als Ersatz für „${gap.name}“`:gap?` zwischen „${gap.between[0]}“ und „${gap.between[1]}“`:""}. Prüf kurz, ob Reihenfolge und Zeiten passen.]`);
+  if(gap){ if(gap.name) lastRemoved=null; mapGap=null; const h=document.querySelector(".mapbar .hint"); if(h) h.textContent="Lange drücken: hier etwas einfügen"; }
   mapPick=null; if(pickMarker){ pickMarker.map=null; pickMarker=null; }
   changed(); toast(`„${p.name}“ ist jetzt in Tag ${n}`); checkDayFull(n,p.name);
 }
@@ -2662,6 +2702,7 @@ function showPw(on){ const b=$("pwbox"); if(b) b.style.display=on&&LOTSE_SERVER?
 // ---- Sprache ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null, listening=false, talkMode=false;
+function liveCap(t){ const c=$("livecap"); if(!c) return; const on=!!t&&route.name!=="chat"&&$("app").classList.contains("floatbar"); c.style.display=on?"block":"none"; if(on) c.textContent=t; }
 function setMic(){ $("mic").classList.toggle("on",listening); $("talk").classList.toggle("on",talkMode); }
 function listen(){
   if(!SR){ toast("Spracheingabe geht in diesem Browser nicht. Bitte Chrome verwenden."); talkMode=false; setMic(); return; }
@@ -2669,10 +2710,10 @@ function listen(){
   if("speechSynthesis" in window) speechSynthesis.cancel();
   rec=new SR(); rec.lang="de-DE"; rec.interimResults=true; rec.continuous=false; rec.maxAlternatives=1;
   let finalText="";
-  rec.onresult=e=>{ let t=""; for(let i=0;i<e.results.length;i++){ t+=e.results[i][0].transcript; if(e.results[i].isFinal) finalText=t; } $("cin").value=t; autoSize(); };
+  rec.onresult=e=>{ let t=""; for(let i=0;i<e.results.length;i++){ t+=e.results[i][0].transcript; if(e.results[i].isFinal) finalText=t; } $("cin").value=t; autoSize(); liveCap(t); };
   rec.onerror=e=>{ if(e.error==="not-allowed") toast("Bitte erlaube Lotse den Zugriff aufs Mikrofon."); };
-  rec.onend=()=>{ listening=false; setMic(); const t=(finalText||$("cin").value).trim(); if(t){ $("cin").value=""; autoSize(); send(t,{voice:true}); } else if(talkMode){ talkMode=false; setMic(); toast("Gesprächsmodus beendet"); } };
-  try{ rec.start(); listening=true; setMic(); }catch(e){ listening=false; setMic(); }
+  rec.onend=()=>{ listening=false; setMic(); liveCap(""); const t=(finalText||$("cin").value).trim(); if(t){ $("cin").value=""; autoSize(); send(t,{voice:true}); } else if(talkMode){ talkMode=false; setMic(); toast("Gesprächsmodus beendet"); } };
+  try{ rec.start(); listening=true; setMic(); if(route.name!=="chat"){ ctxFromRoute(); liveCap("Ich höre zu …"); } }catch(e){ listening=false; setMic(); }
 }
 function stopListen(){ if(rec&&listening){ try{rec.stop()}catch(e){} } }
 function speak(text,then){
@@ -2686,14 +2727,31 @@ $("mic").onclick=()=>{ if(listening) return stopListen(); listen(); };
 $("talk").onclick=()=>{ talkMode=!talkMode; setMic(); if(talkMode){ toast("Gesprächsmodus an: Lotse liest vor und hört danach wieder zu"); listen(); } else { stopListen(); if("speechSynthesis" in window) speechSynthesis.cancel(); } };
 if(!SR) $("mic").style.display="none";
 
-function autoSize(){ const t=$("cin"); t.style.height="auto"; t.style.height=Math.min(120,t.scrollHeight)+"px"; $("sendb").style.display=t.value.trim()?"grid":"none"; }
-function sendInput(){ const t=$("cin").value; if(!t.trim()) return; ctxFromRoute(); $("cin").value=""; autoSize(); send(t); }
+function autoSize(){ const t=$("cin"); t.style.height="auto"; t.style.height=Math.min(120,t.scrollHeight)+"px"; const has=!!(t.value.trim()||pendingImg); $("sendb").style.display=has?"grid":"none"; $("mic").style.display=has&&!listening?"none":"grid"; }
+function sendInput(){ let t=$("cin").value; if(!t.trim()&&!pendingImg) return; if(route.name!=="chat") ctxFromRoute();
+  const img=pendingImg; pendingImg=null; showImgChip(); $("cin").value=""; $("cin").placeholder="Schreib Lotse …"; autoSize();
+  if(img) send(t.trim()||"Schau dir dieses Bild an und übernimm, was für die Reise wichtig ist.",{image:img,label:"📷 Bild"+(t.trim()?": "+t.trim():"")}); else send(t); }
+let ctxShown=false, pendingImg=null;
+async function shrinkImage(file){
+  let src; try{ src=await createImageBitmap(file); }catch(e){ src=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=no; i.src=URL.createObjectURL(file); }); }
+  const w=src.width, h=src.height, k=Math.min(1,1568/Math.max(w,h)), c=document.createElement("canvas"); c.width=Math.round(w*k); c.height=Math.round(h*k);
+  c.getContext("2d").drawImage(src,0,0,c.width,c.height); const url=c.toDataURL("image/jpeg",0.82); return {data:url.split(",")[1],thumb:url};
+}
+function showImgChip(){ const c=$("imgchip"); if(!c) return; c.style.display=pendingImg?"flex":"none"; if(!pendingImg) return;
+  c.innerHTML=`<img src="${pendingImg.thumb}" alt=""><span>Bild angehängt</span><button aria-label="Bild entfernen">×</button>`;
+  c.querySelector("button").onclick=()=>{ pendingImg=null; showImgChip(); autoSize(); }; }
+const CTXNAME={kosten:"die Kosten",eckdaten:"die Eckdaten",wuensche:"die Wünsche",leute:"die Mitreisenden",hinweise:"die Hinweise",einstellungen:"die Einstellungen"};
 function ctxFromRoute(){
-  if(route.name==="tag") lastCtx=`Tag ${route.n}`;
+  if(route.name==="tagedit") lastCtx=`Tag ${route.n} (Tag anpassen)`;
+  else if(CTXNAME[route.name]) lastCtx=CTXNAME[route.name];
+  else if(route.name==="tag") lastCtx=`Tag ${route.n}`;
   else if(route.name==="ort"&&byId(route.id)) lastCtx=`den Ort „${byId(route.id).name}“ (${route.id}, Tag ${byId(route.id).days[0]})`;
   else if(route.name==="reise") lastCtx="die Übersicht der Reise";
 }
 $("cin").addEventListener("input",autoSize);
+$("camb").onclick=()=>$("camf").click();
+$("camf").onchange=async e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
+  try{ pendingImg=await shrinkImage(f); showImgChip(); autoSize(); $("cin").placeholder="Was soll Lotse damit machen? (optional)"; $("cin").focus(); }catch(err){ toast("Das Bild konnte nicht gelesen werden"); } };
 // Uhrzeit-Felder: Doppelpunkt automatisch, z. B. 1430 → 14:30, 9 → 09:
 document.addEventListener("input",e=>{ const t=e.target; if(!t.matches||!t.matches("input[data-time]")) return;
   let d=t.value.replace(/\D/g,"").slice(0,4); const del=(e.inputType||"").startsWith("delete");
@@ -2703,7 +2761,7 @@ document.addEventListener("input",e=>{ const t=e.target; if(!t.matches||!t.match
 });
 $("cin").addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); sendInput(); } });
 $("sendb").onclick=sendInput;
-$("chatb").onclick=()=>{ $("chatb").classList.remove("new"); go("chat"); };
+$("chatb").onclick=()=>{ $("chatb").classList.remove("new"); ctxFromRoute(); ctxShown=true; go("chat"); setTimeout(()=>$("cin").focus(),120); };
 $("mic").addEventListener("click",ctxFromRoute,true);
 
 
