@@ -184,6 +184,15 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 #view.dragging .tk[data-mv]:not(.lift){transition:transform .15s}
 .tipcard{display:flex;gap:10px;align-items:flex-start;background:#FFF6EC;border:1.5px dashed var(--acc);border-radius:14px;padding:10px 6px 10px 12px;margin-top:10px;font-size:14px;line-height:1.4}
 .tipcard button{flex:none;width:28px;height:28px;border:0;background:none;font-size:18px;color:#A2927A;cursor:pointer}
+.wheels{display:flex;align-items:center;justify-content:center;gap:2px;position:relative;margin:4px 0 8px}
+.wheels:before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%);background:rgba(194,83,43,.08);border-top:1.5px solid var(--line);border-bottom:1.5px solid var(--line);border-radius:10px;pointer-events:none}
+.wheel{height:132px;width:58px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:44px;line-height:44px;text-align:center;scroll-snap-align:center;font:700 22px "DM Mono",monospace;color:var(--ink);cursor:pointer}
+.wheel .wpad{scroll-snap-align:none;cursor:default}
+.wheels .sep{font:700 22px "DM Mono",monospace;padding:0 2px}.wheels .unit{font-size:13px;color:var(--muted);padding:0 8px 0 2px}
+.wgroup{display:flex;flex-direction:column;align-items:center}.wgroup label{font:600 11px "DM Mono",monospace;color:var(--muted);letter-spacing:.06em}
+.tkmenu,#blockform,#rmhere,.mappick,#pzok,#bkok{scroll-margin-bottom:104px;scroll-margin-top:250px}
 .swwrap{position:relative}
 .swbg{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;padding:0 18px;color:#fff;font-weight:700;font-size:15px;background:#E9DDC9}
 .swbg button{margin-left:auto;height:100%;border:0;background:none;color:#fff;font:700 15px Archivo,Arial,sans-serif;padding:0 6px;cursor:pointer}
@@ -315,7 +324,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "8.12. 18:15";
+const VERSION = "8.12. 18:40";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -788,7 +797,7 @@ const navStack=[location.hash||"#/neu"];
 window.addEventListener("hashchange",()=>{
   const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
-  route=parseRoute(); if(route.name!=="tagedit") blockForm=null; if(route.name!=="tag"||(lastMoved&&route.n!==lastMoved.from)) lastMoved=null; if(route.name!=="tag"){ tkMenu=null; legMenu=null; legType=null; } if(route.name!=="gespraeche") gMenu=null; if(route.name!=="sicherungen"){ SICH.liste=null; SICH.stand={}; SICH.armed=null; SICH.undo=null; SICH.err=""; } if(!["tag","reise"].includes(route.name)) mapFull=false; mapPick=null; if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
+  route=parseRoute(); if(route.name!=="tagedit") blockForm=null; if(route.name!=="tag"||(lastMoved&&route.n!==lastMoved.from)) lastMoved=null; if(route.name!=="tag"){ tkMenu=null; legMenu=null; legType=null; legSub=null; } if(route.name!=="gespraeche") gMenu=null; if(route.name!=="sicherungen"){ SICH.liste=null; SICH.stand={}; SICH.armed=null; SICH.undo=null; SICH.err=""; } if(!["tag","reise"].includes(route.name)) mapFull=false; mapPick=null; if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
 });
 function goBack(parent){ if(navStack.length>1) history.back(); else go(parent); }
 
@@ -902,7 +911,7 @@ function render(keepScroll){
       if(pvs&&pvs.after===p.id){ list+=ghost; return; }
       if(i>=0&&i<stops.length-1){
         list+=`<div class="leg" data-after="${p.id}"><span style="flex:1">${ri&&ri.legs[i]?`${d.mode==="WALK"?"zu Fuß":"Fahrt"} ${fmtDur(ri.legs[i].s)} · ${fmtKm(ri.legs[i].m)}`:""}</span><button class="legadd${legMenu===p.id?" on":""}" data-legadd="${p.id}" aria-label="Zwischen diesen Stopps etwas einfügen" title="Stopp, Pause oder Zeit einfügen">+</button></div>`;
-        const pz=(d.pauses||{})[p.id]; if(pz) list+=`<div class="pause">☕ Pause ${pz} min<button data-unpause="${p.id}" aria-label="Pause entfernen">×</button></div>`;
+        const pz=(d.pauses||{})[p.id]; if(pz) list+=`<div class="pause">☕ Pause ${fmtMin(pz)}<button data-unpause="${p.id}" aria-label="Pause entfernen">×</button></div>`;
         if(legMenu===p.id) list+=legMenuHtml(d,p,byId(stops[i+1]));
       }
     });
@@ -1321,7 +1330,7 @@ function applyEck(n){
 function eckProblems(){ return PLAN.days.filter(dayTooFull).map(d=>{ const [a,e]=dayWindow(d), c=dayCapacity(d); return {n:d.n,text:`Tag ${d.n}${d.n===1?" (Anreisetag)":d.n===PLAN.days.length?" (Abreisetag)":""}: verfügbar ${hm(a)}–${hm(e)}${dayBlocks(d.n).length?" abzüglich blockierter Zeit":""}, Platz für höchstens ${c.max} Stopp${c.max===1?"":"s"}, geplant sind ${dayCount(d)}`}; }); }
 function blockFormHtml(d){ const [wa,we]=dayWindow(d); return `${blockForm===d.n?`<div class="card" id="blockform" style="border:2px solid var(--acc);margin-top:10px"><div class="over" style="color:var(--acc)">ZEIT BLOCKIEREN · TAG ${d.n}</div>
         <div class="chips" style="margin-top:8px"><button class="chip ${blockAll?"on":""}" id="bfall" style="height:36px;font-size:14px">Ganzer Tag</button><button class="chip ${blockAll?"":"on"}" id="bftime" style="height:36px;font-size:14px">Von – bis</button></div>
-        ${blockAll?"":`<div class="times" style="margin-top:8px"><div class="timebox"><label>VON</label><input id="bffrom" data-time maxlength="5" inputmode="numeric" value="14:00"></div><div class="timebox"><label>BIS</label><input id="bfto" data-time maxlength="5" inputmode="numeric" value="${hm(we)}"></div></div>`}
+        ${blockAll?"":`<div style="display:flex;justify-content:center;gap:10px;margin-top:8px">${timeWheels("bff",840,"VON")}${timeWheels("bft",Math.max(900,Math.min(we,1380)),"BIS")}</div>`}
         <input id="bflabel" placeholder="Bezeichnung, optional (z. B. Gruppenprogramm)" style="width:100%;box-sizing:border-box;margin-top:8px;height:42px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font-size:15px;background:#fff">
         <div class="acts" style="margin-top:10px"><button class="btn pri" id="bfsave" style="height:40px;font-size:15px">Blockieren</button><button class="btn" id="bfcancel" style="height:40px;font-size:15px">Abbrechen</button></div></div>`:""}`; }
 function dayFacts(d){
@@ -1521,10 +1530,11 @@ function bindView(){
   const bal=$("balance"); if(bal) bal.onclick=doBalance;
   const ddy=$("dropday"); if(ddy) ddy.onclick=()=>{ if(!ddy.classList.contains("armed")){ ddy.classList.add("armed"); ddy.textContent="Wirklich Tag "+route.n+" streichen? Nochmal tippen"; return; } const n=route.n, t=dayOf(n).title; removeDay(n); pendingNotes.push(`[Info: Ich habe Tag ${n} („${t}“) gestrichen.]`); toast(`Tag ${n} gestrichen`); go("reise"); };
   const bb=$("blockbtn"); if(bb) bb.onclick=()=>{ blockForm=route.n; blockAll=false; render(true); setTimeout(()=>{ const f=$("blockform"); if(f) f.scrollIntoView({block:"center"}); },50); };
+  initWheels($("blockform"));
   if($("bfall")) $("bfall").onclick=()=>{ blockAll=true; render(true); }; if($("bftime")) $("bftime").onclick=()=>{ blockAll=false; render(true); };
   if($("bfcancel")) $("bfcancel").onclick=()=>{ blockForm=null; render(true); };
   if($("bfsave")) $("bfsave").onclick=()=>{ const n=route.n, lbl=$("bflabel").value.trim(); const b={id:newId(),day:n,all:blockAll,label:lbl||"Belegt"};
-    if(!blockAll){ const f=hm2m($("bffrom").value), t=hm2m($("bfto").value); if(f==null||t==null||t<=f){ toast("Bitte Von und Bis prüfen"); return; } b.from=hm(f); b.to=hm(t); }
+    if(!blockAll){ const f=wheelVal("bffh")*60+wheelVal("bffm"), t=wheelVal("bfth")*60+wheelVal("bftm"); if(t<=f){ toast("„Bis“ muss nach „Von“ liegen"); return; } b.from=hm(f); b.to=hm(t); }
     blocks().push(b); blockForm=null; savePlan(); pendingNotes.push(`[Info: An Tag ${n} ist ${b.all?"der ganze Tag":b.from+"–"+b.to} blockiert (${b.label}). Dort nichts einplanen.]`); render(true); checkDayFull(n,b.label); };
   document.querySelectorAll("[data-unblock]").forEach(x=>x.onclick=e=>{ e.preventDefault(); PLAN.blocks=blocks().filter(b=>b.id!==x.dataset.unblock); savePlan(); render(true); });
   document.querySelectorAll("[data-hoff]").forEach(b=>b.onclick=()=>{ hintsOff[PLAN.id+b.dataset.hoff]=1; render(true); });
@@ -2313,7 +2323,7 @@ async function send(text,opts={}){
 let dayWarnAt={}, warnFresh=0, rmScroll=false;
 /* ---------- Gesten: wischen, lange drücken, große Karte ---------- */
 let swipedAt=0; document.addEventListener("click",e=>{ if(Date.now()-swipedAt<400){ e.preventDefault(); e.stopPropagation(); } },true);
-let legType=null, legPhoto=null, mapGap=null, legMenu=null, gMenu=null, mapFull=false, mapPick=null, slideDir=0, dayStart=null;
+let legSub=null, legType=null, legPhoto=null, mapGap=null, legMenu=null, gMenu=null, mapFull=false, mapPick=null, slideDir=0, dayStart=null;
 function longPress(el,cb,ms=480){
   let t=null,x0=0,y0=0,fired=false;
   el.addEventListener("contextmenu",e=>e.preventDefault());
@@ -2361,20 +2371,33 @@ function bindGestures(){
     // Ticket nach links: Entfernen-Knopf erscheint
     v.querySelectorAll(".tk[data-mv]").forEach(tk=>{ const x=tk.querySelector("[data-del]"); if(x) swipeable(tk,{left:{...RM,go:onceTip("tag",()=>x.click())}}); });
     // Lücke zwischen zwei Stopps lange drücken: Pause, Zeit blockieren, etwas einfügen
-    v.querySelectorAll(".leg[data-after]").forEach(lg=>longPress(lg,()=>{ legMenu=legMenu===lg.dataset.after?null:lg.dataset.after; tkMenu=null; render(true);
+    v.querySelectorAll(".leg[data-after]").forEach(lg=>longPress(lg,()=>{ legSub=null; legType=null; legMenu=legMenu===lg.dataset.after?null:lg.dataset.after; tkMenu=null; render(true);
       setTimeout(()=>{ const m=$("legmenu"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },60); }));
-    v.querySelectorAll("[data-pause]").forEach(b=>b.onclick=()=>{ const d=dayOf(r.n), a=byId(legMenu); d.pauses={...(d.pauses||{}),[legMenu]:+b.dataset.pause}; legMenu=null;
-      pendingNotes.push(`[Info: An Tag ${r.n} nach „${a?a.name:"?"}“ ${b.dataset.pause} Minuten Pause eingeplant.]`); changed(); checkDayFull(r.n,"der Pause"); });
     v.querySelectorAll("[data-unpause]").forEach(b=>b.onclick=()=>{ const d=dayOf(r.n); if(d.pauses) delete d.pauses[b.dataset.unpause]; changed(); });
-    const lb=$("lgblock"); if(lb) lb.onclick=()=>{ legMenu=null; blockForm=r.n; blockAll=false; go(`tag/${r.n}/anpassen`); setTimeout(()=>{ const f=$("blockform"); if(f) f.scrollIntoView({block:"center"}); },150); };
+    initWheels($("legmenu"));
+    const gapTime=()=>{ const d=dayOf(r.n), [wa,we]=dayWindow(d), st=(d.stops||[]).filter(byId), k=st.indexOf(legMenu);
+      const span=Math.max(60,we-wa), t=wa+Math.round(span*(k+1)/Math.max(2,st.length)/30)*30; return Math.min(we-60,Math.max(wa,t)); };
+    const lpz=$("lgpause"); if(lpz) lpz.onclick=()=>{ const d=dayOf(r.n); legType=null; legSub=legSub&&legSub.k==="pause"?null:{k:"pause",m:(d.pauses||{})[legMenu]||30}; render(true); setTimeout(()=>{ const m=$("pzok"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },80); };
+    const lbk=$("lgblock"); if(lbk) lbk.onclick=()=>{ legType=null; const f=gapTime(); legSub=legSub&&legSub.k==="block"?null:{k:"block",from:f,to:f+60,label:""}; render(true); setTimeout(()=>{ const m=$("bkok"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },80); };
+    ["pzh","pzm"].forEach(id=>{ const w=$(id); if(w) w.onwheelset=()=>{ legSub.m=wheelVal("pzh")*60+wheelVal("pzm"); }; });
+    ["bkfh","bkfm","bkth","bktm"].forEach(id=>{ const w=$(id); if(w) w.onwheelset=()=>{ legSub.from=wheelVal("bkfh")*60+wheelVal("bkfm"); legSub.to=wheelVal("bkth")*60+wheelVal("bktm"); }; });
+    const bl=$("bklabel"); if(bl) bl.oninput=()=>{ legSub.label=bl.value; };
+    const pzok=$("pzok"); if(pzok) pzok.onclick=()=>{ const m=wheelVal("pzh")*60+wheelVal("pzm"); if(!m){ toast("Bitte eine Dauer einstellen"); return; } const d=dayOf(r.n), a=byId(legMenu);
+      d.pauses={...(d.pauses||{}),[legMenu]:m}; legMenu=null; legSub=null; pendingNotes.push(`[Info: An Tag ${r.n} nach „${a?a.name:"?"}“ ${m} Minuten Pause eingeplant.]`); changed(); checkDayFull(r.n,"der Pause"); };
+    const pzdel=$("pzdel"); if(pzdel) pzdel.onclick=()=>{ const d=dayOf(r.n); if(d.pauses) delete d.pauses[legMenu]; legMenu=null; legSub=null; changed(); };
+    const addBlock=all=>{ const n=r.n, lbl=($("bklabel")||{}).value; const b={id:newId(),day:n,all,label:(lbl||"").trim()||"Belegt"};
+      if(!all){ const f=wheelVal("bkfh")*60+wheelVal("bkfm"), t=wheelVal("bkth")*60+wheelVal("bktm"); if(t<=f){ toast("„Bis“ muss nach „Von“ liegen"); return; } b.from=hm(f); b.to=hm(t); }
+      blocks().push(b); legMenu=null; legSub=null; savePlan(); pendingNotes.push(`[Info: An Tag ${n} ist ${b.all?"der ganze Tag":b.from+"–"+b.to} blockiert (${b.label}). Dort nichts einplanen.]`); render(true); toast(b.all?`Tag ${n} ist blockiert`:`${b.from}–${b.to} blockiert`); checkDayFull(n,b.label); };
+    const bkok=$("bkok"); if(bkok) bkok.onclick=()=>addBlock(false);
+    const bkall=$("bkall"); if(bkall) bkall.onclick=()=>addBlock(true);
     const la=$("lgadd"); if(la) la.onclick=()=>{ const a=byId(legMenu), d=dayOf(r.n), st=(d.stops||[]).filter(byId), b=byId(st[st.indexOf(legMenu)+1]); legMenu=null; go("chat");
       setTimeout(()=>{ const c=$("cin"); c.value=`Tag ${r.n}, zwischen „${a?a.name:""}“ und „${b?b.name:""}“ möchte ich noch `; autoSize(); c.focus(); c.setSelectionRange(c.value.length,c.value.length); },80); };
-    const lc=$("lgclose"); if(lc) lc.onclick=()=>{ legMenu=null; legType=null; render(true); };
-    v.querySelectorAll("[data-legadd]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); tipDone("tag"); legType=null; legMenu=legMenu===b.dataset.legadd?null:b.dataset.legadd; tkMenu=null; render(true);
+    const lc=$("lgclose"); if(lc) lc.onclick=()=>{ legMenu=null; legType=null; legSub=null; render(true); };
+    v.querySelectorAll("[data-legadd]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); tipDone("tag"); legType=null; legSub=null; legMenu=legMenu===b.dataset.legadd?null:b.dataset.legadd; tkMenu=null; render(true);
       setTimeout(()=>{ const m=$("legmenu"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },60); });
     const gapOf=()=>{ const d=dayOf(r.n), st=(d.stops||[]).filter(byId), a=byId(legMenu), b=byId(st[st.indexOf(legMenu)+1]);
       return {day:r.n,after:legMenu,between:[a&&a.name,b&&b.name],lat:b?(a.lat+b.lat)/2:a.lat,lng:b?(a.lng+b.lng)/2:a.lng}; };
-    const lt=$("lgtype"); if(lt) lt.onclick=()=>{ legType=legType?null:{q:"",res:null}; render(true); setTimeout(()=>{ const q=$("lgq"); if(q){ q.focus(); q.scrollIntoView({block:"center",behavior:"smooth"}); } },80); };
+    const lt=$("lgtype"); if(lt) lt.onclick=()=>{ legSub=null; legType=legType?null:{q:"",res:null}; render(true); setTimeout(()=>{ const q=$("lgq"); if(q){ q.focus(); q.scrollIntoView({block:"center",behavior:"smooth"}); } },80); };
     const doSearch=async()=>{ const q=$("lgq"); if(!q||!q.value.trim()) return; const G=gapOf(); legType={q:q.value.trim(),busy:true}; render(true);
       try{ const res=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":API_KEY,"X-Goog-FieldMask":"places.displayName,places.location,places.types,places.formattedAddress,places.primaryTypeDisplayName"},
           body:JSON.stringify({textQuery:legType.q,languageCode:"de",maxResultCount:4,locationBias:{circle:{center:{latitude:G.lat,longitude:G.lng},radius:20000}}})});
@@ -2469,16 +2492,32 @@ function undoToast(text,undo){
   e.querySelector("a").onclick=ev=>{ ev.preventDefault(); e.style.display="none"; undo(); };
   clearTimeout(tt); tt=setTimeout(()=>e.style.display="none",6000);
 }
+/* ---------- Drehrad ---------- */
+const fmtMin=m=>m>=60?`${Math.floor(m/60)} h${m%60?" "+(m%60)+" min":""}`:`${m} min`;
+const H24=[...Array(24).keys()], M5=[...Array(12).keys()].map(i=>i*5);
+function wheelHtml(id,vals,sel,fmt=v=>String(v).padStart(2,"0")){ const i=Math.max(0,vals.indexOf(sel));
+  return `<div class="wheel" id="${id}" data-sel="${i}"><div class="wpad"></div>${vals.map(v=>`<div data-v="${v}">${fmt(v)}</div>`).join("")}<div class="wpad"></div></div>`; }
+function timeWheels(pre,m,label){ const h=Math.floor(m/60)%24, mm=Math.round((m%60)/5)*5%60;
+  return `<div class="wgroup">${label?`<label>${label}</label>`:""}<div class="wheels">${wheelHtml(pre+"h",H24,h)}<span class="sep">:</span>${wheelHtml(pre+"m",M5,mm)}</div></div>`; }
+function durWheels(pre,m){ return `<div class="wheels">${wheelHtml(pre+"h",[0,1,2,3,4,5],Math.min(5,Math.floor(m/60)),v=>String(v))}<span class="unit">Std</span>${wheelHtml(pre+"m",M5,Math.round((m%60)/5)*5%60)}<span class="unit">Min</span></div>`; }
+function wheelVal(id){ const w=$(id); if(!w) return 0; const items=[...w.children].filter(x=>!x.classList.contains("wpad")); const i=Math.max(0,Math.min(items.length-1,Math.round(w.scrollTop/44))); return +items[i].dataset.v; }
+function initWheels(root){ (root||document).querySelectorAll(".wheel").forEach(w=>{ if(w.dataset.ok) return; w.dataset.ok="1"; w.scrollTop=+w.dataset.sel*44;
+  [...w.children].forEach((c,k)=>{ if(!c.classList.contains("wpad")) c.onclick=()=>w.scrollTo({top:(k-1)*44,behavior:"smooth"}); });
+  w.addEventListener("scroll",()=>{ clearTimeout(w._t); w._t=setTimeout(()=>{ if(w.onwheelset) w.onwheelset(); },120); }); }); }
 function legMenuHtml(d,a,b){
   const cur=(d.pauses||{})[a.id];
-  return `<div class="tkmenu" id="legmenu"><div class="over">ZWISCHEN „${esc(a.name)}“ UND „${esc(b?b.name:"")}“</div>
+  return `<div class="tkmenu" id="legmenu" style="position:relative"><div class="over" style="padding-right:30px">ZWISCHEN „${esc(a.name)}“ UND „${esc(b?b.name:"")}“</div>
     <div style="font-size:14px;font-weight:700;margin-top:8px">Stopp einfügen</div>
     <div class="row" style="margin:6px 0 ${legType?"8px":"12px"};display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="lgmap">Auf der Karte</button><button id="lgtype"${legType?' style="background:var(--ink);color:var(--ticket)"':""}>Eintippen</button><button id="lgfoto">Foto oder Bild</button><button id="lgadd">Lotse fragen</button></div>
     ${legType?`<div style="display:flex;gap:6px;margin-bottom:8px"><input id="lgq" enterkeyhint="search" placeholder="Name oder Adresse" value="${esc(legType.q||"")}" style="flex:1;min-width:0;height:42px;border:1.5px solid var(--line);border-radius:21px;padding:0 14px;font-size:16px;background:#fff"><button id="lgsearch" class="btn pri" style="height:42px;font-size:14px;padding:0 14px">Suchen</button></div>
       <div id="lgres">${legType.busy?`<div style="font-size:14px;color:var(--muted);padding:4px 2px">Suche …</div>`:legType.err?`<div style="font-size:14px;color:var(--muted);padding:4px 2px">${esc(legType.err)}</div>`:(legType.res||[]).map((x,k)=>`<button data-lgpick="${k}" style="display:flex;width:100%;text-align:left;gap:8px;align-items:flex-start;border:0;border-top:1px dashed var(--line);background:none;padding:8px 2px;cursor:pointer;color:var(--ink)"><span style="flex:1;min-width:0"><b style="font-size:15px">${esc(x.name)}</b><span style="display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc([x.kind,x.addr].filter(Boolean).join(" · "))}</span></span><span style="font-weight:700;color:var(--acc);font-size:14px;padding-top:2px">Einfügen</span></button>`).join("")}</div>`:""}
-    <div style="font-size:14px;font-weight:700">Pause hier</div>
-    <div class="dd">${[15,30,45,60,90].map(m=>`<button data-pause="${m}" style="width:auto;padding:0 10px;${cur===m?"background:var(--acc);border-color:var(--acc);color:#fff":""}">${m} min</button>`).join("")}</div>
-    <div class="row"><button id="lgblock">Zeit blockieren</button><button id="lgclose" style="border-color:var(--line)">Schließen</button></div></div>`;
+    <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="lgpause"${legSub&&legSub.k==="pause"?' style="background:var(--ink);color:var(--ticket)"':""}>${cur?`Pause ${fmtMin(cur)}`:"Pause"}</button><button id="lgblock"${legSub&&legSub.k==="block"?' style="background:var(--ink);color:var(--ticket)"':""}>Zeit blockieren</button></div>
+    ${legSub&&legSub.k==="pause"?`<div style="margin-top:10px;text-align:center">${durWheels("pz",legSub.m)}
+      <div class="row" style="display:grid;grid-template-columns:${cur?"1fr 1fr":"1fr"};gap:6px"><button id="pzok" style="background:var(--acc);border-color:var(--acc);color:#fff">Pause einplanen</button>${cur?`<button id="pzdel">Pause entfernen</button>`:""}</div></div>`:""}
+    ${legSub&&legSub.k==="block"?`<div style="margin-top:10px"><div style="display:flex;justify-content:center;gap:10px">${timeWheels("bkf",legSub.from,"VON")}${timeWheels("bkt",legSub.to,"BIS")}</div>
+      <input id="bklabel" placeholder="Was? optional, z. B. Gruppenprogramm" value="${esc(legSub.label||"")}" style="width:100%;box-sizing:border-box;height:42px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font-size:15px;background:#fff;margin-bottom:8px">
+      <div class="row"><button id="bkok" style="background:var(--acc);border-color:var(--acc);color:#fff">Blockieren</button><button id="bkall">Ganzer Tag</button></div></div>`:""}
+    <button id="lgclose" style="position:absolute;top:6px;right:6px;width:34px;height:34px;border:0;background:none;font-size:20px;color:#A2927A;cursor:pointer" aria-label="Schließen">×</button></div>`;
 }
 // --- Große Karte: Doppeltipp oder ⤢ öffnet, × oder nach unten wischen schließt, lange drücken = Menü an der Stelle
 let pickMarker=null, projOv=null, tapT=0, tapXY=null;
