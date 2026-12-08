@@ -315,7 +315,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "8.12. 18:00";
+const VERSION = "8.12. 18:15";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -788,7 +788,7 @@ const navStack=[location.hash||"#/neu"];
 window.addEventListener("hashchange",()=>{
   const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
-  route=parseRoute(); if(route.name!=="tagedit") blockForm=null; if(route.name!=="tag"||(lastMoved&&route.n!==lastMoved.from)) lastMoved=null; if(route.name!=="tag"){ tkMenu=null; legMenu=null; } if(route.name!=="gespraeche") gMenu=null; if(route.name!=="sicherungen"){ SICH.liste=null; SICH.stand={}; SICH.armed=null; SICH.undo=null; SICH.err=""; } if(!["tag","reise"].includes(route.name)) mapFull=false; mapPick=null; if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
+  route=parseRoute(); if(route.name!=="tagedit") blockForm=null; if(route.name!=="tag"||(lastMoved&&route.n!==lastMoved.from)) lastMoved=null; if(route.name!=="tag"){ tkMenu=null; legMenu=null; legType=null; } if(route.name!=="gespraeche") gMenu=null; if(route.name!=="sicherungen"){ SICH.liste=null; SICH.stand={}; SICH.armed=null; SICH.undo=null; SICH.err=""; } if(!["tag","reise"].includes(route.name)) mapFull=false; mapPick=null; if(route.name!=="kosten") costForm=null; if(!(route.name==="eckdaten"||(route.name==="neu"&&["1","2","3"].includes(route.step)))) { editTrip=false; if(route.name!=="eckdaten") eckNote=null; } if(lastRemoved&&!(route.name==="tag"&&route.n===lastRemoved.day)&&route.name!=="wuensche") lastRemoved=null; if(previewSugg){ const ps=(chatLog.find(x=>x.s&&x.s.key===previewSugg)||{}).s; if(!ps||ps.done||route.name!=="tag"||route.n!==ps.day) previewSugg=null; } render(); if(route.name!=="chat") $("view").scrollTop=0;
 });
 function goBack(parent){ if(navStack.length>1) history.back(); else go(parent); }
 
@@ -2313,7 +2313,7 @@ async function send(text,opts={}){
 let dayWarnAt={}, warnFresh=0, rmScroll=false;
 /* ---------- Gesten: wischen, lange drücken, große Karte ---------- */
 let swipedAt=0; document.addEventListener("click",e=>{ if(Date.now()-swipedAt<400){ e.preventDefault(); e.stopPropagation(); } },true);
-let mapGap=null, legMenu=null, gMenu=null, mapFull=false, mapPick=null, slideDir=0, dayStart=null;
+let legType=null, legPhoto=null, mapGap=null, legMenu=null, gMenu=null, mapFull=false, mapPick=null, slideDir=0, dayStart=null;
 function longPress(el,cb,ms=480){
   let t=null,x0=0,y0=0,fired=false;
   el.addEventListener("contextmenu",e=>e.preventDefault());
@@ -2369,9 +2369,23 @@ function bindGestures(){
     const lb=$("lgblock"); if(lb) lb.onclick=()=>{ legMenu=null; blockForm=r.n; blockAll=false; go(`tag/${r.n}/anpassen`); setTimeout(()=>{ const f=$("blockform"); if(f) f.scrollIntoView({block:"center"}); },150); };
     const la=$("lgadd"); if(la) la.onclick=()=>{ const a=byId(legMenu), d=dayOf(r.n), st=(d.stops||[]).filter(byId), b=byId(st[st.indexOf(legMenu)+1]); legMenu=null; go("chat");
       setTimeout(()=>{ const c=$("cin"); c.value=`Tag ${r.n}, zwischen „${a?a.name:""}“ und „${b?b.name:""}“ möchte ich noch `; autoSize(); c.focus(); c.setSelectionRange(c.value.length,c.value.length); },80); };
-    const lc=$("lgclose"); if(lc) lc.onclick=()=>{ legMenu=null; render(true); };
-    v.querySelectorAll("[data-legadd]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); tipDone("tag"); legMenu=legMenu===b.dataset.legadd?null:b.dataset.legadd; tkMenu=null; render(true);
+    const lc=$("lgclose"); if(lc) lc.onclick=()=>{ legMenu=null; legType=null; render(true); };
+    v.querySelectorAll("[data-legadd]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); tipDone("tag"); legType=null; legMenu=legMenu===b.dataset.legadd?null:b.dataset.legadd; tkMenu=null; render(true);
       setTimeout(()=>{ const m=$("legmenu"); if(m) m.scrollIntoView({block:"nearest",behavior:"smooth"}); },60); });
+    const gapOf=()=>{ const d=dayOf(r.n), st=(d.stops||[]).filter(byId), a=byId(legMenu), b=byId(st[st.indexOf(legMenu)+1]);
+      return {day:r.n,after:legMenu,between:[a&&a.name,b&&b.name],lat:b?(a.lat+b.lat)/2:a.lat,lng:b?(a.lng+b.lng)/2:a.lng}; };
+    const lt=$("lgtype"); if(lt) lt.onclick=()=>{ legType=legType?null:{q:"",res:null}; render(true); setTimeout(()=>{ const q=$("lgq"); if(q){ q.focus(); q.scrollIntoView({block:"center",behavior:"smooth"}); } },80); };
+    const doSearch=async()=>{ const q=$("lgq"); if(!q||!q.value.trim()) return; const G=gapOf(); legType={q:q.value.trim(),busy:true}; render(true);
+      try{ const res=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":API_KEY,"X-Goog-FieldMask":"places.displayName,places.location,places.types,places.formattedAddress,places.primaryTypeDisplayName"},
+          body:JSON.stringify({textQuery:legType.q,languageCode:"de",maxResultCount:4,locationBias:{circle:{center:{latitude:G.lat,longitude:G.lng},radius:20000}}})});
+        const j=await res.json(); const L=(j.places||[]).filter(x=>x.location).map(x=>({name:x.displayName&&x.displayName.text||legType.q,lat:x.location.latitude,lng:x.location.longitude,cat:TYPE2CAT(x.types),addr:x.formattedAddress||"",kind:x.primaryTypeDisplayName&&x.primaryTypeDisplayName.text||""}));
+        legType={q:legType.q,res:L,err:L.length?"":"Nichts gefunden. Versuch es mit Ort dazu, z. B. „Café de Flore Paris“."}; }
+      catch(e){ legType={q:legType.q,res:[],err:"Suche gerade nicht möglich."}; }
+      if(legMenu) render(true); };
+    const ls=$("lgsearch"); if(ls) ls.onclick=doSearch;
+    const lq=$("lgq"); if(lq) lq.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); doSearch(); } };
+    v.querySelectorAll("[data-lgpick]").forEach(b=>b.onclick=()=>{ const pk=legType.res[+b.dataset.lgpick]; mapGap=gapOf(); legMenu=null; legType=null; insertPicked(pk,r.n); });
+    const lf=$("lgfoto"); if(lf) lf.onclick=()=>{ const G=gapOf(); legPhoto={day:r.n,between:G.between}; $("camf").click(); };
     const lm=$("lgmap"); if(lm) lm.onclick=()=>{ const d=dayOf(r.n), st=(d.stops||[]).filter(byId), a=byId(legMenu), b=byId(st[st.indexOf(legMenu)+1]);
       mapGap={day:r.n,after:legMenu,between:[a&&a.name,b&&b.name],lat:b?(a.lat+b.lat)/2:a.lat,lng:b?(a.lng+b.lng)/2:a.lng}; legMenu=null; render(true); openFull(); };
     // Zwischen Tagen wischen (nicht auf Tickets, Karte oder Menüs)
@@ -2459,7 +2473,9 @@ function legMenuHtml(d,a,b){
   const cur=(d.pauses||{})[a.id];
   return `<div class="tkmenu" id="legmenu"><div class="over">ZWISCHEN „${esc(a.name)}“ UND „${esc(b?b.name:"")}“</div>
     <div style="font-size:14px;font-weight:700;margin-top:8px">Stopp einfügen</div>
-    <div class="row" style="margin:6px 0 12px"><button id="lgmap">Auf der Karte</button><button id="lgadd">Lotse fragen</button></div>
+    <div class="row" style="margin:6px 0 ${legType?"8px":"12px"};display:grid;grid-template-columns:1fr 1fr;gap:6px"><button id="lgmap">Auf der Karte</button><button id="lgtype"${legType?' style="background:var(--ink);color:var(--ticket)"':""}>Eintippen</button><button id="lgfoto">Foto oder Bild</button><button id="lgadd">Lotse fragen</button></div>
+    ${legType?`<div style="display:flex;gap:6px;margin-bottom:8px"><input id="lgq" enterkeyhint="search" placeholder="Name oder Adresse" value="${esc(legType.q||"")}" style="flex:1;min-width:0;height:42px;border:1.5px solid var(--line);border-radius:21px;padding:0 14px;font-size:16px;background:#fff"><button id="lgsearch" class="btn pri" style="height:42px;font-size:14px;padding:0 14px">Suchen</button></div>
+      <div id="lgres">${legType.busy?`<div style="font-size:14px;color:var(--muted);padding:4px 2px">Suche …</div>`:legType.err?`<div style="font-size:14px;color:var(--muted);padding:4px 2px">${esc(legType.err)}</div>`:(legType.res||[]).map((x,k)=>`<button data-lgpick="${k}" style="display:flex;width:100%;text-align:left;gap:8px;align-items:flex-start;border:0;border-top:1px dashed var(--line);background:none;padding:8px 2px;cursor:pointer;color:var(--ink)"><span style="flex:1;min-width:0"><b style="font-size:15px">${esc(x.name)}</b><span style="display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc([x.kind,x.addr].filter(Boolean).join(" · "))}</span></span><span style="font-weight:700;color:var(--acc);font-size:14px;padding-top:2px">Einfügen</span></button>`).join("")}</div>`:""}
     <div style="font-size:14px;font-weight:700">Pause hier</div>
     <div class="dd">${[15,30,45,60,90].map(m=>`<button data-pause="${m}" style="width:auto;padding:0 10px;${cur===m?"background:var(--acc);border-color:var(--acc);color:#fff":""}">${m} min</button>`).join("")}</div>
     <div class="row"><button id="lgblock">Zeit blockieren</button><button id="lgclose" style="border-color:var(--line)">Schließen</button></div></div>`;
@@ -2815,7 +2831,10 @@ function ctxFromRoute(){
 $("cin").addEventListener("input",autoSize);
 $("camb").onclick=()=>$("camf").click();
 $("camf").onchange=async e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(!f) return;
-  try{ pendingImg=await shrinkImage(f); showImgChip(); autoSize(); $("cin").placeholder="Was soll Lotse damit machen? (optional)"; $("cin").focus(); }catch(err){ toast("Das Bild konnte nicht gelesen werden"); } };
+  try{ pendingImg=await shrinkImage(f);
+    if(legPhoto){ const L=legPhoto; legPhoto=null; legMenu=null; legType=null; ctxFromRoute(); ctxShown=true; go("chat");
+      setTimeout(()=>{ $("cin").value=`Bitte an Tag ${L.day} zwischen „${L.between[0]||""}“ und „${L.between[1]||""}“ einfügen, was auf dem Bild ist.`; showImgChip(); autoSize(); $("cin").focus(); },120); return; }
+    showImgChip(); autoSize(); $("cin").placeholder="Was soll Lotse damit machen? (optional)"; $("cin").focus(); }catch(err){ toast("Das Bild konnte nicht gelesen werden"); } };
 // Uhrzeit-Felder: Doppelpunkt automatisch, z. B. 1430 → 14:30, 9 → 09:
 document.addEventListener("input",e=>{ const t=e.target; if(!t.matches||!t.matches("input[data-time]")) return;
   let d=t.value.replace(/\D/g,"").slice(0,4); const del=(e.inputType||"").startsWith("delete");
