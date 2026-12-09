@@ -195,6 +195,23 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .tkmenu,#blockform,#rmhere,.mappick,#pzok,#bkok{scroll-margin-bottom:104px;scroll-margin-top:250px}
 #app:not(.floatbar) #testbadge{top:62px;bottom:auto;left:50%;transform:translateX(-50%)}
 #testbadge{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));left:16px;z-index:30;border:0;background:#2B6CB0;color:#fff;font:600 12px "DM Mono",monospace;letter-spacing:.04em;padding:5px 12px;border-radius:12px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap}
+.livebtn{display:inline-flex;align-items:center;height:32px;padding:0 12px;margin-right:6px;border-radius:16px;background:#2E8B57;color:#fff;font:700 14px Archivo,Arial,sans-serif;text-decoration:none;white-space:nowrap}
+#view.liveview{position:relative;overflow:hidden!important;padding:0!important}
+.livemap{position:absolute!important;inset:0;height:auto!important;margin:0!important;border-radius:0!important;border:0!important}
+#livesheet{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--bg,#F4E9D8);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(60,40,20,.25);padding:6px 16px 92px;max-height:78%;overflow-y:auto;transition:max-height .25s}
+#livesheet.small{overflow:hidden}
+#livesheet.small .lrest{display:none}
+#livesheet .lmore{display:block;text-align:center;font-size:13px;color:var(--muted);margin-top:10px;cursor:pointer}
+#livesheet:not(.small) .lmore{display:none}
+#livesheet .grab{width:44px;height:5px;border-radius:3px;background:#CDBB9E;margin:2px auto 10px;cursor:pointer}
+.lstat{display:inline-block;font:700 12px "DM Mono",monospace;padding:4px 10px;border-radius:12px;color:#fff;background:#2E8B57}
+.lstat.late{background:#C2532B}.lstat.early{background:#2B6CB0}
+.lnext{font-size:22px;font-weight:800;line-height:1.15;margin:6px 0 2px}
+.lbig{width:100%;height:54px;border-radius:27px;border:0;background:var(--acc);color:#fff;font:800 18px Archivo,Arial,sans-serif;margin-top:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.lsmall{display:flex;gap:8px;margin-top:8px}.lsmall button{flex:1;height:40px;border-radius:20px;border:1.5px solid var(--ink);background:none;font:700 14px Archivo,Arial,sans-serif;color:var(--ink);cursor:pointer}
+.lsmall.test button{border-color:#2B6CB0;color:#2B6CB0;border-style:dashed}
+.lrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px dashed var(--line);text-decoration:none;color:var(--ink)}
+.lrow .t{font:600 13px "DM Mono",monospace;width:46px;flex:none;color:var(--muted)}.lrow.done{opacity:.45}.lrow.now .t{color:var(--acc)}
 .swwrap{position:relative}
 .swbg{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;padding:0 18px;color:#fff;font-weight:700;font-size:15px;background:#E9DDC9}
 .swbg button{margin-left:auto;height:100%;border:0;background:none;color:#fff;font:700 15px Archivo,Arial,sans-serif;padding:0 6px;cursor:pointer}
@@ -327,7 +344,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "8.12. 22:45";
+const VERSION = "9.12. 10:30";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -611,7 +628,7 @@ async function findPlace(query,lat,lng){
 const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
 function dayDate(n){ const d=new Date((PLAN.start||new Date().toISOString().slice(0,10))+"T12:00:00"); d.setDate(d.getDate()+n-1); return d; }
 const fmtD=d=>`${WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.`;
-function isPast(n){ const d=dayDate(n); const t=new Date(); t.setHours(0,0,0,0); return d<t; }
+function isPast(n){ const d=dayDate(n); const t=appNow(); t.setHours(0,0,0,0); return d<t; }
 function isToday(n){ const d=dayDate(n), t=new Date(); return d.toDateString()===t.toDateString(); }
 function daysUntil(){ const d=dayDate(1), t=new Date(); t.setHours(12,0,0,0); return Math.round((d-t)/864e5); }
 function fmtDur(s){ const h=Math.floor(s/3600), m=Math.round((s%3600)/60); return h?`${h} h${m?" "+m+" min":""}`:`${m} min`; }
@@ -723,7 +740,7 @@ async function syncRoutes(){
 function refresh(){
   if(!map) return;
   // Übersicht: nur Übernachtungen und Routen. Tag/Ort: nur die Orte dieses Tages, nummeriert wie die Tickets.
-  const focusDay=route.name==="tag"?route.n:(route.name==="ort"&&byId(route.id)?byId(route.id).days[0]:(route.name==="reise"?ovDay:0));
+  const focusDay=route.name==="tag"||route.name==="live"?route.n:(route.name==="ort"&&byId(route.id)?byId(route.id).days[0]:(route.name==="reise"?ovDay:0));
   const fd=focusDay?dayOf(focusDay):null, stops=fd?(fd.stops||[]).filter(byId):[];
   let num=0; const nums={};
   stops.forEach((id,i)=>{ const p=byId(id); if(p.cat!=="bett") nums[id]=++num; });
@@ -817,6 +834,7 @@ function parseRoute(){
   if(h[0]==="leute") return {name:"leute"};
   if(h[0]==="wuensche") return {name:"wuensche"};
   if(h[0]==="einstellungen") return {name:"einstellungen"};
+  if(h[0]==="live") return {name:"live",n:+h[1]||liveDay()||1};
   if(h[0]==="sicherungen") return {name:"sicherungen",id:h[1]||""};
   if(h[0]==="hinweise") return {name:"hinweise"};
   if(h[0]==="eckdaten") return PLAN&&PLAN.days.length?{name:"eckdaten"}:{name:"neu",step:"verstanden"};
@@ -895,7 +913,7 @@ function render(keepScroll){
     setBar("Wohin soll es gehen?");
   }
   else if(r.name==="reise"){
-    hd=header("reisen",`${bellBtn()}<button class="back" data-go="reisen" aria-label="Meine Reisen" style="margin:0">${I.menu}</button>`);
+    hd=header("reisen",`${liveDay()?`<a class="livebtn" href="#/live/${liveDay()}">● Live</a>`:""}${bellBtn()}<button class="back" data-go="reisen" aria-label="Meine Reisen" style="margin:0">${I.menu}</button>`);
     const drive=Object.entries(routeInfo).filter(([n])=>(dayOf(+n)||{}).mode==="DRIVE");
     const s=drive.reduce((a,[,x])=>a+x.s,0), m=drive.reduce((a,[,x])=>a+x.m,0);
     const d1=dayDate(1), dn=dayDate(PLAN.days.length);
@@ -924,7 +942,7 @@ function render(keepScroll){
   }
   else if(r.name==="tag"){
     const d=dayOf(r.n), ri=routeInfo[d.n], places=orderedPlaces(d), stops=(d.stops||[]).filter(byId);
-    hd=header("reise",`${bellBtn()}<button class="back" data-go="reisen" aria-label="Meine Reisen und Einstellungen" style="margin:0">${I.menu}</button>`);
+    hd=header("reise",`${liveDay()===d.n?`<a class="livebtn" href="#/live/${d.n}">● Live</a>`:""}${bellBtn()}<button class="back" data-go="reisen" aria-label="Meine Reisen und Einstellungen" style="margin:0">${I.menu}</button>`);
     let list="", idx=0;
     const rmInline=lastRemoved&&lastRemoved.day===d.n?`<div id="rmhere">${rmCardHtml()}</div>`:"";
     if(rmInline&&(!lastRemoved.after||!places.some(x=>x.id===lastRemoved.after))) list+=rmInline;
@@ -1013,6 +1031,7 @@ function render(keepScroll){
   else if(r.name==="tagedit"){ hd=header("tag/"+r.n); h=renderTagAnpassen(dayOf(r.n)); setBar("z. B. „Ab 14 Uhr belegt“"); }
   else if(r.name==="hinweise"){ hd=header("reise"); h=renderHinweise(); setBar("Frag Lotse …"); }
   else if(r.name==="einstellungen"){ hd=header("reisen"); h=renderEinstellungen(); setBar("Frag Lotse …"); }
+  else if(r.name==="live"&&dayOf(r.n)){ hd=header("tag/"+r.n,`${bellBtn()}`); h=renderLive(r.n); setBar("Frag Lotse …"); }
   else if(r.name==="sicherungen"){ hd=header(r.id?"sicherungen":"einstellungen"); h=renderSicherungen(r); setBar("Frag Lotse …"); }
   else if(r.name==="eckdaten"){ hd=header("reise"); h=renderEckdaten(); setBar("z. B. „Erst ab 24.“"); }
   else if(r.name==="wuensche"){ hd=header("reise"); h=renderWuensche(); setBar("z. B. „Louvre ist für beide“"); }
@@ -1043,9 +1062,11 @@ function render(keepScroll){
     setBar("Frag Lotse …",true);
   }
   parkMap();
+  $("view").classList.toggle("liveview",r.name==="live"); if(r.name!=="live") stopGps(); else startGps();
   $("hdr").innerHTML=hd; $("view").innerHTML=h;
   bindView();
   placeMap(fit);
+  if(r.name==="live") liveFit();
   if(r.name==="ort") loadOrtInfo(byId(r.id));
   const stk=document.querySelector(".mapslot.sticky");
   if(stk){ const tks=document.querySelectorAll("#view .tk[data-pid], #view .tk[data-day], #view .tk[data-sugg]"), last=tks[tks.length-1];
@@ -1538,6 +1559,7 @@ function bindView(){
   if(route.name==="neu") bindNeu(route.step);
   if(route.name==="kosten") bindKosten();
   if(route.name==="tag") bindMove();
+  if(route.name==="live") bindLive();
   bindGestures();
   if(route.name==="eckdaten") bindEckdaten();
   if(route.name==="einstellungen") bindEinstellungen();
@@ -1862,7 +1884,7 @@ ${days}
 
 Von der App geprüft (verlässlich, nimm das statt eigener Vermutungen): ${(()=>{ const gs=planDuplicates(); return gs.length?"Doppelt im Plan: "+gs.map(g=>dupText(g)+" – ids "+[g.keep,...g.dup].map(p=>p.id).join(", ")).join("; ")+". Zum Entfernen remove_place mit der id des späteren Eintrags; steht ein Eintrag an mehreren Tagen, mit move_place auf einen Tag setzen.":"Keine doppelten Orte im Plan."; })()} Stopps je Tag: ${PLAN.days.map(d=>`Tag ${d.n}: ${dayCount(d)}${dayTooFull(d)?" (zu voll)":dayTooEmpty(d)?" (Platz für mehr)":""}`).join(", ")}.
 
-${TEST.on?`TESTMODUS (Vorführung, die Person ist nicht wirklich unterwegs; spiel mit, als wäre es echt): Es ist ${appNow().toLocaleDateString("de-AT")} ${appNow().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}${testDay()?`, also Reisetag ${testDay()}`:""}. Standort: ${TEST.pos?TEST.posLabel+` (${TEST.pos.lat.toFixed(4)}, ${TEST.pos.lng.toFixed(4)})`:"unbekannt"}.`:`Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}.`} Die Person sieht gerade: ${ctxLabel()}.
+${TEST.on?`TESTMODUS (Vorführung, die Person ist nicht wirklich unterwegs; spiel mit, als wäre es echt): Es ist ${appNow().toLocaleDateString("de-AT")} ${appNow().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}${testDay()?`, also Reisetag ${testDay()}`:""}. Standort: ${TEST.pos?TEST.posLabel+` (${TEST.pos.lat.toFixed(4)}, ${TEST.pos.lng.toFixed(4)})`:"unbekannt"}.`:`Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}.`} ${(()=>{ const n=liveDay(); if(!n||!PLAN.live||PLAN.live.day!==n) return ""; const I2=liveInfo(n); return ` UNTERWEGS an Tag ${n}: ${I2.ai>=0?`gerade bei „${I2.st[I2.ai].name}“`:I2.ni>=0?`auf dem Weg zu „${I2.st[I2.ni].name}“, Ankunft ca. ${hm(I2.eta)}`:"alle Stopps erledigt"}; erledigt: ${I2.L.done.map(id=>(byId(id)||{}).name).filter(Boolean).join(", ")||"–"}; ${Math.abs(I2.delay)<10?"im Plan":I2.delay>0?`${I2.delay} min hinter dem Plan`:`${-I2.delay} min Vorsprung`}.`; })()} Die Person sieht gerade: ${ctxLabel()}.
 
 WICHTIG: Der Plan oben und die Prüfung der App sind der aktuelle, vollständige Stand. Du kannst den Plan immer vollständig lesen. Fragt die Person, ob etwas doppelt ist, antworte klar mit dem Ergebnis der App-Prüfung (${planDuplicates().length?"es gibt Doppelte, siehe oben":"es ist nichts doppelt"}), ohne Vorbehalt. Hast du dich früher im Gespräch anders geäußert, gilt jetzt dieser Stand; sag das kurz.`;
 }
@@ -1951,7 +1973,7 @@ function bindTest(){
   const sp=$("tstpos"); if(sp) sp.onchange=()=>{ const v=sp.value; if(!v){ TEST.pos=null; TEST.posLabel=""; }
     else { const [k,id]=v.split(":"), d=TEST.trip.days.find(x=>x.n===(testDay()||1)), st=orderedPlaces(d).filter(p=>p.lat!=null), i=st.findIndex(p=>p.id===id), a=st[i], b=st[i+1];
       if(k==="at"){ TEST.pos={lat:a.lat,lng:a.lng}; TEST.posLabel=`bei ${a.name}`; } else { TEST.pos={lat:(a.lat+b.lat)/2,lng:(a.lng+b.lng)/2}; TEST.posLabel=`unterwegs von ${a.name} nach ${b.name}`; } }
-    saveTest(); showPos(); toast(TEST.posLabel||"Kein Standort"); };
+    saveTest(); showPos(); liveTick(); toast(TEST.posLabel||"Kein Standort"); };
   const re=$("tstre"); if(re) re.onclick=()=>{ restartTest(); render(true); };
   const off=$("tstoff"); if(off) off.onclick=()=>{ endTest(); render(true); };
 }
@@ -2391,6 +2413,98 @@ async function send(text,opts={}){
 }
 // Wo passt ein Vorschlag am besten in die Stopps? Kleinster Umweg, bei Lokalen nahe Mittag oder Abend.
 let dayWarnAt={}, warnFresh=0, rmScroll=false;
+/* ---------- Unterwegs (Live) ---------- */
+let gpsPos=null, gpsWatch=null, liveOpen=false, liveFitted="", playing=null;
+function liveDay(){ if(TEST.on) return testDay(); const now=appNow(); for(const d of PLAN.days){ if(dayDate(d.n).toDateString()===now.toDateString()) return d.n; } return 0; }
+function curPos(){ return TEST.on?TEST.pos:gpsPos; }
+function startGps(){ if(TEST.on||gpsWatch!=null||!navigator.geolocation) return;
+  try{ gpsWatch=navigator.geolocation.watchPosition(p=>{ gpsPos={lat:p.coords.latitude,lng:p.coords.longitude}; liveTick(); },()=>{},{enableHighAccuracy:true,maximumAge:15000,timeout:20000}); }catch(e){} }
+function stopGps(){ if(gpsWatch!=null){ try{ navigator.geolocation.clearWatch(gpsWatch); }catch(e){} gpsWatch=null; } }
+function liveState(n){ PLAN.live=PLAN.live&&PLAN.live.day===n?PLAN.live:{day:n,done:[],at:null,arrived:{}}; const L=PLAN.live, st=(dayOf(n).stops||[]).filter(byId);
+  if(!L.done.length&&!L.at&&st[0]&&byId(st[0]).cat==="bett") L.done.push(st[0]); return L; }
+// geplante Zeiten je Stopp: Ankunft und Abfahrt in Minuten
+function planTimes(d){ const st=(d.stops||[]).filter(byId).map(byId), ri=routeInfo[d.n], [wa]=dayWindow(d), car=d.mode!=="WALK";
+  const arr=[], dep=[]; let t=wa;
+  st.forEach((p,i)=>{ if(i>0){ const leg=ri&&ri.legs[i-1]?ri.legs[i-1].s/60:kmBetween(st[i-1],p)*(car?1.3:14)+3; t+=leg; }
+    arr[i]=Math.round(t); const stay=i===0||p.cat==="bett"?0:(VISIT[p.cat]||45); t+=stay+((d.pauses||{})[p.id]||0); dep[i]=Math.round(t); });
+  return {st,arr,dep}; }
+const nowMin=()=>{ const t=appNow(); return t.getHours()*60+t.getMinutes()+t.getSeconds()/60; };
+function liveInfo(n){
+  const d=dayOf(n), L=liveState(n), {st,arr,dep}=planTimes(d), pos=curPos(), now=nowMin(), car=d.mode!=="WALK", ri=routeInfo[n];
+  const ni=st.findIndex(p=>!L.done.includes(p.id)&&p.id!==L.at); const ai=L.at?st.findIndex(p=>p.id===L.at):-1;
+  let delay=0, eta=null, remMin=null, remKm=null;
+  if(ai>=0){ const a=st[ai], since=L.arrived[a.id]??now, stay=a.cat==="bett"?0:(VISIT[a.cat]||45); delay=Math.round(Math.max(now,since+stay)-(dep[ai]||now)); }
+  else if(ni>=0){ const nx=st[ni], prev=st[ni-1];
+    const leg=ri&&ri.legs[ni-1]&&prev?ri.legs[ni-1]:null, full=prev?kmBetween(prev,nx):0, left=pos?kmBetween(pos,nx):full;
+    remKm=left; remMin=leg&&full>0.05?leg.s/60*Math.min(1.3,left/full):left*(car?1.3:14)+3; eta=now+remMin; delay=Math.round(eta-arr[ni]); }
+  return {d,L,st,arr,dep,ni,ai,delay,eta,remMin,remKm,pos,now};
+}
+const navUrl=p=>`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=${(dayOf(route.n)||{}).mode==="WALK"?"walking":"driving"}`;
+function statusChip(delay){ return Math.abs(delay)<10?`<span class="lstat">IM PLAN</span>`:delay>0?`<span class="lstat late">${fmtMin(delay)} HINTER DEM PLAN</span>`:`<span class="lstat early">${fmtMin(-delay)} VORSPRUNG</span>`; }
+function renderLive(n){
+  const I2=liveInfo(n), {st,arr,ni,ai,L}=I2, tnow=appNow().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});
+  let main="";
+  if(ai>=0){ const a=st[ai], nx=st[ni];
+    main=`<div class="over">DU BIST BEI</div><div class="lnext">${esc(a.name)}</div>
+      <div style="font-size:14px;color:var(--muted)">geplant bis ${hm(I2.dep[ai])}${nx?` · danach ${esc(nx.name)}`:""}</div>
+      ${nx?`<button class="lbig" id="lgo">Weiter zu ${esc(nx.name)} ›</button>`:`<button class="lbig" id="lend">Tag abschließen</button>`}
+      <div class="lsmall"><a class="btn" href="#/ort/${a.id}" style="flex:1;height:40px;font-size:14px">Infos zum Ort</a></div>`; }
+  else if(ni>=0){ const nx=st[ni];
+    main=`<div class="over">NÄCHSTER STOPP</div><div class="lnext">${esc(nx.name)}</div>
+      <div style="font-size:14px;color:var(--muted)">Ankunft ca. ${hm(I2.eta)}${I2.remKm!=null?` · ${fmtKm(I2.remKm*1000)} · ${fmtMin(Math.max(1,Math.round(I2.remMin)))}`:""} · geplant ${hm(arr[ni])}</div>
+      <a class="lbig" href="${navUrl(nx)}" target="_blank" rel="noopener" id="lnav">Losfahren ›</a>
+      <div class="lsmall"><button id="lhere">Bin da</button><a class="btn" href="#/ort/${nx.id}" style="flex:1;height:40px;font-size:14px">Infos</a></div>`; }
+  else main=`<div class="lnext">Tag ${n} geschafft</div><div style="font-size:14px;color:var(--muted)">Alle Stopps erledigt.</div>`;
+  const test=TEST.on?`<div class="lsmall test">${ai<0&&ni>=0?`<button id="lplay">${playing?"Fährt …":"▶ Fahrt abspielen"}</button>`:""}<button id="lplus">+15 min</button></div>`:"";
+  const rows=st.map((p,i)=>{ const done=L.done.includes(p.id), now=i===ai||i===ni&&ai<0;
+    return `<a class="lrow${done?" done":""}${now?" now":""}" href="#/ort/${p.id}"><span class="t">${hm(arr[i])}</span><span style="flex:1;font-weight:${now?800:600}">${done?"✓ ":""}${esc(p.name)}</span></a>`; }).join("");
+  return `<div class="mapslot livemap"></div>
+    <div id="livesheet" class="${liveOpen?"":"small"}"><div class="grab" id="lgrab"></div>
+      <div style="display:flex;align-items:center;gap:8px"><span class="over" style="flex:1">TAG ${n} · ${tnow}${TEST.on?" · TEST":""}</span>${ni>=0||ai>=0?statusChip(I2.delay):""}</div>
+      ${main}${test}
+      <div class="lmore" id="lmore">Rest des Tages ⌃</div>
+      <div class="lrest"><div class="over" style="margin-top:16px">REST DES TAGES</div>${rows}</div></div>`;
+}
+function liveFit(){ const I2=liveInfo(route.n), t=I2.ai>=0?I2.st[I2.ai]:I2.st[I2.ni], key=(t&&t.id)+"|"+(I2.pos?1:0);
+  if(liveFitted===key) { showPos(); return; } liveFitted=key; const pts=[]; if(I2.pos) pts.push(I2.pos); if(t) pts.push({lat:t.lat,lng:t.lng});
+  if(I2.ni>0&&!I2.pos){ const pv=I2.st[I2.ni-1]; pts.push({lat:pv.lat,lng:pv.lng}); }
+  if(pts.length) setTimeout(()=>{ fitTo(pts.length===1?[pts[0],{lat:pts[0].lat+0.01,lng:pts[0].lng+0.01}]:pts); showPos(); },60); }
+// Position ändert sich: angekommen? wieder losgefahren?
+function liveTick(){
+  if(!PLAN||!dayOf(route.n)||(route.name!=="live"&&!TEST.on)) return; const n=route.name==="live"?route.n:liveDay(); if(!n) return;
+  const L=liveState(n), pos=curPos(), {st}=planTimes(dayOf(n)); if(!pos) return;
+  if(L.at){ const a=byId(L.at); if(a&&kmBetween(pos,a)>0.4){ L.done.push(L.at); L.at=null; savePlan(); } }
+  else { const nx=st.find(p=>!L.done.includes(p.id)); if(nx&&kmBetween(pos,nx)<0.15){ L.at=nx.id; L.arrived[nx.id]=Math.round(nowMin()); savePlan(); if(route.name==="live") toast(`Angekommen: ${nx.name}`); } }
+  if(route.name==="live") render(true);
+}
+function bindLive(){
+  const lm=$("lmore"); if(lm) lm.onclick=()=>{ liveOpen=true; $("livesheet").classList.remove("small"); };
+  const g=$("lgrab"); if(g){ g.onclick=()=>{ liveOpen=!liveOpen; $("livesheet").classList.toggle("small",!liveOpen); };
+    let y0=null; g.addEventListener("pointerdown",e=>{ y0=e.clientY; }); g.addEventListener("pointerup",e=>{ if(y0!=null&&Math.abs(e.clientY-y0)>30){ liveOpen=e.clientY<y0; $("livesheet").classList.toggle("small",!liveOpen); } y0=null; }); }
+  const n=route.n;
+  const go2=$("lgo"); if(go2) go2.onclick=()=>{ const L=liveState(n); L.done.push(L.at); L.at=null; savePlan(); liveFitted=""; render(true);
+    const I2=liveInfo(n); const nx=I2.st[I2.ni]; if(nx&&!TEST.on) window.open(navUrl(nx),"_blank"); };
+  const end=$("lend"); if(end) end.onclick=()=>{ const L=liveState(n); if(L.at) L.done.push(L.at); L.at=null; savePlan(); render(true); };
+  const here=$("lhere"); if(here) here.onclick=()=>{ const I2=liveInfo(n), nx=I2.st[I2.ni]; if(!nx) return; const L=I2.L; L.at=nx.id; L.arrived[nx.id]=Math.round(nowMin());
+    if(TEST.on){ TEST.pos={lat:nx.lat,lng:nx.lng}; TEST.posLabel="bei "+nx.name; saveTest(); } savePlan(); liveFitted=""; render(true); };
+  const plus=$("lplus"); if(plus) plus.onclick=()=>{ TEST.base+=15*60000; saveTest(); render(true); };
+  const play=$("lplay"); if(play) play.onclick=()=>playDrive(n);
+}
+// Testmodus: Fahrt zum nächsten Stopp abspielen (Punkt fährt, Uhr läuft im Zeitraffer)
+function playDrive(n){
+  if(playing) return; const I2=liveInfo(n), nx=I2.st[I2.ni], pv=I2.st[I2.ni-1]; if(!nx) return;
+  const from=I2.pos||(pv?{lat:pv.lat,lng:pv.lng}:{lat:nx.lat+0.02,lng:nx.lng+0.02});
+  let path=[from,{lat:nx.lat,lng:nx.lng}];
+  try{ const r=routeInfo[n]; if(r&&r.enc&&window.google&&google.maps.geometry){ const all=google.maps.geometry.encoding.decodePath(r.enc).map(x=>({lat:x.lat(),lng:x.lng()}));
+    const near=q=>all.reduce((b,x,i)=>kmBetween(x,q)<kmBetween(all[b],q)?i:b,0); const a=near(from), b=near(nx); if(b>a+2) path=[from,...all.slice(a,b+1),{lat:nx.lat,lng:nx.lng}]; } }catch(e){}
+  const mins=Math.max(2,I2.remMin||10), steps=60, dur=9000; let k=0; playing=true; render(true);
+  const seg=path.slice(1).map((p,i)=>kmBetween(path[i],p)), tot=seg.reduce((a,b)=>a+b,0)||1;
+  const at=f=>{ let d=f*tot; for(let i=0;i<seg.length;i++){ if(d<=seg[i]||i===seg.length-1){ const r=seg[i]?Math.min(1,d/seg[i]):1; return {lat:path[i].lat+(path[i+1].lat-path[i].lat)*r,lng:path[i].lng+(path[i+1].lng-path[i].lng)*r}; } d-=seg[i]; } return path[path.length-1]; };
+  const t=setInterval(()=>{ k++; const f=k/steps; TEST.pos=at(f); TEST.posLabel=k>=steps?"bei "+nx.name:`unterwegs nach ${nx.name}`; TEST.base+=mins*60000/steps; saveTest(); showPos();
+    if(k%6===0&&map&&map.panTo) try{ map.panTo(TEST.pos); }catch(e){}
+    if(k>=steps){ clearInterval(t); playing=false; liveFitted=""; liveTick(); }
+    else if(k%10===0&&route.name==="live") { const s=$("livesheet"); const sc=s&&s.scrollTop; render(true); const s2=$("livesheet"); if(s2) s2.scrollTop=sc; } },dur/steps);
+}
 /* ---------- Gesten: wischen, lange drücken, große Karte ---------- */
 let swipedAt=0; document.addEventListener("click",e=>{ if(Date.now()-swipedAt<400){ e.preventDefault(); e.stopPropagation(); } },true);
 let legSub=null, legType=null, legPhoto=null, mapGap=null, legMenu=null, gMenu=null, mapFull=false, mapPick=null, slideDir=0, dayStart=null;
