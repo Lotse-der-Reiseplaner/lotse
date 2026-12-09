@@ -344,7 +344,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "9.12. 10:30";
+const VERSION = "9.12. 15:50";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -497,10 +497,11 @@ function asStore(x){
 const LS_TEST="lotse:test:v1";
 let TEST=(()=>{ try{ return JSON.parse(lsGet(LS_TEST)||"null")||{on:false}; }catch(e){ return {on:false}; } })();
 const devOn=()=>lsGet("lotse:dev")==="1";
-function saveTest(){ lsSet(LS_TEST,JSON.stringify(TEST)); }
+function saveTest(){ try{ localStorage.setItem(LS_TEST,JSON.stringify(TEST)); }catch(e){ if(!saveTest.warned){ saveTest.warned=1; toast("Testmodus: Speicher am Handy ist voll, Einstellungen gelten nur bis zum Schließen"); } } }
 function tripDayDate(t,n){ const d=parseD(t.start); d.setDate(d.getDate()+n-1); return d; }
-function appNow(){ if(!TEST.on) return new Date(); return new Date(TEST.base+(Date.now()-TEST.setAt)); }
-function testDay(){ if(!TEST.on) return 0; const t=TEST.trip, now=appNow(); for(const d of t.days){ const a=tripDayDate(t,d.n); if(a.toDateString()===now.toDateString()) return d.n; } return 0; }
+const tOn=()=>!!(TEST.on&&TEST.trip&&PLAN&&PLAN.id===TEST.trip.id);
+function appNow(){ if(!tOn()) return new Date(); return new Date(TEST.base+(Date.now()-TEST.setAt)); }
+function testDay(){ if(!tOn()) return 0; const t=TEST.trip, now=appNow(); for(const d of t.days){ const a=tripDayDate(t,d.n); if(a.toDateString()===now.toDateString()) return d.n; } return 0; }
 function setTestTime(n,min){ const d=tripDayDate(TEST.trip,n); d.setHours(Math.floor(min/60),min%60,0,0); TEST.base=d.getTime(); TEST.setAt=Date.now(); saveTest(); }
 function startTest(){
   const orig=PLAN; if(!orig||!orig.days.length||!orig.start){ toast("Diese Reise hat noch keine Tage"); return; }
@@ -512,11 +513,11 @@ function restartTest(){ const o=STORE.trips.find(t=>t.id===TEST.orig); if(!o) re
   const copy=JSON.parse(JSON.stringify(o)); copy.id="test-"+o.id; copy.test=true; TEST.trip=copy; TEST.pos=null; TEST.posLabel=""; setTestTime(keepDay,keepMin);
   lsSet(LS_CHAT+":"+copy.id,""); resetMapState(); PLAN=copy; loadChat(); saveTest(); toast("Kopie ist wieder frisch"); }
 function endTest(silent){ const orig=TEST.orig; lsSet(LS_CHAT+":test-"+orig,""); TEST={on:false}; saveTest(); resetMapState(); activate(orig||STORE.active); loadChat(); if(!silent) toast("Testmodus beendet"); }
-function testBadge(){ const b=$("testbadge"); if(!b) return; if(!TEST.on){ b.style.display="none"; return; }
+function testBadge(){ const b=$("testbadge"); if(!b) return; if(!tOn()){ b.style.display="none"; return; }
   const n=testDay(), t=appNow(); b.style.display="block"; b.textContent=`TEST · ${n?"Tag "+n:t.toLocaleDateString("de-AT")} · ${t.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}`; }
 setInterval(testBadge,20000);
 let posMarker=null;
-function showPos(){ try{ if(!map||!window.AdvancedMarker) return; const p=TEST.on&&TEST.pos;
+function showPos(){ try{ if(!map||!window.AdvancedMarker) return; const p=tOn()&&TEST.pos;
   if(!p){ if(posMarker){ posMarker.map=null; posMarker=null; } return; }
   if(!posMarker){ const el=document.createElement("div"); el.style.cssText="width:18px;height:18px;border-radius:9px;background:#2B6CB0;border:3px solid #fff;box-shadow:0 0 0 6px rgba(43,108,176,.25)"; posMarker=new AdvancedMarker({map,position:p,content:el,zIndex:999}); }
   else { posMarker.position=p; posMarker.map=map; } }catch(e){} }
@@ -532,7 +533,7 @@ function adoptServer(s){
     if(i<0) STORE.trips.push(a); else if((a.updated||0)>(STORE.trips[i].updated||0)) STORE.trips[i]=a; else return false;
     return true;
   }
-  if((s.updated||0)>(STORE.updated||0)){ const cur=PLAN&&PLAN.id; STORE=s; if(TEST.on) PLAN=TEST.trip; else activate(s.trips.find(t=>t.id===cur)?cur:s.active); return true; }
+  if((s.updated||0)>(STORE.updated||0)){ const cur=PLAN&&PLAN.id; STORE=s; if(TEST.on&&TEST.trip&&cur===TEST.trip.id) PLAN=TEST.trip; else activate(s.trips.find(t=>t.id===cur)?cur:s.active); return true; }
   return false;
 }
 async function loadPlan(){
@@ -552,7 +553,7 @@ async function loadPlan(){
 }
 let saveT=null, saving=false;
 function savePlan(now){
-  if(TEST.on&&PLAN===TEST.trip){ PLAN.updated=Date.now(); saveTest(); return; }
+  if(tOn()&&PLAN===TEST.trip){ PLAN.updated=Date.now(); saveTest(); return; }
   PLAN.updated=STORE.updated=Date.now(); saveLocal();
   if(!serverOn()){ setSync("local"); return; }
   clearTimeout(saveT); saving=true;
@@ -572,7 +573,7 @@ function resetMapState(){
   suggMarkers.forEach(m=>m.map=null); suggMarkers=[]; suggestions=[]; selId=null;
 }
 function switchTrip(id){
-  if(TEST.on) endTest(true);
+  if(TEST.on&&TEST.trip&&id===TEST.orig) id=TEST.trip.id;
   if(PLAN&&PLAN.id===id) return;
   resetMapState(); activate(id); saveLocal(); loadChat();
   syncMarkers(); showSuggMarkers(); syncRoutes();
@@ -1884,7 +1885,7 @@ ${days}
 
 Von der App geprüft (verlässlich, nimm das statt eigener Vermutungen): ${(()=>{ const gs=planDuplicates(); return gs.length?"Doppelt im Plan: "+gs.map(g=>dupText(g)+" – ids "+[g.keep,...g.dup].map(p=>p.id).join(", ")).join("; ")+". Zum Entfernen remove_place mit der id des späteren Eintrags; steht ein Eintrag an mehreren Tagen, mit move_place auf einen Tag setzen.":"Keine doppelten Orte im Plan."; })()} Stopps je Tag: ${PLAN.days.map(d=>`Tag ${d.n}: ${dayCount(d)}${dayTooFull(d)?" (zu voll)":dayTooEmpty(d)?" (Platz für mehr)":""}`).join(", ")}.
 
-${TEST.on?`TESTMODUS (Vorführung, die Person ist nicht wirklich unterwegs; spiel mit, als wäre es echt): Es ist ${appNow().toLocaleDateString("de-AT")} ${appNow().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}${testDay()?`, also Reisetag ${testDay()}`:""}. Standort: ${TEST.pos?TEST.posLabel+` (${TEST.pos.lat.toFixed(4)}, ${TEST.pos.lng.toFixed(4)})`:"unbekannt"}.`:`Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}.`} ${(()=>{ const n=liveDay(); if(!n||!PLAN.live||PLAN.live.day!==n) return ""; const I2=liveInfo(n); return ` UNTERWEGS an Tag ${n}: ${I2.ai>=0?`gerade bei „${I2.st[I2.ai].name}“`:I2.ni>=0?`auf dem Weg zu „${I2.st[I2.ni].name}“, Ankunft ca. ${hm(I2.eta)}`:"alle Stopps erledigt"}; erledigt: ${I2.L.done.map(id=>(byId(id)||{}).name).filter(Boolean).join(", ")||"–"}; ${Math.abs(I2.delay)<10?"im Plan":I2.delay>0?`${I2.delay} min hinter dem Plan`:`${-I2.delay} min Vorsprung`}.`; })()} Die Person sieht gerade: ${ctxLabel()}.
+${tOn()?`TESTMODUS (Vorführung, die Person ist nicht wirklich unterwegs; spiel mit, als wäre es echt): Es ist ${appNow().toLocaleDateString("de-AT")} ${appNow().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}${testDay()?`, also Reisetag ${testDay()}`:""}. Standort: ${TEST.pos?TEST.posLabel+` (${TEST.pos.lat.toFixed(4)}, ${TEST.pos.lng.toFixed(4)})`:"unbekannt"}.`:`Heute ist ${now.toLocaleDateString("de-AT")}, ${now.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})}.`} ${(()=>{ const n=liveDay(); if(!n||!PLAN.live||PLAN.live.day!==n) return ""; const I2=liveInfo(n); return ` UNTERWEGS an Tag ${n}: ${I2.ai>=0?`gerade bei „${I2.st[I2.ai].name}“`:I2.ni>=0?`auf dem Weg zu „${I2.st[I2.ni].name}“, Ankunft ca. ${hm(I2.eta)}`:"alle Stopps erledigt"}; erledigt: ${I2.L.done.map(id=>(byId(id)||{}).name).filter(Boolean).join(", ")||"–"}; ${Math.abs(I2.delay)<10?"im Plan":I2.delay>0?`${I2.delay} min hinter dem Plan`:`${-I2.delay} min Vorsprung`}.`; })()} Die Person sieht gerade: ${ctxLabel()}.
 
 WICHTIG: Der Plan oben und die Prüfung der App sind der aktuelle, vollständige Stand. Du kannst den Plan immer vollständig lesen. Fragt die Person, ob etwas doppelt ist, antworte klar mit dem Ergebnis der App-Prüfung (${planDuplicates().length?"es gibt Doppelte, siehe oben":"es ist nichts doppelt"}), ohne Vorbehalt. Hast du dich früher im Gespräch anders geäußert, gilt jetzt dieser Stand; sag das kurz.`;
 }
@@ -1949,6 +1950,9 @@ function testSection(){
     <div class="card"><div class="st2">Spielt „Unterwegs“ mit einer <b>Kopie</b> der Reise durch: Zeit und Standort sind vorgetäuscht, dein Original bleibt unberührt. Für Tests und die Präsentation.</div>
     <button class="btn pri" id="tston" style="width:100%;margin-top:10px;height:42px;font-size:15px">Testmodus starten mit „${esc(PLAN.title)}“</button>
     <button class="btn" id="tsthide" style="width:100%;margin-top:8px;height:38px;font-size:13px;border-color:transparent">Diesen Bereich ausblenden</button></div>`;
+  if(!tOn()) return `<div class="label" id="testsec">VORFÜHRUNG · TESTMODUS LÄUFT</div>
+    <div class="card"><div class="st2">Der Testmodus läuft für „${esc(TEST.trip.title)}“. Gerade ist eine andere Reise offen.</div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" id="tstgo" style="flex:1;height:40px;font-size:14px">Zur Test-Reise</button><button class="btn" id="tstoff" style="flex:1;height:40px;font-size:14px;color:#8A2F1C">Beenden</button></div></div>`;
   const t=TEST.trip, n=testDay()||1, d=t.days.find(x=>x.n===n)||t.days[0], now=appNow(), min=now.getHours()*60+now.getMinutes();
   const st=orderedPlaces(d).filter(p=>p.lat!=null);
   const opts=[`<option value="">kein Standort</option>`].concat(st.flatMap((p,i)=>[`<option value="at:${p.id}"${TEST.posLabel===`bei ${p.name}`?" selected":""}>bei ${esc(p.name)}</option>`].concat(st[i+1]?[`<option value="go:${p.id}"${TEST.posLabel===`unterwegs von ${p.name} nach ${st[i+1].name}`?" selected":""}>unterwegs: ${esc(p.name)} → ${esc(st[i+1].name)}</option>`]:[])));
@@ -1965,6 +1969,7 @@ function testSection(){
 function bindTest(){
   const f=$("verfoot"); if(f){ let n=0,t=null; f.onclick=()=>{ n++; clearTimeout(t); t=setTimeout(()=>n=0,1500); if(n>=5&&!devOn()){ lsSet("lotse:dev","1"); toast("Vorführ-Einstellungen sind sichtbar"); render(true); } }; }
   const on=$("tston"); if(on) on.onclick=()=>{ startTest(); render(true); };
+  const tg=$("tstgo"); if(tg) tg.onclick=()=>{ switchTrip(TEST.orig); render(true); };
   const hide=$("tsthide"); if(hide) hide.onclick=()=>{ lsSet("lotse:dev",""); render(true); };
   initWheels($("testsec")&&$("testsec").nextElementSibling);
   document.querySelectorAll("[data-tday]").forEach(b=>b.onclick=()=>{ const m=appNow().getHours()*60+appNow().getMinutes(); setTestTime(+b.dataset.tday,m); TEST.pos=null; TEST.posLabel=""; saveTest(); render(true); });
@@ -2415,9 +2420,9 @@ async function send(text,opts={}){
 let dayWarnAt={}, warnFresh=0, rmScroll=false;
 /* ---------- Unterwegs (Live) ---------- */
 let gpsPos=null, gpsWatch=null, liveOpen=false, liveFitted="", playing=null;
-function liveDay(){ if(TEST.on) return testDay(); const now=appNow(); for(const d of PLAN.days){ if(dayDate(d.n).toDateString()===now.toDateString()) return d.n; } return 0; }
-function curPos(){ return TEST.on?TEST.pos:gpsPos; }
-function startGps(){ if(TEST.on||gpsWatch!=null||!navigator.geolocation) return;
+function liveDay(){ if(tOn()) return testDay(); const now=appNow(); for(const d of PLAN.days){ if(dayDate(d.n).toDateString()===now.toDateString()) return d.n; } return 0; }
+function curPos(){ return tOn()?TEST.pos:gpsPos; }
+function startGps(){ if(tOn()||gpsWatch!=null||!navigator.geolocation) return;
   try{ gpsWatch=navigator.geolocation.watchPosition(p=>{ gpsPos={lat:p.coords.latitude,lng:p.coords.longitude}; liveTick(); },()=>{},{enableHighAccuracy:true,maximumAge:15000,timeout:20000}); }catch(e){} }
 function stopGps(){ if(gpsWatch!=null){ try{ navigator.geolocation.clearWatch(gpsWatch); }catch(e){} gpsWatch=null; } }
 function liveState(n){ PLAN.live=PLAN.live&&PLAN.live.day===n?PLAN.live:{day:n,done:[],at:null,arrived:{}}; const L=PLAN.live, st=(dayOf(n).stops||[]).filter(byId);
@@ -2455,12 +2460,12 @@ function renderLive(n){
       <a class="lbig" href="${navUrl(nx)}" target="_blank" rel="noopener" id="lnav">Losfahren ›</a>
       <div class="lsmall"><button id="lhere">Bin da</button><a class="btn" href="#/ort/${nx.id}" style="flex:1;height:40px;font-size:14px">Infos</a></div>`; }
   else main=`<div class="lnext">Tag ${n} geschafft</div><div style="font-size:14px;color:var(--muted)">Alle Stopps erledigt.</div>`;
-  const test=TEST.on?`<div class="lsmall test">${ai<0&&ni>=0?`<button id="lplay">${playing?"Fährt …":"▶ Fahrt abspielen"}</button>`:""}<button id="lplus">+15 min</button></div>`:"";
+  const test=tOn()?`<div class="lsmall test">${ai<0&&ni>=0?`<button id="lplay">${playing?"Fährt …":"▶ Fahrt abspielen"}</button>`:""}<button id="lplus">+15 min</button></div>`:"";
   const rows=st.map((p,i)=>{ const done=L.done.includes(p.id), now=i===ai||i===ni&&ai<0;
     return `<a class="lrow${done?" done":""}${now?" now":""}" href="#/ort/${p.id}"><span class="t">${hm(arr[i])}</span><span style="flex:1;font-weight:${now?800:600}">${done?"✓ ":""}${esc(p.name)}</span></a>`; }).join("");
   return `<div class="mapslot livemap"></div>
     <div id="livesheet" class="${liveOpen?"":"small"}"><div class="grab" id="lgrab"></div>
-      <div style="display:flex;align-items:center;gap:8px"><span class="over" style="flex:1">TAG ${n} · ${tnow}${TEST.on?" · TEST":""}</span>${ni>=0||ai>=0?statusChip(I2.delay):""}</div>
+      <div style="display:flex;align-items:center;gap:8px"><span class="over" style="flex:1">TAG ${n} · ${tnow}${tOn()?" · TEST":""}</span>${ni>=0||ai>=0?statusChip(I2.delay):""}</div>
       ${main}${test}
       <div class="lmore" id="lmore">Rest des Tages ⌃</div>
       <div class="lrest"><div class="over" style="margin-top:16px">REST DES TAGES</div>${rows}</div></div>`;
@@ -2471,7 +2476,7 @@ function liveFit(){ const I2=liveInfo(route.n), t=I2.ai>=0?I2.st[I2.ai]:I2.st[I2
   if(pts.length) setTimeout(()=>{ fitTo(pts.length===1?[pts[0],{lat:pts[0].lat+0.01,lng:pts[0].lng+0.01}]:pts); showPos(); },60); }
 // Position ändert sich: angekommen? wieder losgefahren?
 function liveTick(){
-  if(!PLAN||!dayOf(route.n)||(route.name!=="live"&&!TEST.on)) return; const n=route.name==="live"?route.n:liveDay(); if(!n) return;
+  if(!PLAN||!dayOf(route.n)||(route.name!=="live"&&!tOn())) return; const n=route.name==="live"?route.n:liveDay(); if(!n) return;
   const L=liveState(n), pos=curPos(), {st}=planTimes(dayOf(n)); if(!pos) return;
   if(L.at){ const a=byId(L.at); if(a&&kmBetween(pos,a)>0.4){ L.done.push(L.at); L.at=null; savePlan(); } }
   else { const nx=st.find(p=>!L.done.includes(p.id)); if(nx&&kmBetween(pos,nx)<0.15){ L.at=nx.id; L.arrived[nx.id]=Math.round(nowMin()); savePlan(); if(route.name==="live") toast(`Angekommen: ${nx.name}`); } }
@@ -2483,10 +2488,10 @@ function bindLive(){
     let y0=null; g.addEventListener("pointerdown",e=>{ y0=e.clientY; }); g.addEventListener("pointerup",e=>{ if(y0!=null&&Math.abs(e.clientY-y0)>30){ liveOpen=e.clientY<y0; $("livesheet").classList.toggle("small",!liveOpen); } y0=null; }); }
   const n=route.n;
   const go2=$("lgo"); if(go2) go2.onclick=()=>{ const L=liveState(n); L.done.push(L.at); L.at=null; savePlan(); liveFitted=""; render(true);
-    const I2=liveInfo(n); const nx=I2.st[I2.ni]; if(nx&&!TEST.on) window.open(navUrl(nx),"_blank"); };
+    const I2=liveInfo(n); const nx=I2.st[I2.ni]; if(nx&&!tOn()) window.open(navUrl(nx),"_blank"); };
   const end=$("lend"); if(end) end.onclick=()=>{ const L=liveState(n); if(L.at) L.done.push(L.at); L.at=null; savePlan(); render(true); };
   const here=$("lhere"); if(here) here.onclick=()=>{ const I2=liveInfo(n), nx=I2.st[I2.ni]; if(!nx) return; const L=I2.L; L.at=nx.id; L.arrived[nx.id]=Math.round(nowMin());
-    if(TEST.on){ TEST.pos={lat:nx.lat,lng:nx.lng}; TEST.posLabel="bei "+nx.name; saveTest(); } savePlan(); liveFitted=""; render(true); };
+    if(tOn()){ TEST.pos={lat:nx.lat,lng:nx.lng}; TEST.posLabel="bei "+nx.name; saveTest(); } savePlan(); liveFitted=""; render(true); };
   const plus=$("lplus"); if(plus) plus.onclick=()=>{ TEST.base+=15*60000; saveTest(); render(true); };
   const play=$("lplay"); if(play) play.onclick=()=>playDrive(n);
 }
