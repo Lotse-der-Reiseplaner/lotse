@@ -254,6 +254,16 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .mapslot.full{position:fixed!important;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;height:auto!important;margin:0;border-radius:0;z-index:60;border:0}
 .mapslot.full #map{top:52px}
 .mapslot.full .mapfull,.mapslot.full .mapbtn{display:none}
+/* Kleines Fenster: Die feste Karte würde alles verdecken. Statt ihr ein Knopf, der sie groß öffnet. */
+@media (max-height:520px){
+  .mapslot.sticky:not(.full){position:relative;height:44px!important;border-radius:22px;border:1.5px solid var(--ink);background:var(--ticket);box-shadow:none}
+  .mapslot.sticky:not(.full) #map{bottom:auto;height:210px;visibility:hidden;pointer-events:none}
+  .mapslot.sticky:not(.full) .mapbtn,.mapslot.sticky:not(.full) .mapnote{display:none!important}
+  .mapslot.sticky:not(.full) .mapfull{inset:0;width:100%;height:100%;border-radius:0;background:none;color:var(--ink);box-shadow:none;font:700 15px Archivo,Arial,sans-serif}
+  .mapslot.sticky:not(.full) .mapfull::before{content:"Karte öffnen "}
+  .tkmenu,#blockform,#rmhere,#pzok,#bkok{scroll-margin-top:12px}
+  #view>.tipcard{display:none}
+}
 .mapbar{position:absolute;top:0;left:0;right:0;height:52px;background:#F4E9D8;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;z-index:7;touch-action:none;cursor:grab}
 .mapbar .grab{position:absolute;left:50%;top:6px;width:40px;height:5px;border-radius:3px;background:#CDBB9E;transform:translateX(-50%)}
 .mapbar b{font-size:16px}.mapbar .hint{font-size:12px;color:var(--muted)}
@@ -369,7 +379,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "29.12. 14:30";
+const VERSION = "29.12. 15:00";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -1667,7 +1677,7 @@ function setupScrollSync(){
   const onScroll=()=>{
     clearTimeout(syncT);
     syncT=setTimeout(()=>{
-      const v=$("view"), top=slot.getBoundingClientRect().bottom+8;
+      const v=$("view"), top=Math.max(v.getBoundingClientRect().top,slot.getBoundingClientRect().bottom)+8;
       // erstes Ticket, dessen Mitte unterhalb der Karte liegt
       let cur=null;
       for(const el of items){ const r=el.getBoundingClientRect(); if(r.top+r.height/2>top){ cur=el; break; } }
@@ -3016,7 +3026,7 @@ function bindMove(){
 }
 let previewSugg=null, ghostScroll=false, lastRemoved=null, blockForm=null, blockAll=false;
 // Vorschau: den gestrichelten Vorschlag direkt unter die Karte holen und die Karte darauf richten
-function scrollToGhost(){ const g=document.querySelector(".tk.ghost"), sl=document.querySelector(".mapslot.sticky"), v=$("view"); if(!g||!sl||route.name!=="tag") return; const dy=g.getBoundingClientRect().top-(sl.getBoundingClientRect().bottom+12); if(Math.abs(dy)<6) return; v.scrollTop+=dy; setTimeout(()=>focusMapOn(g),200); }
+function scrollToGhost(){ const g=document.querySelector(".tk.ghost"), sl=document.querySelector(".mapslot.sticky"), v=$("view"); if(!g||!sl||route.name!=="tag") return; const dy=g.getBoundingClientRect().top-(Math.max(v.getBoundingClientRect().top,sl.getBoundingClientRect().bottom)+12); if(Math.abs(dy)<6) return; v.scrollTop+=dy; setTimeout(()=>focusMapOn(g),200); }
 const hm=m=>`${String(Math.floor(m/60)%24).padStart(2,"0")}:${String(Math.round(m%60)).padStart(2,"0")}`;
 function bestSlot(sg){
   const d=dayOf(sg.day); if(!d||!isFinite(sg.lat)) return null;
