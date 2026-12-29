@@ -351,7 +351,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "29.12. 13:20";
+const VERSION = "29.12. 14:00";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -509,6 +509,10 @@ function tripDayDate(t,n){ const d=parseD(t.start); d.setDate(d.getDate()+n-1); 
 const tOn=()=>!!(TEST.on&&TEST.trip&&PLAN&&PLAN.id===TEST.trip.id);
 function appNow(){ if(!tOn()) return new Date(); return new Date(TEST.base+(Date.now()-TEST.setAt)); }
 function testDay(){ if(!tOn()) return 0; const t=TEST.trip, now=appNow(); for(const d of t.days){ const a=tripDayDate(t,d.n); if(a.toDateString()===now.toDateString()) return d.n; } return 0; }
+function testLive(n,atId,afterId){ const d=TEST.trip.days.find(x=>x.n===n); if(!d) return; const st=liveSeq(d).map(p=>p.id);
+  const L={day:n,done:[],at:null,arrived:{}}; const k=atId?st.indexOf(atId):afterId?st.indexOf(afterId)+1:0;
+  if(atId&&k>=0){ L.done=st.slice(0,k); L.at=atId; L.arrived[atId]=Math.round(nowMin()); } else if(afterId&&k>0){ L.done=st.slice(0,k); }
+  TEST.trip.live=L; }
 function setTestTime(n,min){ const d=tripDayDate(TEST.trip,n); d.setHours(Math.floor(min/60),min%60,0,0); TEST.base=d.getTime(); TEST.setAt=Date.now(); saveTest(); }
 function startTest(){
   const orig=PLAN; if(!orig||!orig.days.length||!orig.start){ toast("Diese Reise hat noch keine Tage"); return; }
@@ -643,6 +647,7 @@ function fmtDur(s){ const h=Math.floor(s/3600), m=Math.round((s%3600)/60); retur
 function fmtKm(m){ return m>=10000?Math.round(m/1000)+" km":(m/1000).toFixed(1).replace(".",",")+" km"; }
 function md(t){ return esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\n/g,"<br>"); }
 let tt; function toast(t){ const e=$("toast"); e.textContent=t; e.style.display="block"; clearTimeout(tt); tt=setTimeout(()=>e.style.display="none",4000); }
+function liveSeq(d){ const st=(d.stops||[]).filter(byId).map(byId); return st.length>=2?st:orderedPlaces(d).filter(p=>p.cat!=="park"&&p.lat!=null); }
 function orderedPlaces(d){ const order=(d.stops||[]).filter(byId); const rest=PLAN.places.filter(p=>p.days.includes(d.n)&&!order.includes(p.id)); return order.map(byId).concat(rest); }
 function nightOf(d){ const st=(d.stops||[]).filter(byId); const last=st.length?byId(st[st.length-1]):null; if(last&&last.cat==="bett") return last.name; const b=PLAN.places.filter(p=>p.cat==="bett"&&p.days.includes(d.n)).pop(); return d.n===PLAN.days.length?null:(b?b.name:null); }
 const shortName=s=>s.replace(/ de la Concepción| de los Atunes| de la Frontera/,"");
@@ -1967,7 +1972,7 @@ function testSection(){
     <div class="card"><div class="st2">Der Testmodus läuft für „${esc(TEST.trip.title)}“. Gerade ist eine andere Reise offen.</div>
     <div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" id="tstgo" style="flex:1;height:40px;font-size:14px">Zur Test-Reise</button><button class="btn" id="tstoff" style="flex:1;height:40px;font-size:14px;color:#8A2F1C">Beenden</button></div></div>`;
   const t=TEST.trip, n=testDay()||1, d=t.days.find(x=>x.n===n)||t.days[0], now=appNow(), min=now.getHours()*60+now.getMinutes();
-  const st=orderedPlaces(d).filter(p=>p.lat!=null);
+  const st=liveSeq(d);
   const opts=[`<option value="">kein Standort</option>`].concat(st.flatMap((p,i)=>[`<option value="at:${p.id}"${TEST.posLabel===`bei ${p.name}`?" selected":""}>bei ${esc(p.name)}</option>`].concat(st[i+1]?[`<option value="go:${p.id}"${TEST.posLabel===`unterwegs von ${p.name} nach ${st[i+1].name}`?" selected":""}>unterwegs: ${esc(p.name)} → ${esc(st[i+1].name)}</option>`]:[])));
   return `<div class="label" id="testsec">VORFÜHRUNG · TESTMODUS LÄUFT</div>
     <div class="card"><div class="st2">Kopie von „${esc(t.title)}“. Änderungen bleiben in der Kopie.</div>
@@ -1985,13 +1990,15 @@ function bindTest(){
   const tg=$("tstgo"); if(tg) tg.onclick=()=>{ switchTrip(TEST.orig); render(true); };
   const hide=$("tsthide"); if(hide) hide.onclick=()=>{ lsSet("lotse:dev",""); render(true); };
   initWheels($("testsec")&&$("testsec").nextElementSibling);
-  document.querySelectorAll("[data-tday]").forEach(b=>b.onclick=()=>{ const m=appNow().getHours()*60+appNow().getMinutes(); setTestTime(+b.dataset.tday,m); TEST.pos=null; TEST.posLabel=""; saveTest(); render(true); });
-  const ts=$("tstset"); if(ts) ts.onclick=()=>{ setTestTime(testDay()||1,wheelVal("tsth")*60+wheelVal("tstm")); render(true); toast("Uhrzeit gesetzt"); };
+  document.querySelectorAll("[data-tday]").forEach(b=>b.onclick=()=>{ const m=appNow().getHours()*60+appNow().getMinutes(); setTestTime(+b.dataset.tday,m); TEST.pos=null; TEST.posLabel=""; testLive(+b.dataset.tday); saveTest(); render(true); toast(`Tag ${b.dataset.tday}`); });
+  const applyTime=()=>{ const m=wheelVal("tsth")*60+wheelVal("tstm"); setTestTime(testDay()||1,m); testBadge(); };
+  ["tsth","tstm"].forEach(id=>{ const w=$(id); if(w) w.onwheelset=applyTime; });
+  const ts=$("tstset"); if(ts) ts.onclick=()=>{ applyTime(); render(true); toast("Uhrzeit: "+hm(wheelVal("tsth")*60+wheelVal("tstm"))); };
   document.querySelectorAll("[data-tadd]").forEach(b=>b.onclick=()=>{ TEST.base+= +b.dataset.tadd*60000; saveTest(); render(true); });
-  const sp=$("tstpos"); if(sp) sp.onchange=()=>{ const v=sp.value; if(!v){ TEST.pos=null; TEST.posLabel=""; }
-    else { const [k,id]=v.split(":"), d=TEST.trip.days.find(x=>x.n===(testDay()||1)), st=orderedPlaces(d).filter(p=>p.lat!=null), i=st.findIndex(p=>p.id===id), a=st[i], b=st[i+1];
-      if(k==="at"){ TEST.pos={lat:a.lat,lng:a.lng}; TEST.posLabel=`bei ${a.name}`; } else { TEST.pos={lat:(a.lat+b.lat)/2,lng:(a.lng+b.lng)/2}; TEST.posLabel=`unterwegs von ${a.name} nach ${b.name}`; } }
-    saveTest(); showPos(); liveTick(); toast(TEST.posLabel||"Kein Standort"); };
+  const sp=$("tstpos"); if(sp) sp.onchange=()=>{ const v=sp.value; if(!v){ TEST.pos=null; TEST.posLabel=""; testLive(testDay()||1); }
+    else { const [k,id]=v.split(":"), d=TEST.trip.days.find(x=>x.n===(testDay()||1)), st=liveSeq(d), i=st.findIndex(p=>p.id===id), a=st[i], b=st[i+1];
+      if(k==="at"){ TEST.pos={lat:a.lat,lng:a.lng}; TEST.posLabel=`bei ${a.name}`; testLive(testDay()||1,a.id); } else { TEST.pos={lat:(a.lat+b.lat)/2,lng:(a.lng+b.lng)/2}; TEST.posLabel=`unterwegs von ${a.name} nach ${b.name}`; testLive(testDay()||1,null,a.id); } }
+    saveTest(); showPos(); toast(TEST.posLabel||"Kein Standort"); };
   const re=$("tstre"); if(re) re.onclick=()=>{ restartTest(); render(true); };
   const off=$("tstoff"); if(off) off.onclick=()=>{ endTest(); render(true); };
 }
@@ -2438,10 +2445,10 @@ function curPos(){ if(!tOn()) return gpsPos; if(!TEST.pos&&route&&route.name==="
 function startGps(){ if(tOn()||gpsWatch!=null||!navigator.geolocation) return;
   try{ gpsWatch=navigator.geolocation.watchPosition(p=>{ gpsPos={lat:p.coords.latitude,lng:p.coords.longitude}; liveTick(); },()=>{},{enableHighAccuracy:true,maximumAge:15000,timeout:20000}); }catch(e){} }
 function stopGps(){ if(gpsWatch!=null){ try{ navigator.geolocation.clearWatch(gpsWatch); }catch(e){} gpsWatch=null; } }
-function liveState(n){ PLAN.live=PLAN.live&&PLAN.live.day===n?PLAN.live:{day:n,done:[],at:null,arrived:{}}; const L=PLAN.live, st=(dayOf(n).stops||[]).filter(byId);
+function liveState(n){ PLAN.live=PLAN.live&&PLAN.live.day===n?PLAN.live:{day:n,done:[],at:null,arrived:{}}; const L=PLAN.live, st=liveSeq(dayOf(n)).map(p=>p.id);
   if(!L.done.length&&!L.at&&st[0]&&byId(st[0]).cat==="bett") L.done.push(st[0]); return L; }
 // geplante Zeiten je Stopp: Ankunft und Abfahrt in Minuten
-function planTimes(d){ const st=(d.stops||[]).filter(byId).map(byId), ri=routeInfo[d.n], [wa]=dayWindow(d), car=d.mode!=="WALK";
+function planTimes(d){ const st=liveSeq(d), ri=(d.stops||[]).filter(byId).length>=2?routeInfo[d.n]:null, [wa]=dayWindow(d), car=d.mode!=="WALK";
   const arr=[], dep=[]; let t=wa;
   st.forEach((p,i)=>{ if(i>0){ const leg=ri&&ri.legs[i-1]?ri.legs[i-1].s/60:kmBetween(st[i-1],p)*(car?1.3:14)+3; t+=leg; }
     arr[i]=Math.round(t); const stay=i===0?0:stayOf(p); t+=stay+((d.pauses||{})[p.id]||0); dep[i]=Math.round(t); });
@@ -2480,6 +2487,7 @@ function renderLive(n){
       <div style="display:flex;align-items:center;gap:8px"><span class="over" style="flex:1">${tnow}${tOn()?" · TEST":""}</span>${ni>=0||ai>=0?statusChip(I2.delay):""}</div>
       <div class="lnext" style="font-size:19px;margin:4px 0 0">${ai>=0?`Bei ${esc(st[ai].name)}`:ni>=0?`→ ${esc(st[ni].name)}`:`Tag ${n} geschafft`}</div>
       <div style="font-size:14px;color:var(--muted)">${ai>=0?`geplant bis ${hm(I2.dep[ai])}${st[ni]?` · dann ${esc(st[ni].name)}`:""}`:ni>=0?`Ankunft ca. ${hm(I2.eta)}${I2.remKm!=null?` · ${fmtKm(I2.remKm*1000)}`:""}`:""}</div>
+      <div style="display:flex;gap:14px;margin-top:6px;font:700 14px Archivo,Arial,sans-serif">${ai<0&&ni>=0?`<a href="${navUrl(st[ni])}" target="_blank" rel="noopener" style="color:var(--acc);text-decoration:none">Losfahren ›</a><button id="lhere2" style="border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer">Bin da</button>`:""}<a href="#/tag/${n}" style="color:var(--ink);text-decoration:none">Tag ›</a></div>
       ${R0&&(R0.over>=15||I2.delay>=45)?`<a href="#/umplanen/${n}" style="display:block;margin-top:6px;font-size:14px;font-weight:700;color:var(--acc)">Geht sich nicht aus – Tag umplanen ›</a>`:ai>=0&&st[ni]?`<button id="lgo2" style="margin-top:6px;border:0;background:none;padding:0;font:700 14px Archivo,Arial,sans-serif;color:var(--acc);cursor:pointer">Weiter zu ${esc(st[ni].name)} ›</button>`:""}
     </div>`;
   return `${compact}<div class="mapslot livemap"></div>
@@ -2514,6 +2522,7 @@ function bindLive(){
     const I2=liveInfo(n); const nx=I2.st[I2.ni]; if(nx&&!tOn()) window.open(navUrl(nx),"_blank"); };
   const g2=$("lgo2"); if(g2) g2.onclick=()=>{ const L=liveState(n); L.done.push(L.at); L.at=null; savePlan(); liveFitted=""; render(true); };
   const end=$("lend"); if(end) end.onclick=()=>{ const L=liveState(n); if(L.at) L.done.push(L.at); L.at=null; savePlan(); render(true); };
+  const h2=$("lhere2"); if(h2) h2.onclick=()=>{ const x=$("lhere"); if(x) x.click(); };
   const here=$("lhere"); if(here) here.onclick=()=>{ const I2=liveInfo(n), nx=I2.st[I2.ni]; if(!nx) return; const L=I2.L; L.at=nx.id; L.arrived[nx.id]=Math.round(nowMin());
     if(tOn()){ TEST.pos={lat:nx.lat,lng:nx.lng}; TEST.posLabel="bei "+nx.name; saveTest(); } savePlan(); liveFitted=""; render(true); };
   const plus=$("lplus"); if(plus) plus.onclick=()=>{ TEST.base+=15*60000; saveTest(); render(true); };
@@ -2780,7 +2789,9 @@ function wheelHtml(id,vals,sel,fmt=v=>String(v).padStart(2,"0")){ const i=Math.m
 function timeWheels(pre,m,label){ const h=Math.floor(m/60)%24, mm=Math.round((m%60)/5)*5%60;
   return `<div class="wgroup">${label?`<label>${label}</label>`:""}<div class="wheels">${wheelHtml(pre+"h",H24,h)}<span class="sep">:</span>${wheelHtml(pre+"m",M5,mm)}</div></div>`; }
 function durWheels(pre,m){ return `<div class="wheels">${wheelHtml(pre+"h",[0,1,2,3,4,5],Math.min(5,Math.floor(m/60)),v=>String(v))}<span class="unit">Std</span>${wheelHtml(pre+"m",M5,Math.round((m%60)/5)*5%60)}<span class="unit">Min</span></div>`; }
-function wheelVal(id){ const w=$(id); if(!w) return 0; const items=[...w.children].filter(x=>!x.classList.contains("wpad")); const i=Math.max(0,Math.min(items.length-1,Math.round(w.scrollTop/44))); return +items[i].dataset.v; }
+function wheelVal(id){ const w=$(id); if(!w) return 0; const r=w.getBoundingClientRect(), mid=r.top+r.height/2; let best=null, bd=1e9;
+  [...w.children].forEach(c=>{ if(c.classList.contains("wpad")) return; const q=c.getBoundingClientRect(), dd=Math.abs(q.top+q.height/2-mid); if(dd<bd){ bd=dd; best=c; } });
+  return best?+best.dataset.v:0; }
 function initWheels(root){ (root||document).querySelectorAll(".wheel").forEach(w=>{ if(w.dataset.ok) return; w.dataset.ok="1"; w.scrollTop=+w.dataset.sel*44;
   [...w.children].forEach((c,k)=>{ if(!c.classList.contains("wpad")) c.onclick=()=>w.scrollTo({top:(k-1)*44,behavior:"smooth"}); });
   w.addEventListener("scroll",()=>{ clearTimeout(w._t); w._t=setTimeout(()=>{ if(w.onwheelset) w.onwheelset(); },120); }); }); }
