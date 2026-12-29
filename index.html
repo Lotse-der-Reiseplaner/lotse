@@ -198,6 +198,13 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 .livebtn{display:inline-flex;align-items:center;height:32px;padding:0 12px;margin-right:6px;border-radius:16px;background:#2E8B57;color:#fff;font:700 14px Archivo,Arial,sans-serif;text-decoration:none;white-space:nowrap}
 #view.liveview{position:relative;overflow:hidden!important;padding:0!important}
 .livemap{position:absolute!important;inset:0;height:auto!important;margin:0!important;border-radius:0!important;border:0!important}
+#livecompact{display:none}
+@media (max-height:520px){
+  #app.islive #hdr{display:none}
+  #app.islive #livesheet,#app.islive .livemap,#app.islive #chatb,#app.islive #testbadge{display:none!important}
+  #app.islive #livecompact{display:block;padding:12px 84px 12px 16px}
+  #app.islive #bar{padding-bottom:12px}
+}
 #livesheet{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--bg,#F4E9D8);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(60,40,20,.25);padding:6px 16px 92px;max-height:78%;overflow-y:auto;transition:max-height .25s}
 #livesheet.small{overflow:hidden}
 #livesheet.small .lrest{display:none}
@@ -344,7 +351,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "29.12. 13:00";
+const VERSION = "29.12. 13:20";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -849,6 +856,8 @@ function parseRoute(){
 }
 function go(path){ location.hash="#/"+path; }
 const navStack=[location.hash||"#/neu"];
+let wasSmall=innerHeight<=520;
+window.addEventListener("resize",()=>{ const sm=innerHeight<=520; if(sm&&!wasSmall&&route&&route.name!=="live"&&liveDay()) go("live/"+liveDay()); wasSmall=sm; });
 window.addEventListener("hashchange",()=>{
   const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
@@ -1066,7 +1075,7 @@ function render(keepScroll){
     setBar("Frag Lotse …",true);
   }
   parkMap();
-  $("view").classList.toggle("liveview",r.name==="live"); if(r.name!=="live") stopGps(); else startGps();
+  $("view").classList.toggle("liveview",r.name==="live"); $("app").classList.toggle("islive",r.name==="live"); if(r.name!=="live") stopGps(); else startGps();
   $("hdr").innerHTML=hd; $("view").innerHTML=h;
   bindView();
   placeMap(fit);
@@ -2467,7 +2476,13 @@ function renderLive(n){
   const test=tOn()?`<div class="lsmall test">${ai<0&&ni>=0?`<button id="lplay">${playing?"Fährt …":"▶ Fahrt abspielen"}</button>`:""}<button id="lplus">+15 min</button></div>`:"";
   const rows=st.map((p,i)=>{ const done=L.done.includes(p.id), now=i===ai||i===ni&&ai<0;
     return `<a class="lrow${done?" done":""}${now?" now":""}" href="#/ort/${p.id}"><span class="t">${hm(arr[i])}</span><span style="flex:1;font-weight:${now?800:600}">${done?"✓ ":""}${esc(p.name)}</span></a>`; }).join("");
-  return `<div class="mapslot livemap"></div>
+  const R0=(ni>=0||ai>=0)?rest(n):null, compact=`<div id="livecompact">
+      <div style="display:flex;align-items:center;gap:8px"><span class="over" style="flex:1">${tnow}${tOn()?" · TEST":""}</span>${ni>=0||ai>=0?statusChip(I2.delay):""}</div>
+      <div class="lnext" style="font-size:19px;margin:4px 0 0">${ai>=0?`Bei ${esc(st[ai].name)}`:ni>=0?`→ ${esc(st[ni].name)}`:`Tag ${n} geschafft`}</div>
+      <div style="font-size:14px;color:var(--muted)">${ai>=0?`geplant bis ${hm(I2.dep[ai])}${st[ni]?` · dann ${esc(st[ni].name)}`:""}`:ni>=0?`Ankunft ca. ${hm(I2.eta)}${I2.remKm!=null?` · ${fmtKm(I2.remKm*1000)}`:""}`:""}</div>
+      ${R0&&(R0.over>=15||I2.delay>=45)?`<a href="#/umplanen/${n}" style="display:block;margin-top:6px;font-size:14px;font-weight:700;color:var(--acc)">Geht sich nicht aus – Tag umplanen ›</a>`:ai>=0&&st[ni]?`<button id="lgo2" style="margin-top:6px;border:0;background:none;padding:0;font:700 14px Archivo,Arial,sans-serif;color:var(--acc);cursor:pointer">Weiter zu ${esc(st[ni].name)} ›</button>`:""}
+    </div>`;
+  return `${compact}<div class="mapslot livemap"></div>
     <div id="livesheet" class="${liveOpen?"":"small"}"><div class="grab" id="lgrab"></div>
       <div style="display:flex;align-items:center;gap:8px"><span class="over" style="flex:1">TAG ${n} · ${tnow}${tOn()?" · TEST":""}</span>${ni>=0||ai>=0?statusChip(I2.delay):""}</div>
       ${umBanner(n,I2)}${replanDone&&replanDone.day===n?`<div class="card" id="rpdone" style="display:flex;align-items:center;gap:8px;padding:10px 12px;margin-top:10px;background:#EEF5EF"><div style="flex:1;font-size:14px">${esc(replanDone.text)}</div><button class="btn" id="rpundo" style="height:36px;font-size:13px;padding:0 12px">Rückgängig</button></div>`:""}${main}${test}
@@ -2497,6 +2512,7 @@ function bindLive(){
   const n=route.n;
   const go2=$("lgo"); if(go2) go2.onclick=()=>{ const L=liveState(n); L.done.push(L.at); L.at=null; savePlan(); liveFitted=""; render(true);
     const I2=liveInfo(n); const nx=I2.st[I2.ni]; if(nx&&!tOn()) window.open(navUrl(nx),"_blank"); };
+  const g2=$("lgo2"); if(g2) g2.onclick=()=>{ const L=liveState(n); L.done.push(L.at); L.at=null; savePlan(); liveFitted=""; render(true); };
   const end=$("lend"); if(end) end.onclick=()=>{ const L=liveState(n); if(L.at) L.done.push(L.at); L.at=null; savePlan(); render(true); };
   const here=$("lhere"); if(here) here.onclick=()=>{ const I2=liveInfo(n), nx=I2.st[I2.ni]; if(!nx) return; const L=I2.L; L.at=nx.id; L.arrived[nx.id]=Math.round(nowMin());
     if(tOn()){ TEST.pos={lat:nx.lat,lng:nx.lng}; TEST.posLabel="bei "+nx.name; saveTest(); } savePlan(); liveFitted=""; render(true); };
@@ -2535,7 +2551,7 @@ function rest(n,dropIds=[],factor=1){
 function isMust(p){ return p.must!=null?p.must:!!((p.who||[]).length||p.src==="ich"||p.cat==="grenze"||p.cat==="park"); }
 function umBanner(n,I2){ if(!(I2.ni>=0||I2.ai>=0)) return ""; const R=rest(n); if(!R) return "";
   if(R.over<15&&I2.delay<45) return "";
-  return `<div class="card" style="margin-top:10px;background:#FFF1E4;border:1.5px solid var(--acc);padding:10px 12px"><div style="font-size:14px;line-height:1.35">${R.over>=15?`So geht sich der Tag nicht aus: Du wärst erst um <b>${hm(R.end)}</b> fertig, geplant ist bis ${hm(R.dayEnd)}.`:`Du bist <b>${fmtMin(I2.delay)}</b> hinter dem Plan.`}</div><a class="btn pri" href="#/umplanen/${n}" style="width:100%;margin-top:8px;height:42px;font-size:15px">Tag umplanen ›</a></div>`; }
+  return `<div class="card" style="margin:10px 0 12px;background:#FFF1E4;border:1.5px solid var(--acc);padding:10px 12px"><div style="font-size:14px;line-height:1.35">${R.over>=15?`So geht sich der Tag nicht aus: Du wärst erst um <b>${hm(R.end)}</b> fertig, geplant ist bis ${hm(R.dayEnd)}.`:`Du bist <b>${fmtMin(I2.delay)}</b> hinter dem Plan.`}</div><a class="btn pri" href="#/umplanen/${n}" style="width:100%;margin-top:8px;height:42px;font-size:15px">Tag umplanen ›</a></div>`; }
 function umOptions(n){
   const R=rest(n); if(!R) return null; const need=R.over;
   // Weglassen: zuerst „wenn Zeit“, die längsten zuerst
