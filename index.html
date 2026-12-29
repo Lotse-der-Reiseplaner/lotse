@@ -202,9 +202,27 @@ h1{margin:2px 0 0;font-weight:800;font-size:30px;line-height:1.1}
 @media (max-height:520px){
   #app.islive #hdr{display:none}
   #app.islive #livesheet,#app.islive .livemap,#app.islive #chatb,#app.islive #testbadge{display:none!important}
-  #app.islive #livecompact{display:block;padding:12px 84px 12px 16px}
+  #view.liveview{display:flex;flex-direction:column;overflow-y:auto!important}
+  #app.islive #livecompact{display:block;flex:none;padding:8px 16px 10px}
   #app.islive #bar{padding-bottom:12px}
 }
+/* halber Bildschirm: Platz für die Karte mit der Strecke unter den Knöpfen */
+@media (min-height:360px) and (max-height:520px){
+  #app.islive .livemap{display:block!important;position:relative!important;inset:auto;flex:1 1 0;min-height:120px}
+}
+#livecompact .lctop{display:flex;align-items:center;gap:8px;min-height:40px}
+#livecompact .lcov{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:20px;border:1.5px solid var(--ink);background:var(--ticket);font:700 14px Archivo,Arial,sans-serif;color:var(--ink);text-decoration:none;white-space:nowrap}
+#livecompact .lctime{font-size:12px;white-space:nowrap;margin-left:auto}
+#livecompact .lstat{white-space:nowrap;font-size:11px;padding:4px 8px}
+#livecompact .lcname{font-size:19px;margin:6px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#livecompact .lcsub{font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#livecompact .lcgo{display:flex;gap:8px;margin-top:8px}
+#livecompact .lcgo .lbig{flex:1;min-width:0;width:auto;height:46px;margin:0;padding:0 14px;font-size:16px}
+#livecompact .lcgo .lbig span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#livecompact .lcgo button.lcb{flex:none;height:46px;padding:0 16px;border-radius:23px;border:1.5px solid var(--ink);background:none;font:700 15px Archivo,Arial,sans-serif;color:var(--ink);cursor:pointer}
+#livecompact .lclinks{display:flex;gap:18px;margin-right:72px;font:700 14px Archivo,Arial,sans-serif}
+#livecompact .lclinks a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:none}
+#livecompact .lclinks a.um{color:var(--acc)}
 #livesheet{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--bg,#F4E9D8);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px rgba(60,40,20,.25);padding:6px 16px 92px;max-height:78%;overflow-y:auto;transition:max-height .25s}
 #livesheet.small{overflow:hidden}
 #livesheet.small .lrest{display:none}
@@ -351,7 +369,7 @@ const API_KEY = "AIzaSyBgC7hMIACWRAFK0mjpeaVhzQk9yU9nkk4";
 
 // Adresse deines KI-Vermittlers bei Cloudflare, z. B. "https://lotse.dein-name.workers.dev"
 // Solange hier nichts steht, läuft Lotse ohne KI und speichert nur auf diesem Gerät.
-const VERSION = "29.12. 14:10";
+const VERSION = "29.12. 14:30";
 const LOTSE_SERVER = "https://lotse.sgottlieb87.workers.dev";
 
 
@@ -862,7 +880,9 @@ function parseRoute(){
 function go(path){ location.hash="#/"+path; }
 const navStack=[location.hash||"#/neu"];
 let wasSmall=innerHeight<=520;
-window.addEventListener("resize",()=>{ const sm=innerHeight<=520; if(sm&&!wasSmall&&route&&route.name!=="live"&&liveDay()) go("live/"+liveDay()); wasSmall=sm; });
+// Tippen (Tastatur offen) macht das Fenster auch niedrig, ist aber kein geteilter Bildschirm
+const typing=()=>{ const a=document.activeElement; return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+window.addEventListener("resize",()=>{ const sm=innerHeight<=520; if(sm&&!wasSmall&&typing()) return; if(sm&&!wasSmall&&route&&route.name!=="live"&&liveDay()) go("live/"+liveDay()); wasSmall=sm; });
 window.addEventListener("hashchange",()=>{
   const h=location.hash||"#/neu";
   if(navStack.length>1&&navStack[navStack.length-2]===h) navStack.pop(); else navStack.push(h);
@@ -1022,7 +1042,7 @@ function render(keepScroll){
         ${people().length>1&&isWishable(p)?`<div class="row"><span class="k">WESSEN WUNSCH?</span><span>${whoCircles(p,32)} <span style="font-size:13px;color:var(--muted)">${(p.who||[]).length?(p.who||[]).map(id=>(pById(id)||{}).name).filter(Boolean).join(" und "):"gemeinsam"}</span></span></div>`:""}
       </div>
       <div class="acts">
-        <a class="btn pri" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving" target="_blank" rel="noopener">Navigation</a>
+        <a class="btn pri" href="${navUrl(p)}" target="_blank" rel="noopener">Navigation</a>
         <button class="btn" id="altb">Alternativen</button>
         <button class="btn danger" id="delb">Entfernen</button>
       </div>
@@ -2441,7 +2461,7 @@ let dayWarnAt={}, warnFresh=0, rmScroll=false;
 /* ---------- Unterwegs (Live) ---------- */
 let gpsPos=null, gpsWatch=null, liveOpen=false, liveFitted="", playing=null;
 function liveDay(){ if(tOn()) return testDay(); const now=appNow(); for(const d of PLAN.days){ if(dayDate(d.n).toDateString()===now.toDateString()) return d.n; } return 0; }
-function curPos(){ if(!tOn()) return gpsPos; if(!TEST.pos&&route&&route.name==="live"&&PLAN.live){ const L=PLAN.live, last=byId(L.at||L.done[L.done.length-1]); if(last){ TEST.pos={lat:last.lat,lng:last.lng}; TEST.posLabel="bei "+last.name; saveTest(); } } return TEST.pos; }
+function curPos(){ if(!tOn()) return gpsPos; if(!TEST.pos&&route&&route.name==="live"&&PLAN.live){ const L=PLAN.live, first=!L.at&&!L.done.length&&dayOf(L.day)?liveSeq(dayOf(L.day))[0]:null; if(first){ L.at=first.id; L.arrived[first.id]=Math.round(nowMin()); } const last=byId(L.at||L.done[L.done.length-1]); if(last){ TEST.pos={lat:last.lat,lng:last.lng}; TEST.posLabel="bei "+last.name; saveTest(); } } return TEST.pos; }
 function startGps(){ if(tOn()||gpsWatch!=null||!navigator.geolocation) return;
   try{ gpsWatch=navigator.geolocation.watchPosition(p=>{ gpsPos={lat:p.coords.latitude,lng:p.coords.longitude}; liveTick(); },()=>{},{enableHighAccuracy:true,maximumAge:15000,timeout:20000}); }catch(e){} }
 function stopGps(){ if(gpsWatch!=null){ try{ navigator.geolocation.clearWatch(gpsWatch); }catch(e){} gpsWatch=null; } }
@@ -2464,7 +2484,9 @@ function liveInfo(n){
     remKm=left; remMin=leg&&full>0.05?leg.s/60*Math.min(1.3,left/full):left*(car?1.3:14)+3; eta=now+remMin; delay=Math.round(eta-arr[ni]); }
   return {d,L,st,arr,dep,ni,ai,delay,eta,remMin,remKm,pos,now};
 }
-const navUrl=p=>`https://www.google.com/maps/dir/?api=1${tOn()&&TEST.pos?`&origin=${TEST.pos.lat},${TEST.pos.lng}`:""}&destination=${p.lat},${p.lng}&travelmode=${(dayOf(route.n)||{}).mode==="WALK"?"walking":"driving"}`;
+// Im Test nie vom echten Standort aus rechnen: ohne Testposition gilt der erste Stopp des Tages
+const navFrom=()=>{ if(!tOn()) return null; if(TEST.pos) return TEST.pos; const d=dayOf(testDay()||1); return d&&liveSeq(d)[0]||null; };
+const navUrl=(p,o=navFrom())=>`https://www.google.com/maps/dir/?api=1${o?`&origin=${o.lat},${o.lng}`:""}&destination=${p.lat},${p.lng}&travelmode=${(dayOf(route.n)||{}).mode==="WALK"?"walking":"driving"}`;
 function statusChip(delay){ return Math.abs(delay)<10?`<span class="lstat">IM PLAN</span>`:delay>0?`<span class="lstat late">${fmtMin(delay)} HINTER DEM PLAN</span>`:`<span class="lstat early">${fmtMin(-delay)} VORSPRUNG</span>`; }
 function renderLive(n){
   const I2=liveInfo(n), {st,arr,ni,ai,L}=I2, tnow=appNow().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});
@@ -2483,12 +2505,12 @@ function renderLive(n){
   const test=tOn()?`<div class="lsmall test">${ai<0&&ni>=0?`<button id="lplay">${playing?"Fährt …":"▶ Fahrt abspielen"}</button>`:""}<button id="lplus">+15 min</button></div>`:"";
   const rows=st.map((p,i)=>{ const done=L.done.includes(p.id), now=i===ai||i===ni&&ai<0;
     return `<a class="lrow${done?" done":""}${now?" now":""}" href="#/ort/${p.id}"><span class="t">${hm(arr[i])}</span><span style="flex:1;font-weight:${now?800:600}">${done?"✓ ":""}${esc(p.name)}</span></a>`; }).join("");
-  const R0=(ni>=0||ai>=0)?rest(n):null, compact=`<div id="livecompact">
-      <div style="display:flex;align-items:center;gap:8px"><span class="over" style="flex:1">${tnow}${tOn()?" · TEST":""}</span>${ni>=0||ai>=0?statusChip(I2.delay):""}</div>
-      <div class="lnext" style="font-size:19px;margin:4px 0 0">${ai>=0?`Bei ${esc(st[ai].name)}`:ni>=0?`→ ${esc(st[ni].name)}`:`Tag ${n} geschafft`}</div>
-      <div style="font-size:14px;color:var(--muted)">${ai>=0?`geplant bis ${hm(I2.dep[ai])}${st[ni]?` · dann ${esc(st[ni].name)}`:""}`:ni>=0?`Ankunft ca. ${hm(I2.eta)}${I2.remKm!=null?` · ${fmtKm(I2.remKm*1000)}`:""}`:""}</div>
-      <div style="display:flex;gap:14px;margin-top:6px;font:700 14px Archivo,Arial,sans-serif">${ai<0&&ni>=0?`<a href="${navUrl(st[ni])}" target="_blank" rel="noopener" style="color:var(--acc);text-decoration:none">Losfahren ›</a><button id="lhere2" style="border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer">Bin da</button>`:""}<a href="#/tag/${n}" style="color:var(--ink);text-decoration:none">Tag ›</a></div>
-      ${R0&&(R0.over>=15||I2.delay>=45)?`<a href="#/umplanen/${n}" style="display:block;margin-top:6px;font-size:14px;font-weight:700;color:var(--acc)">Geht sich nicht aus – Tag umplanen ›</a>`:ai>=0&&st[ni]?`<button id="lgo2" style="margin-top:6px;border:0;background:none;padding:0;font:700 14px Archivo,Arial,sans-serif;color:var(--acc);cursor:pointer">Weiter zu ${esc(st[ni].name)} ›</button>`:""}
+  const R0=(ni>=0||ai>=0)?rest(n):null, cn=st[ni], late=R0&&(R0.over>=15||I2.delay>=45), compact=`<div id="livecompact">
+      <div class="lctop"><a class="lcov" href="#/reise">${I.grid} Übersicht</a><span class="over lctime">${tOn()?"TEST ":""}${tnow}</span>${ni>=0||ai>=0?statusChip(I2.delay).replace(" HINTER DEM PLAN"," SPÄTER").replace(" VORSPRUNG"," FRÜHER"):""}</div>
+      <div class="lnext lcname">${ai>=0?`Bei ${esc(st[ai].name)}`:cn?`→ ${esc(cn.name)}`:`Tag ${n} geschafft`}</div>
+      <div class="lcsub">${ai>=0?`geplant bis ${hm(I2.dep[ai])}${cn?` · dann ${esc(cn.name)}`:""}`:cn?`Ankunft ca. ${hm(I2.eta)}${I2.remKm!=null?` · ${fmtKm(I2.remKm*1000)}`:""}`:"Alle Stopps erledigt."}</div>
+      ${cn?`<div class="lcgo"><a class="lbig" id="lcnav" href="${navUrl(cn)}" target="_blank" rel="noopener"><span>${ai>=0?`Weiter zu ${esc(cn.name)}`:"Strecke in Maps"}</span> ›</a>${ai<0?`<button class="lcb" id="lhere2">Bin da</button>`:""}</div>`:""}
+      <div class="lclinks"><a href="#/tag/${n}">Tag ${n} ›</a>${late?`<a class="um" href="#/umplanen/${n}">Umplanen ›</a>`:""}</div>
     </div>`;
   return `${compact}<div class="mapslot livemap"></div>
     <div id="livesheet" class="${liveOpen?"":"small"}"><div class="grab" id="lgrab"></div>
@@ -2520,7 +2542,8 @@ function bindLive(){
   const n=route.n;
   const go2=$("lgo"); if(go2) go2.onclick=()=>{ const L=liveState(n); L.done.push(L.at); L.at=null; savePlan(); liveFitted=""; render(true);
     const I2=liveInfo(n); const nx=I2.st[I2.ni]; if(nx&&!tOn()) window.open(navUrl(nx),"_blank"); };
-  const g2=$("lgo2"); if(g2) g2.onclick=()=>{ const L=liveState(n); L.done.push(L.at); L.at=null; savePlan(); liveFitted=""; render(true); };
+  // Kleine Ansicht: der Link öffnet die Strecke in Google Maps, danach gilt der aktuelle Stopp als erledigt
+  const cg=$("lcnav"); if(cg) cg.onclick=()=>{ setTimeout(()=>{ const L=liveState(n); if(!L.at) return; L.done.push(L.at); L.at=null; savePlan(); liveFitted=""; if(route.name==="live") render(true); },300); };
   const end=$("lend"); if(end) end.onclick=()=>{ const L=liveState(n); if(L.at) L.done.push(L.at); L.at=null; savePlan(); render(true); };
   const h2=$("lhere2"); if(h2) h2.onclick=()=>{ const x=$("lhere"); if(x) x.click(); };
   const here=$("lhere"); if(here) here.onclick=()=>{ const I2=liveInfo(n), nx=I2.st[I2.ni]; if(!nx) return; const L=I2.L; L.at=nx.id; L.arrived[nx.id]=Math.round(nowMin());
@@ -3184,6 +3207,8 @@ $("mic").addEventListener("click",ctxFromRoute,true);
    ===================================================================== */
 async function init(){
   await loadPlan();
+  // Schon klein gestartet (geteilter Bildschirm) und heute ist Reisetag: gleich „Unterwegs“ zeigen
+  if(innerHeight<=520&&PLAN&&liveDay()&&["neu","reise","tag"].includes(parseRoute().name)&&!/^#\/neu\/./.test(location.hash)) location.hash="#/live/"+liveDay();
   route=parseRoute(); render();
   if(!hasKey()) return;
   try{
